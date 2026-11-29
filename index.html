@@ -440,7 +440,7 @@ async function loadStates(){
   S.dexList.forEach((d,i)=>{if(r[i])S.dexStates[d]=r[i]});mergeState();
 }
 async function scanDexes(){
-  try{const pd=await info({type:'perpDexs'});S.allDexes=[''].concat((pd||[]).filter(Boolean).map(x=>x.name))}catch(e){}
+  try{const pd=await info({type:'perpDexs'});S.allDexes=[''].concat((pd||[]).filter(Boolean).map(x=>x.name));S.dexErr=''}catch(e){S.dexErr='dex一覧取得失敗 '+e.message;S.allDexes=Array.from(new Set(['','xyz'].concat(S.allDexes)))}
   const fromFills=new Set(S.fills.map(f=>String(f.coin).includes(':')?String(f.coin).split(':')[0]:'').filter(Boolean));
   const r=await Promise.all(S.allDexes.map(d=>d===''?Promise.resolve(S.dexStates['']):chs(d).catch(()=>null)));
   const act=[''];
@@ -511,7 +511,7 @@ function renderTop(){
   const closes=S.fills.filter(f=>+f.closedPnl!==0),w=closes.filter(f=>+f.closedPnl>0).length,l=closes.length-w;
   const coins=new Set(S.fills.slice(0,60).map(f=>f.coin));
   const first=tf.length?tf[tf.length-1].time:S.t0,mins=Math.max(0,Math.round((Date.now()-first)/6e4));
-  $('sub').textContent=`trading via Liquid · ${coins.size} coins · ${ps.length} agents · ${Math.floor(mins/60)}h ${mins%60}m in`;
+  $('sub').textContent=`v1129b · 市場 ${S.dexList.map(d=>d||'main').join('+')}${S.dexErr?' ('+S.dexErr+')':''} · ${ps.length} agents · ${coins.size} coins`;
   const base=S.eqHist.find(x=>x[0]>=t0);const dpv=base?eq-base[1]:ps.reduce((s,p)=>s+livePnl(p),0);
   fl($('dp'),usd0(dpv),dpv);
   const put=S.start||S.dep||(S.eqHist[0]?S.eqHist[0][1]:eq);
