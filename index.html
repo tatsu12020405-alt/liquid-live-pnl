@@ -53,7 +53,7 @@ body{margin:0;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflo
 .dp{font:600 17px "JetBrains Mono",monospace;padding:6px 14px;border-radius:12px;background:#2a1416;color:var(--dn)}
 .dp.pos{background:#10261a;color:var(--up)}
 .pills{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
-.pills .a{font:500 17px "JetBrains Mono",monospace;background:#181c21;border-radius:12px;padding:6px 14px;color:#c9ced5}
+.pills .a{cursor:pointer;border:0;color:inherit;font:500 17px "JetBrains Mono",monospace;background:#181c21;border-radius:12px;padding:6px 14px;color:#c9ced5}
 .pills .b{font:700 17px "JetBrains Mono",monospace;background:#f3f5f7;color:#111;border-radius:12px;padding:6px 14px}
 .pnlrow{display:flex;justify-content:space-between;margin-top:12px;font:500 16px "JetBrains Mono",monospace}
 .pnlrow span:last-child{color:var(--mute)}.pnlrow .sm{font-size:.82em;color:var(--mute)}.pnlrow .sm span{color:inherit}.pnlrow .sm .up{color:var(--up)}.pnlrow .sm .dn{color:var(--dn)}
@@ -296,13 +296,13 @@ body.full .mainc{-webkit-backdrop-filter:none;backdrop-filter:none}
 
   <div class="sub" id="sub">connecting…</div>
   <div class="balrow"><div><span class="bal" id="bal">$0<span class="dec">.00</span></span><span class="arrow" id="arw"></span></div><div class="dp" id="dp">$0</div></div>
-  <div class="pills"><span class="a" id="pin">in $— · 0 trades</span><span class="b" id="mult">—</span></div>
+  <div class="pills"><button type="button" class="a" id="pin" title="タップで損益を今から0にリセット">in $— · 0 trades</button><span class="b" id="mult">—</span></div>
   <div class="pnlrow"><span id="pnl"><span id="ptot">—</span> <span class="sm">= 確定 <span id="pre">—</span> + 含み <span id="pun">—</span></span></span><span id="clock">--:--</span></div>
 
   <div class="chd hide" id="chd"><div class="r1"><button type="button" id="back" aria-label="資産グラフに戻る">‹ 資産</button><b id="ccoin"></b><span class="lv"><i></i><span id="lvl">1m LIVE</span></span><span id="ohlc"></span></div>
     <div class="r2"><span class="ivs" id="ivs"><button type="button" data-iv="1m" class="on">1m</button><button type="button" data-iv="5m">5m</button><button type="button" data-iv="15m">15m</button><button type="button" data-iv="1h">1h</button><button type="button" data-iv="4h">4h</button></span><button type="button" id="live" class="hide">最新へ ›</button><button type="button" id="full">⤢ 拡大</button></div></div>
   <div class="eq"><svg id="eq"></svg><canvas id="cv" class="hide" aria-label="チャート：ドラッグで移動、ピンチで拡大縮小、右端の価格目盛りを上下ドラッグで縦に伸縮、ダブルタップで元に戻す"></canvas><div class="cbadge hide" id="cbadge"></div></div>
-  <div class="eqx" id="eqx"><span id="x0">--:--</span><span><em>—</em> value &nbsp; <em>--</em> put in · 銘柄をタップでチャート</span><span id="x1">--:--</span></div>
+  <div class="eqx" id="eqx"><span id="x0">--:--</span><span><em>—</em> value &nbsp; <em>--</em> put in · 紫=予測</span><span id="x1">--:--</span></div>
 
   <div id="note" class="card note hide"></div>
  </div>
@@ -341,6 +341,7 @@ body.full .mainc{-webkit-backdrop-filter:none;backdrop-filter:none}
 
 </div>
 
+<script src="predict/core.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -387,6 +388,7 @@ async function start(){
     if(day)S.eqHist=day[1].accountValueHistory.map(([t,v])=>[t,+v]).filter(x=>x[1]>0);
     await Promise.race([loadLedger(),new Promise(r=>setTimeout(r,2500))]);
     renderAll();connect();loadTax();
+    if(!store.get('lq_reset_auto')){store.set('lq_reset_auto','1');doReset()}
   }catch(e){$('sub').textContent='取得エラー: '+e.message+'（通信を確認）'}
 }
 if(store.get('lq_addr'))start();
@@ -453,6 +455,13 @@ async function scanDexes(){
 }
 setInterval(()=>{if(S.state&&S.addr)scanDexes()},60000);
 
+/* ---------- P&L reset ("from now") ---------- */
+S.reset=(()=>{try{return JSON.parse(store.get('lq_reset')||'null')}catch(e){return null}})();
+function doReset(){const eq=equity();if(eq==null)return;S.reset={t:Date.now(),eq,dep:S.dep||0,un:positions().reduce((s,p)=>s+livePnl(p),0)};store.set('lq_reset',JSON.stringify(S.reset));renderTop();S.eqT=0}
+$('pin').addEventListener('click',()=>{
+  if(S.reset){if(confirm('損益を「今から0」にリセットし直しますか？\n［キャンセル］を押すと、入金額からの通算表示に戻すかを聞きます。'))doReset();
+    else if(confirm('入金額からの通算表示に戻しますか？')){S.reset=null;store.set('lq_reset','');S.eqT=0;renderTop()}}
+  else if(confirm('損益を「今から0」にしますか？'))doReset()});
 const todayStart=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
 async function poll(){
   try{const [sp]=await Promise.all([info({type:'spotClearinghouseState',user:S.addr}).catch(()=>S.spot),loadStates()]);
@@ -511,16 +520,21 @@ function renderTop(){
   const closes=S.fills.filter(f=>+f.closedPnl!==0),w=closes.filter(f=>+f.closedPnl>0).length,l=closes.length-w;
   const coins=new Set(S.fills.slice(0,60).map(f=>f.coin));
   const first=tf.length?tf[tf.length-1].time:S.t0,mins=Math.max(0,Math.round((Date.now()-first)/6e4));
-  $('sub').textContent=`v1129b · 市場 ${S.dexList.map(d=>d||'main').join('+')}${S.dexErr?' ('+S.dexErr+')':''} · ${ps.length} agents · ${coins.size} coins`;
+  $('sub').textContent=`v1205 · 市場 ${S.dexList.map(d=>d||'main').join('+')}${S.dexErr?' ('+S.dexErr+')':''} · ${ps.length} agents · ${coins.size} coins`;
   const base=S.eqHist.find(x=>x[0]>=t0);const dpv=base?eq-base[1]:ps.reduce((s,p)=>s+livePnl(p),0);
   fl($('dp'),usd0(dpv),dpv);
-  const put=S.start||S.dep||(S.eqHist[0]?S.eqHist[0][1]:eq);
-  $('pin').textContent=`in $${(+put).toLocaleString('en-US',{maximumFractionDigits:2})} · ${S.fills.length} trades`;
+  const RS=S.reset,un=ps.reduce((s,p)=>s+livePnl(p),0);let put,tot,re,unS,nTr,W_,L_;
+  if(RS){/* counting from the reset moment: later deposits/withdrawals are not profit */
+    put=RS.eq+((S.dep||0)-(RS.dep||0));tot=eq-put;unS=un-RS.un;re=tot-unS;
+    const fr=S.fills.filter(f=>f.time>=RS.t),cl=fr.filter(f=>+f.closedPnl!==0);nTr=fr.length;W_=cl.filter(f=>+f.closedPnl>0).length;L_=cl.length-W_;
+    $('pin').textContent=`${hm(RS.t)}から · $${(+RS.eq).toLocaleString('en-US',{maximumFractionDigits:2})} · ${nTr} trades ↺`;
+  }else{
+    put=S.start||S.dep||(S.eqHist[0]?S.eqHist[0][1]:eq);const g=eq-put;re=(S.start||S.dep)?g-un:(T.pnl-T.fee+T.fund);tot=(S.start||S.dep)?g:re+un;unS=un;nTr=S.fills.length;W_=w;L_=l;
+    $('pin').textContent=`in $${(+put).toLocaleString('en-US',{maximumFractionDigits:2})} · ${S.fills.length} trades ↺`}
+  S.put=put;
   $('mult').textContent=(eq/(put||1)).toFixed(2)+'×';
-  const un=ps.reduce((s,p)=>s+livePnl(p),0),g=eq-put,re=(S.start||S.dep)?g-un:(T.pnl-T.fee+T.fund);
-  const tot=(S.start||S.dep)?g:re+un;
-  fl($('ptot'),usd(tot,1),tot);fl($('pre'),usd(re,1),re);fl($('pun'),usd(un,1),un);
-  $('clock').innerHTML=`<span class="up">${w}W</span> <span class="dn">${l}L</span>`;
+  fl($('ptot'),usd(tot,1),tot);fl($('pre'),usd(re,1),re);fl($('pun'),usd(unS,1),unS);
+  $('clock').innerHTML=`<span class="up">${W_}W</span> <span class="dn">${L_}L</span>`;
   renderTick(ps);
   const n=Date.now(),L=S.eqHist[S.eqHist.length-1];
   if(!L||n-L[0]>20000)S.eqHist.push([n,eq]);else L[1]=eq;
@@ -539,16 +553,18 @@ function renderTick(ps){
   vs.forEach((el,j)=>{const i=items[j%items.length];fl(el,i.v,i.k)});
 }
 function drawEq(put){
-  const s=$('eq'),W=s.clientWidth,H=s.clientHeight,D=S.eqHist;if(!W)return;
-  if(D.length<2){s.innerHTML='';return}
+  const s=$('eq'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  let D=S.eqHist;if(S.reset){D=[[S.reset.t,S.reset.eq]].concat(D.filter(x=>x[0]>S.reset.t))}
+  if(D.length<2){const e=equity();if(e==null){s.innerHTML='';return}D=D.concat([[Date.now(),e]])}
   const t0=D[0][0],t1=Math.max(D[D.length-1][0],t0+1);
-  $('x0').textContent=hm(t0);$('x1').textContent=hm(t1);
-  const vs=D.map(d=>d[1]);let lo=Math.min(...vs),hi=Math.max(...vs);
+  const FC=forecastEq(D[D.length-1][1]),FW=FC?Math.min(130,W*.24):0;
+  $('x0').textContent=hm(t0);$('x1').textContent=FC?'+30分':hm(t1);
+  const vs=D.map(d=>d[1]).concat(FC?FC.b1.flat():[]);let lo=Math.min(...vs),hi=Math.max(...vs);
   /* keep the scale stable: at least ±1% of the balance, and include put-in only when it is close */
   const mid=(lo+hi)/2,minSpan=Math.max(mid*.02,1);if(hi-lo<minSpan){lo=mid-minSpan/2;hi=mid+minSpan/2}
   if(put>=lo-(hi-lo)*.5&&put<=hi+(hi-lo)*.5){lo=Math.min(lo,put);hi=Math.max(hi,put)}
   const pd=(hi-lo)*.15;lo-=pd;hi+=pd;
-  const x=t=>(t-t0)/(t1-t0)*(W-40)+12,y=v=>(hi-v)/(hi-lo)*(H-10)+5;
+  const x=t=>(t-t0)/(t1-t0)*(W-40-FW)+12,y=v=>(hi-v)/(hi-lo)*(H-10)+5;
   const pts=D.map(d=>[x(d[0]),y(d[1])]);
   const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join('');
   const [lx,ly]=pts[pts.length-1],col=D[D.length-1][1]>=put?'#4ade80':'#f87171';
@@ -558,8 +574,51 @@ function drawEq(put){
   <path d="${line}L${lx},${H}L${pts[0][0]},${H}Z" fill="url(#gq)"/>
   <path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
   <circle cx="${lx}" cy="${ly}" r="10" fill="none" stroke="${col}" stroke-opacity=".5"><animate attributeName="r" values="6;14;6" dur="2s" repeatCount="indefinite"/><animate attributeName="stroke-opacity" values=".6;0;.6" dur="2s" repeatCount="indefinite"/></circle>
+  ${FC?coneSVG(FC,lx,ly,FW,y,col):''}
   <circle cx="${lx}" cy="${ly}" r="7" fill="#0a0c0f" stroke="#f3f5f7" stroke-width="2.5"/>`;
 }
+/* ---------- future: 30-minute equity cone from open positions + BTC 5m model ---------- */
+const VOL5={BTC:.0012,ETH:.0016,SOL:.0022,HYPE:.0026};
+function forecastEq(eq){
+  const ps=positions();if(!ps.length)return null;
+  let mu1=0,sd1=0;
+  for(const p of ps){const m=+S.mids[p.coin]||+p.entryPx,nt=+p.szi*m,v=VOL5[cname(p.coin)]||.0025;sd1+=Math.abs(nt)*v;
+    if(p.coin==='BTC'&&PM.p!=null)mu1+=nt*(2*PM.p-1)*PM.absr*.5}
+  const steps=6,b1=[],b2=[],c=[];
+  for(let k=1;k<=steps;k++){const m=eq+(k===1?mu1:mu1),sd=sd1*Math.sqrt(k);c.push(m);b1.push([m-sd,m+sd]);b2.push([m-2*sd,m+2*sd])}
+  return {c,b1,b2,steps};
+}
+function coneSVG(F,lx,ly,FW,y,col){
+  const xs=k=>lx+FW*k/F.steps,path=B=>`M${lx},${ly} `+B.map((b,k)=>`L${xs(k+1)},${y(b[1])}`).join(' ')+' '+B.slice().reverse().map((b,k)=>`L${xs(F.steps-k)},${y(b[0])}`).join(' ')+' Z';
+  const pc=PM.p!=null?`BTC次5分 ${PM.p>=.5?'▲':'▼'}${Math.round((PM.p>=.5?PM.p:1-PM.p)*100)}%`:'BTCモデル学習中…';
+  return `<line x1="${lx}" x2="${lx}" y1="0" y2="${y(-1e18)>0?'100%':'100%'}" stroke="#ffffff30" stroke-dasharray="2 4"/>
+  <path d="${path(F.b2)}" fill="rgba(168,85,247,.14)"/><path d="${path(F.b1)}" fill="rgba(168,85,247,.3)"/>
+  <polyline points="${lx},${ly} ${F.c.map((v,k)=>xs(k+1)+','+y(v)).join(' ')}" fill="none" stroke="${PM.p==null?'#a78bfa':PM.p>=.5?'#4ade80':'#f87171'}" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="${lx+6}" y="14" fill="#c4b5fd" font-size="10.5" font-family="JetBrains Mono">予測 30分</text>
+  <text x="${lx+6}" y="28" fill="#8a93a0" font-size="10" font-family="JetBrains Mono">${pc}</text>`;
+}
+/* BTC 5m model (shared with /predict/; uses its cached price history) */
+const PM={p:null,absr:.0009};
+async function loadModel(){
+  if(!window.CORE)return;const IV5=3e5;
+  try{
+    const db=await new Promise((res,rej)=>{const r=indexedDB.open('btc5m',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+    let K=await new Promise(r=>{const q=db.transaction('k').objectStore('k').get('btc');q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)});
+    const now=Date.now(),need=now-30*864e5;
+    const kl=async(a,b)=>{const out=[];for(let s0=a;s0<b;s0+=1000*IV5){const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=5m&startTime=${s0}&endTime=${Math.min(b,s0+1000*IV5-1)}&limit=1000`);out.push(...await r.json())}return out.filter(x=>x[0]+IV5<=now)};
+    const toK=rows=>{const n=rows.length,o={t:new Float64Array(n),o:new Float64Array(n),h:new Float64Array(n),l:new Float64Array(n),c:new Float64Array(n),v:new Float64Array(n),tb:new Float64Array(n)};rows.forEach((r,i)=>{o.t[i]=r[0];o.o[i]=+r[1];o.h[i]=+r[2];o.l[i]=+r[3];o.c[i]=+r[4];o.v[i]=+r[5];o.tb[i]=+r[9]});return o};
+    const cat=(a,b)=>{const o={};for(const k of ['t','o','h','l','c','v','tb']){o[k]=new Float64Array(a[k].length+b[k].length);o[k].set(a[k]);o[k].set(b[k],a[k].length)}return o};
+    if(!K||!K.t.length||K.t[0]>need)K=toK(await kl(Math.floor(need/IV5)*IV5,now));
+    else{const last=K.t[K.t.length-1];if(last+2*IV5<now)K=cat(K,toK(await kl(last+IV5,now)))}
+    let i0=0;while(i0<K.t.length&&K.t[i0]<need)i0++;const sub={};for(const k in K)sub[k]=K[k].slice(i0);
+    const R=await CORE.run(sub,{fee:.0019},()=>{});
+    const live=()=>{const n=sub.t.length,w={};for(const k in sub)w[k]=sub[k].slice(Math.max(0,n-1500));const fe=CORE.features(w,w.t.length-1);PM.p=R.live.predict(fe.X,0);
+      let a=0;for(let i=n-288;i<n;i++)a+=Math.abs(Math.log(sub.c[i]/sub.c[i-1]));PM.absr=a/288;PM.acc=R.pick.test.acc;dirty()};
+    live();
+    setInterval(async()=>{try{const last=sub.t[sub.t.length-1],rows=await kl(last+IV5,Date.now());if(rows.length){const add=toK(rows),m=cat(sub,add);for(const k in m)sub[k]=m[k];live()}}catch(e){}},15000);
+  }catch(e){}
+}
+setTimeout(loadModel,2500);
 function renderFeed(){
   const f3=S.fills.slice(0,3);
   if($('feed'))$('feed').innerHTML=f3.length?f3.map(f=>{const cp=+f.closedPnl,b=f.side==='B';
@@ -700,7 +759,7 @@ async function openChart(c){
 }
 function closeChart(){csub(false,S.view,S.iv);S.view=null;document.body.classList.remove('full');
   $('eq').classList.remove('hide');$('cv').classList.add('hide');$('cbadge').classList.add('hide');$('chd').classList.add('hide');$('eqx').classList.remove('hide');
-  markSel();syncSubs();drawEq(S.start||S.dep||(S.eqHist[0]?S.eqHist[0][1]:0))}
+  markSel();syncSubs();drawEq(S.put||S.start||S.dep||(S.eqHist[0]?S.eqHist[0][1]:0))}
 function markSel(){document.querySelectorAll('.chip,.ag').forEach(e=>e.classList.toggle('sel',!!S.view&&e.dataset.c===S.view))}
 $('back').addEventListener('click',closeChart);
 $('full').addEventListener('click',()=>{document.body.classList.toggle('full');$('full').textContent=document.body.classList.contains('full')?'閉じる':'⤢ 拡大';requestAnimationFrame(drawChart)});
@@ -801,7 +860,7 @@ function drawChart(){
 setInterval(()=>{if(S.view&&Z.off<1)drawChart()},100);
 
 function renderAll(){renderTop();renderFeed();renderAgents();renderTax()}
-const ro=new ResizeObserver(()=>{drawEq(S.start||S.dep||(S.eqHist[0]?S.eqHist[0][1]:0));drawChart()});ro.observe($('eq').parentNode);ro.observe($('cv'));
+const ro=new ResizeObserver(()=>{drawEq(S.put||S.start||S.dep||(S.eqHist[0]?S.eqHist[0][1]:0));drawChart()});ro.observe($('eq').parentNode);ro.observe($('cv'));
 }
 </script>
 </body>
