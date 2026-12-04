@@ -603,7 +603,7 @@ async function loadModel(){
   if(!window.CORE)return;const IV5=3e5;
   try{
     const db=await new Promise((res,rej)=>{const r=indexedDB.open('btc5m',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-    let K=await new Promise(r=>{const q=db.transaction('k').objectStore('k').get('btc');q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)});
+    let K=await new Promise(r=>{const q=db.transaction('k').objectStore('k').get('btc2');q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)});
     const now=Date.now(),need=now-30*864e5;
     const kl=async(a,b)=>{const out=[];for(let s0=a;s0<b;s0+=1000*IV5){const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=5m&startTime=${s0}&endTime=${Math.min(b,s0+1000*IV5-1)}&limit=1000`);out.push(...await r.json())}return out.filter(x=>x[0]+IV5<=now)};
     const toK=rows=>{const n=rows.length,o={t:new Float64Array(n),o:new Float64Array(n),h:new Float64Array(n),l:new Float64Array(n),c:new Float64Array(n),v:new Float64Array(n),tb:new Float64Array(n)};rows.forEach((r,i)=>{o.t[i]=r[0];o.o[i]=+r[1];o.h[i]=+r[2];o.l[i]=+r[3];o.c[i]=+r[4];o.v[i]=+r[5];o.tb[i]=+r[9]});return o};

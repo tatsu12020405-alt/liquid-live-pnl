@@ -6,7 +6,8 @@
   'use strict';
   const NAMES = ['r1','r2','r3','r6','r12','r24','r48','r96','vol12','volRatio','rsi14','rsi6',
     'macd','macdSig','macdHist','macdHistΔ','bb%B','bbWidth','stochK','stochD','atr','dEma20','dEma50','dEma200','ema20Slope',
-    'volZ','taker','taker6','body','upWick','loWick','rangeAtr','hourSin','hourCos','dowSin','dowCos','dayPos','z48','r288'];
+    'volZ','taker','taker6','body','upWick','loWick','rangeAtr','hourSin','hourCos','dowSin','dowCos','dayPos','z48','r288',
+    'rsi15m','rsi1h','macd15mHist','macd1hHist','ema1hSlope','tradesZ','ethR1','ethR3','ethR12','btcEthSpread','ethLead'];
   const F = NAMES.length, WARM = 300;
   const TIME_F = [32, 33, 34, 35];
 
@@ -50,6 +51,12 @@
     const [vm48] = rollMeanStd(v, 48);
     const tk = new Float64Array(n); for (let i = 0; i < n; i++) tk[i] = tb ? (v[i] > 0 ? tb[i] / v[i] : .5) : .5;
     const [tk6] = rollMeanStd(tk, 6);
+    /* higher timeframes built from 5m: 15m≈×3, 1h≈×12 */
+    const r42 = rsi(c, 42), r168 = rsi(c, 168);
+    const m15 = new Float64Array(n), m1h = new Float64Array(n); { const a = ema(c, 36), b = ema(c, 78), d = ema(c, 144), e = ema(c, 312); for (let i = 0; i < n; i++) { m15[i] = a[i] - b[i]; m1h[i] = d[i] - e[i] } }
+    const s15 = ema(m15, 27), s1h = ema(m1h, 108), E144 = ema(c, 144);
+    const nt = K.n || null, ntl = new Float64Array(n); if (nt) for (let i = 0; i < n; i++) ntl[i] = Math.log((nt[i] || 0) + 1); const [ntm] = rollMeanStd(ntl, 48);
+    const ec = K.e || null;
     const rows = Math.max(0, n - from), X = new Float32Array(rows * F);
     const R = (i, k) => i - k >= 0 ? Math.log(c[i] / c[i - k]) : 0;
     for (let i = from, r = 0; i < n; i++, r++) {
@@ -65,13 +72,17 @@
       X[b + 28] = (c[i] - o[i]) / rng; X[b + 29] = (h[i] - Math.max(o[i], c[i])) / rng; X[b + 30] = (Math.min(o[i], c[i]) - l[i]) / rng; X[b + 31] = rng / (atr[i] || 1e-9);
       X[b + 32] = Math.sin(hr); X[b + 33] = Math.cos(hr); X[b + 34] = Math.sin(dw); X[b + 35] = Math.cos(dw);
       X[b + 36] = (c[i] - mn288[i]) / ((mx288[i] - mn288[i]) || 1e-9) - .5; X[b + 37] = (c[i] - m48[i]) / (s48[i] || 1e-9); X[b + 38] = R(i, 288) * 100;
+      X[b + 39] = r42[i] / 100 - .5; X[b + 40] = r168[i] / 100 - .5; X[b + 41] = (m15[i] - s15[i]) / c[i] * 1000; X[b + 42] = (m1h[i] - s1h[i]) / c[i] * 1000; X[b + 43] = (E144[i] / E144[i - 12] - 1) * 100;
+      X[b + 44] = nt ? ntl[i] - ntm[i] : 0;
+      if (ec && ec[i] > 0 && ec[i - 1] > 0 && ec[i - 3] > 0 && ec[i - 12] > 0) { const e1 = Math.log(ec[i] / ec[i - 1]) * 100, e12 = Math.log(ec[i] / ec[i - 12]) * 100;
+        X[b + 45] = e1; X[b + 46] = Math.log(ec[i] / ec[i - 3]) * 100; X[b + 47] = e12; X[b + 48] = X[b + 4] - e12; X[b + 49] = e1 - X[b] }
     }
     return { X, rows, from, F };
   }
   /* label for row i (bar from+i): next bar closes higher than this bar's close */
-  function labels(K, from) {
-    const n = K.c.length, rows = n - from, y = new Uint8Array(rows), ret = new Float32Array(rows);
-    for (let r = 0; r < rows; r++) { const i = from + r; if (i + 1 < n) { ret[r] = Math.log(K.c[i + 1] / K.c[i]); y[r] = ret[r] > 0 ? 1 : 0 } else { ret[r] = NaN } }
+  function labels(K, from, h) {
+    h = h || 1; const n = K.c.length, rows = n - from, y = new Uint8Array(rows), ret = new Float32Array(rows);
+    for (let r = 0; r < rows; r++) { const i = from + r; if (i + h < n) { ret[r] = Math.log(K.c[i + h] / K.c[i]); y[r] = ret[r] > 0 ? 1 : 0 } else { ret[r] = NaN } }
     return { y, ret };
   }
 
@@ -169,15 +180,16 @@
   async function run(K, opt, progress) {
     opt = opt || {}; const fee = opt.fee ?? 0.0019, yieldUI = progress ? () => new Promise(r => setTimeout(r, 0)) : () => 0;
     progress && progress('特徴量を計算中…', 0);
-    const fe = features(K, WARM), lb = labels(K, WARM), N = fe.rows - 1;
+    const H = opt.h || 1, fe = opt.fe || features(K, WARM), lb = labels(K, WARM, H), N = fe.rows - H;
     const tEnd = Math.floor(N * .7), vEnd = Math.floor(N * .85), GAP = 12;
     const tr = range(0, tEnd - GAP), va = range(tEnd, vEnd - GAP), te = range(vEnd, N);
     const allCols = range(0, F), noTime = allCols.filter(f => !TIME_F.includes(f));
     const absr = tr.map(i => Math.abs(lb.ret[i])).sort((a, b) => a - b), q30 = absr[Math.floor(absr.length * .3)];
     const trF = tr.filter(i => Math.abs(lb.ret[i]) > q30);
     const configs = [];
-    for (const [fn, cols] of [['全特徴', allCols], ['時刻なし', noTime]]) for (const [ln, idx] of [['全データ', tr], ['ノイズ除去', trF]]) for (const m of ['LR', 'MLP', 'GBM'])
-      configs.push({ fn, ln, m, cols, idx });
+    const trR = tr.slice(Math.floor(tr.length * .5));
+    for (const [fn, cols] of [['全特徴', allCols], ['時刻なし', noTime]]) for (const [ln, idx] of [['全データ', tr], ['ノイズ除去', trF], ['直近重視', trR]]) for (const m of ['LR', 'MLP', 'GBM']) {
+      if (ln === '直近重視' && m === 'MLP') continue; configs.push({ fn, ln, m, cols, idx }) }
     const res = []; let k = 0;
     for (const cf of configs) {
       progress && progress(`試行 ${++k}/${configs.length + 1}：${cf.m}・${cf.fn}・${cf.ln}`, k / (configs.length + 2)); await yieldUI();
@@ -193,8 +205,10 @@
     progress && progress('テストデータで検証中…', (configs.length + 1) / (configs.length + 2)); await yieldUI();
     res.sort((a, b) => b.val.auc - a.val.auc || b.val.acc - a.val.acc);
     const pick = res[0];
+    const rawPred = (r, i) => r.m === 'ENS' ? r.parts.reduce((s, q) => s + q.model.predict(fe.X, i), 0) / r.parts.length : r.model.predict(fe.X, i);
+    const cal = platt(va.map(i => rawPred(pick, i)), va.map(i => lb.y[i]));
     /* untouched test set: evaluate the picked setup and every candidate (for the report) */
-    const predWith = (r, i) => r.m === 'ENS' ? r.parts.reduce((s, q) => s + q.model.predict(fe.X, i), 0) / r.parts.length : r.model.predict(fe.X, i);
+    const predWith = (r, i) => { const p = rawPred(r, i); return r === pick ? cal(p) : p };
     for (const r of res) { const pt = te.map(i => predWith(r, i)); r.test = metrics(pt, te.map(i => lb.y[i]), te.map(i => lb.ret[i]), fee) }
     const yt = te.map(i => lb.y[i]), rt = te.map(i => lb.ret[i]);
     const upRate = yt.reduce((a, b) => a + b, 0) / yt.length;
@@ -202,9 +216,9 @@
     const baselines = { alwaysUp: Math.max(upRate, 1 - upRate), momentum: mom / te.length };
     /* refit the picked setup on all labelled rows for live use */
     progress && progress('最良の設定で全期間を再学習中…', .97); await yieldUI();
-    const all = range(0, N - 0), live = refit(fe.X, lb.y, pick, all, lb.ret);
+    const all = range(0, N - 0), live0 = refit(fe.X, lb.y, pick, all, lb.ret), live = { predict: (X, i) => cal(live0.predict(X, i)) };
     progress && progress('完了', 1);
-    return { pick: strip(pick), table: res.map(strip), baselines, live, split: { train: tr.length, val: va.length, test: te.length, from: K.t[WARM], tEnd: K.t[WARM + tEnd], vEnd: K.t[WARM + vEnd], to: K.t[K.t.length - 1] }, fee };
+    return { h: H, pick: strip(pick), table: res.map(strip), baselines, live, split: { train: tr.length, val: va.length, test: te.length, from: K.t[WARM], tEnd: K.t[WARM + tEnd], vEnd: K.t[WARM + vEnd], to: K.t[K.t.length - 1] }, fee };
   }
   function fit(X, y, cf, va) {
     const sc = fitScaler(X, cf.idx, cf.cols);
@@ -215,11 +229,21 @@
   }
   function refit(X, y, pick, all, ret) {
     const one = cf => { const absr = all.map(i => Math.abs(ret[i])).sort((a, b) => a - b), q = absr[Math.floor(absr.length * .3)];
-      const idx = cf.ln === 'ノイズ除去' ? all.filter(i => Math.abs(ret[i]) > q) : all; const sc = fitScaler(X, idx, cf.cols);
+      const idx = cf.ln === 'ノイズ除去' ? all.filter(i => Math.abs(ret[i]) > q) : cf.ln === '直近重視' ? all.slice(Math.floor(all.length * .5)) : all; const sc = fitScaler(X, idx, cf.cols);
       const ci = idx.length > 150000 ? idx.slice(-150000) : idx;
       return cf.m === 'LR' ? trainLR(X, y, ci, sc, {}) : cf.m === 'MLP' ? trainMLP(X, y, ci, sc, {}) : trainGBM(X, y, idx, cf.cols, { depth: 3, rounds: Math.max(20, cf.model.rounds || 100) }, null) };
     if (pick.m === 'ENS') { const ms = pick.parts.map(one); return { predict: (X, i) => ms.reduce((s, m) => s + m.predict(X, i), 0) / ms.length } }
     return one(pick);
+  }
+  /* Platt scaling: p' = sigmoid(a·logit(p)+b), fitted on validation */
+  function platt(p, y) {
+    const z = p.map(v => Math.log(Math.max(1e-6, Math.min(1 - 1e-6, v)) / (1 - Math.max(1e-6, Math.min(1 - 1e-6, v)))));
+    let a = 1, b = 0;
+    for (let it = 0; it < 300; it++) { let ga = 0, gb = 0, haa = 0, hab = 0, hbb = 0;
+      for (let i = 0; i < z.length; i++) { const q = sigm(a * z[i] + b), g = q - y[i], w = q * (1 - q); ga += g * z[i]; gb += g; haa += w * z[i] * z[i]; hab += w * z[i]; hbb += w }
+      haa += 1e-6; hbb += 1e-6; const det = haa * hbb - hab * hab; if (Math.abs(det) < 1e-12) break; const da = (hbb * ga - hab * gb) / det, db = (haa * gb - hab * ga) / det; a -= da; b -= db; if (Math.abs(da) + Math.abs(db) < 1e-7) break }
+    if (!isFinite(a) || !isFinite(b) || a < 0) { a = 1; b = 0 }
+    return v => { const c = Math.max(1e-6, Math.min(1 - 1e-6, v)); return sigm(a * Math.log(c / (1 - c)) + b) };
   }
   const strip = r => ({ fn: r.fn, ln: r.ln, m: r.m, val: r.val, test: r.test, rounds: r.model && r.model.rounds });
   function range(a, b) { const o = []; for (let i = a; i < b; i++) o.push(i); return o }

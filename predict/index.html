@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#05070c">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>BTC 5分予測</title>
+<title>BTC 5・10分予測</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a trader's forecast terminal — honest numbers, calm glass
@@ -43,6 +43,7 @@ h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:now
 .bar i{display:block;transition:width .6s ease}.bar .u{background:linear-gradient(90deg,#22c55e,#4ade80)}.bar .d{background:linear-gradient(90deg,#f87171,#ef4444)}
 .pr2{display:flex;justify-content:space-between;gap:8px;font:11px "JetBrains Mono",monospace;color:var(--mute);flex-wrap:wrap}
 .pr2 b{color:var(--ink);font-weight:600}
+.pr3{margin-top:6px;font:600 13px "JetBrains Mono",monospace;color:var(--mute)}.pr3 b{font-weight:800}
 .conf{padding:2px 8px;border-radius:99px;font-weight:700}.conf.l{background:#ffffff12;color:var(--mute)}.conf.m{background:#fbbf2426;color:var(--amb)}.conf.h{background:#4ade8026;color:var(--up)}
 
 .chart{flex:1 1 auto;min-height:170px;position:relative;padding:8px 6px 4px;display:flex;flex-direction:column}
@@ -90,7 +91,7 @@ tr.pick td{background:#4ade8014;font-weight:700}
 <div class="wrap">
   <header>
     <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 17l5-5 4 3 7-8" fill="none" stroke="#05070c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="7" r="2.4" fill="#05070c"/></svg></div>
-    <h1>BTC 5分予測</h1>
+    <h1>BTC 5・10分予測</h1>
     <span class="cap live" id="live"><i></i>Live</span>
     <div class="px"><b id="px">—</b><small>Hyperliquid</small></div>
   </header>
@@ -102,6 +103,7 @@ tr.pick td{background:#4ade8014;font-weight:700}
     </div>
     <div class="bar"><i class="u" id="bu" style="width:50%"></i><i class="d" id="bd" style="width:50%"></i></div>
     <div class="pr2"><span>上昇 <b id="pu">—</b> · 下落 <b id="pd">—</b></span><span class="hideS">確信度 <span class="conf l" id="cf">—</span></span><span>実戦 <b id="rec">0/0</b></span></div>
+    <div class="pr3" id="p10">10分後：—</div>
   </section>
 
   <section class="glass chart">
@@ -110,10 +112,10 @@ tr.pick td{background:#4ade8014;font-weight:700}
   </section>
 
   <button class="glass stats" id="stats" type="button" aria-label="テスト結果の詳細">
-    <div><span class="lbl">テスト正解率</span><div class="n" id="sAcc">—</div><small id="sAccS">未学習</small></div>
+    <div><span class="lbl">5分 正解率</span><div class="n" id="sAcc">—</div><small id="sAccS">未学習</small></div>
     <div><span class="lbl">高確信時</span><div class="n" id="sHi">—</div><small id="sHiS">確率≥60%</small></div>
     <div><span class="lbl">AUC</span><div class="n" id="sAuc">—</div><small>0.5=当てずっぽう</small></div>
-    <div><span class="lbl">手数料後</span><div class="n" id="sFee">—</div><small id="sFeeS">往復0.19%</small></div>
+    <div><span class="lbl">10分 正解率</span><div class="n" id="sFee">—</div><small id="sFeeS">テスト</small></div>
   </button>
 
   <div class="ctrl">
@@ -143,20 +145,25 @@ const S={K:null,R:null,days:store.get('pd_days')||'180',hl:[],hlLive:null,p:null
 
 /* ---------- data: Binance BTCUSDT 5m (since 2017-08) with IndexedDB cache ---------- */
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('btc5m',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-async function cacheGet(){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('k').objectStore('k').get('btc');q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
-async function cachePut(K){try{const db=await idb();db.transaction('k','readwrite').objectStore('k').put(K,'btc')}catch(e){}}
-async function klines(start,end){let err;for(const b of BN){try{const r=await fetch(`${b}/api/v3/klines?symbol=BTCUSDT&interval=5m&startTime=${start}&endTime=${end}&limit=1000`);if(r.ok)return await r.json();err=r.status}catch(e){err=e.message}}throw new Error('価格データ取得失敗 '+err)}
+async function cacheGet(){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('k').objectStore('k').get('btc2');q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
+async function cachePut(K){try{const db=await idb();db.transaction('k','readwrite').objectStore('k').put(K,'btc2')}catch(e){}}
+async function klines(start,end,sym){let err;for(const b of BN){try{const r=await fetch(`${b}/api/v3/klines?symbol=${sym||'BTCUSDT'}&interval=5m&startTime=${start}&endTime=${end}&limit=1000`);if(r.ok)return await r.json();err=r.status}catch(e){err=e.message}}throw new Error('価格データ取得失敗 '+err)}
 async function fetchRange(start,end,prog){
   const chunks=[];for(let s=start;s<end;s+=1000*IV)chunks.push([s,Math.min(end,s+1000*IV-1)]);
   const out=new Array(chunks.length);let done=0,i=0;
-  const worker=async()=>{while(i<chunks.length){const k=i++;out[k]=await klines(...chunks[k]);done++;prog&&prog(done/chunks.length)}};
+  const worker=async()=>{while(i<chunks.length){const k=i++;const [b,e]=await Promise.all([klines(...chunks[k]),klines(...chunks[k],'ETHUSDT').catch(()=>[])]);out[k]=withEth(b,e);done++;prog&&prog(done/chunks.length)}};
   await Promise.all(Array.from({length:Math.min(6,chunks.length)},worker));
   return out.flat();
 }
-const toK=rows=>{const n=rows.length,K={t:new Float64Array(n),o:new Float64Array(n),h:new Float64Array(n),l:new Float64Array(n),c:new Float64Array(n),v:new Float64Array(n),tb:new Float64Array(n)};
-  rows.forEach((r,i)=>{K.t[i]=r[0];K.o[i]=+r[1];K.h[i]=+r[2];K.l[i]=+r[3];K.c[i]=+r[4];K.v[i]=+r[5];K.tb[i]=+r[9]});return K};
-const catK=(a,b)=>{if(!a)return b;if(!b||!b.t.length)return a;const o={};for(const k of ['t','o','h','l','c','v','tb']){o[k]=new Float64Array(a[k].length+b[k].length);o[k].set(a[k]);o[k].set(b[k],a[k].length)}return o};
-const sliceK=(K,i)=>{const o={};for(const k of ['t','o','h','l','c','v','tb'])o[k]=K[k].slice(i);return o};
+/* attach ETH close (same 5m bar) as column 12 — ETH moves are used as a lead/lag signal */
+const withEth=(b,e)=>{const m=new Map(e.map(r=>[r[0],+r[4]]));return b.map(r=>{const x=r.slice(0,12);x[12]=m.get(r[0])||0;return x})};
+const KEYS=['t','o','h','l','c','v','tb','n','e'];
+const toK=rows=>{const n=rows.length,K={};for(const k of KEYS)K[k]=new Float64Array(n);
+  rows.forEach((r,i)=>{K.t[i]=r[0];K.o[i]=+r[1];K.h[i]=+r[2];K.l[i]=+r[3];K.c[i]=+r[4];K.v[i]=+r[5];K.n[i]=+r[8]||0;K.tb[i]=+r[9];K.e[i]=+r[12]||0});
+  /* fill gaps in ETH with the last known price */
+  for(let i=1;i<n;i++)if(!K.e[i])K.e[i]=K.e[i-1];return K};
+const catK=(a,b)=>{if(!a)return b;if(!b||!b.t.length)return a;const o={};for(const k of KEYS){o[k]=new Float64Array((a[k]||[]).length+(b[k]||[]).length);o[k].set(a[k]||new Float64Array(a.t.length));o[k].set(b[k]||new Float64Array(b.t.length),a.t.length)}return o};
+const sliceK=(K,i)=>{const o={};for(const k of KEYS)o[k]=(K[k]||new Float64Array(K.t.length)).slice(i);return o};
 async function loadData(days,prog){
   const now=Date.now(),lastClosed=Math.floor(now/IV)*IV-1,start=days==='all'?Date.UTC(2017,7,17):Math.floor((now-days*864e5)/IV)*IV;
   let K=await cacheGet();
@@ -184,8 +191,10 @@ async function train(){
       const n=Date.now(),c=await info({type:'candleSnapshot',req:{coin:'BTC',interval:'5m',startTime:n-5000*IV,endTime:n}});
       K=toK(c.filter(k=>k.t+IV<=n).map(k=>[k.t,k.o,k.h,k.l,k.c,k.v,0,0,0,(+k.v)/2]))}
     S.K=K;$('ctitle').textContent=`5M · 学習 ${new Date(K.t[0]).toLocaleDateString('ja-JP')}〜 ${K.t.length.toLocaleString()}本`;
-    const R=await CORE.run(K,{fee:.0019},(t,f)=>prog(t,.4+f*.6));
-    S.R=R;renderStats();predictNow();
+    prog('特徴量を計算中…（50個）',.42);await new Promise(r=>setTimeout(r,0));const fe=CORE.features(K,CORE.WARM);
+    const R=await CORE.run(K,{fee:.0019,h:1,fe},(t,f)=>prog('5分先：'+t,.45+f*.27));
+    const R2=await CORE.run(K,{fee:.0019,h:2,fe},(t,f)=>prog('10分先：'+t,.72+f*.27));
+    S.R=R;S.R2=R2;renderStats();predictNow();
   }catch(e){prog('エラー: '+e.message,0);await new Promise(r=>setTimeout(r,3500))}
   $('ov').classList.add('hide');
 }
@@ -198,14 +207,14 @@ function renderStats(){
   $('sAcc').textContent=pct(t.acc);$('sAccS').textContent=`${t.n.toLocaleString()}回のテスト`;
   $('sHi').textContent=hi.n?pct(hi.acc):'—';$('sHiS').textContent=hi.n?`≥60% · 全体の${pct(hi.cov,1)}`:'≥60%の予測なし';
   $('sAuc').textContent=t.auc.toFixed(3);
-  const c=t.conf[0];$('sFee').textContent=c.n?(c.net>=0?'+':'')+(c.net*100).toFixed(1)+'%':'—';$('sFee').className='n '+(c.net>=0?'up':'dn');$('sFeeS').textContent=`≥52%で売買 ${c.n}回`;
+  if(S.R2){const t2=S.R2.pick.test;$('sFee').textContent=pct(t2.acc);$('sFee').className='n';$('sFeeS').textContent=`AUC ${t2.auc.toFixed(3)}`}
 }
 
 /* ---------- live prediction ---------- */
 function predictNow(){
   if(!S.R||!S.K)return;const K=S.K,n=K.t.length;if(n<CORE.WARM+2)return;
   const sub=sliceK(K,Math.max(0,n-1500)),fe=CORE.features(sub,sub.t.length-1);
-  const p=S.R.live.predict(fe.X,0);S.p=p;S.pBar=K.t[n-1]+IV;S.pBase=K.c[n-1];
+  const p=S.R.live.predict(fe.X,0);S.p=p;S.p2=S.R2?S.R2.live.predict(fe.X,0):null;S.pBar=K.t[n-1]+IV;S.pBase=K.c[n-1];
   /* typical 5m move for the cone */
   let s=0,q=0,a=0;const m=Math.min(288,n-1);for(let i=n-m;i<n;i++){const r=Math.log(K.c[i]/K.c[i-1]);s+=r;q+=r*r;a+=Math.abs(r)}S.sig=Math.sqrt(q/m-(s/m)**2);S.absr=a/m;
   if(!S.rec.find(r=>r.t===S.pBar)){S.rec.push({t:S.pBar,p,base:S.pBase});S.rec=S.rec.slice(-300);store.set('pd_rec',JSON.stringify(S.rec))}
@@ -216,13 +225,14 @@ function renderPred(){
   $('dir').innerHTML=`${up?'上昇':'下落'}<small>${up?'▲':'▼'} ${pct(up?p:1-p)}</small>`;$('dir').className='dir '+(up?'up':'dn');
   $('bu').style.width=(p*100)+'%';$('bd').style.width=((1-p)*100)+'%';$('pu').textContent=pct(p);$('pd').textContent=pct(1-p);
   const c=Math.abs(p-.5),cf=$('cf');cf.textContent=c>=.1?'高':c>=.04?'中':'低（ほぼ五分五分）';cf.className='conf '+(c>=.1?'h':c>=.04?'m':'l');
+  if(S.p2!=null){const u2=S.p2>=.5;$('p10').innerHTML=`10分後：<b class="${u2?'up':'dn'}">${u2?'上昇 ▲':'下落 ▼'} ${pct(u2?S.p2:1-S.p2)}</b>`}
   const done=S.rec.filter(r=>r.hit!==undefined),w=done.filter(r=>r.hit).length;$('rec').textContent=`${w}/${done.length}${done.length?' ('+pct(w/done.length,0)+')':''}`;
 }
 function settle(){const K=S.K;if(!K)return;for(const r of S.rec){if(r.hit!==undefined)continue;const i=K.t.indexOf(r.t);if(i>=0){r.hit=(K.c[i]>r.base)===(r.p>=.5);r.close=K.c[i]}}store.set('pd_rec',JSON.stringify(S.rec))}
 /* new closed Binance bars every 10s */
 async function pollBars(){
   if(!S.K)return;const last=S.K.t[S.K.t.length-1];
-  try{const rows=await klines(last+IV,Date.now());const now=Date.now(),closed=rows.filter(r=>r[0]+IV<=now&&r[0]>last);
+  try{const [rb,re]=await Promise.all([klines(last+IV,Date.now()),klines(last+IV,Date.now(),'ETHUSDT').catch(()=>[])]);const rows=withEth(rb,re);const now=Date.now(),closed=rows.filter(r=>r[0]+IV<=now&&r[0]>last);
     if(closed.length){S.K=catK(S.K,toK(closed));settle();predictNow();cachePut(S.K)}}catch(e){}
 }
 setInterval(pollBars,10000);
@@ -275,7 +285,7 @@ function draw(){
   /* future candles: one plausible path following the model, cyan up / magenta down */
   {let seed=(last.t/6e4|0)^99;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
    const nz=()=>Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd()),typ=S.absr||sig*.8,bw2=Math.max(1.5,cw*.66);
-   let o=center[0],pj=.5+(pUp-.5)*.6;
+   let o=center[0],pj=S.p2!=null?S.p2:.5+(pUp-.5)*.6;
    for(let k=1;k<FUT;k++){const dir=rnd()<pj?1:-1,c=o*Math.exp(dir*typ*(.55+.6*Math.abs(nz()))),h=Math.max(o,c)*Math.exp(Math.abs(nz())*sig*.45),l=Math.min(o,c)*Math.exp(-Math.abs(nz())*sig*.45),x=X(C.length-1+k),col=c>=o?'#22d3ee':'#e879f9';
      g.globalAlpha=Math.max(.5,1-k*.08);g.strokeStyle=g.fillStyle=col;g.beginPath();g.moveTo(x,y(h));g.lineTo(x,y(l));g.stroke();g.fillRect(x-bw2/2,Math.min(y(o),y(c)),bw2,Math.max(1,Math.abs(y(o)-y(c))));g.globalAlpha=1;o=c;pj=.5+(pj-.5)*.6}}
   /* candles */
@@ -304,17 +314,18 @@ requestAnimationFrame(tick);
 /* ---------- report ---------- */
 $('stats').addEventListener('click',()=>{if(!S.R)return;report();$('sheet').classList.remove('hide')});
 $('shx').addEventListener('click',()=>$('sheet').classList.add('hide'));
+$('rep').addEventListener('click',e=>{const b=e.target.closest('#rh button[data-h]');if(b){S.repH=+b.dataset.h;report()}});
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('sheet').classList.add('hide')});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').classList.add('hide')});
 function report(){
-  const R=S.R,p=R.pick,t=p.test,d=x=>new Date(x).toLocaleDateString('ja-JP');
+  const R=S.repH===2&&S.R2?S.R2:S.R,p=R.pick,t=p.test,d=x=>new Date(x).toLocaleDateString('ja-JP');
   const edge=t.acc-R.baselines.alwaysUp;
   const verdict=t.auc<.51?'このデータでは、モデルは当てずっぽうとほぼ同じでした。5分先の方向はほとんどランダムに近く、予測の数字は参考程度にしてください。'
     :t.auc<.53?`当てずっぽう（${pct(R.baselines.alwaysUp)}）より少しだけ良い結果です。手数料（往復0.19%）を払うと利益はほぼ消えるか、マイナスになります。`
     :`テスト期間では、当てずっぽうより${pct(edge)}高い正解率でした。ただし相場の性質が変わると崩れやすいので、少額での検証を続けてください。`;
   const row=r=>`<tr class="${r===R.table[0]?'pick':''}"><td>${esc(r.m)} · ${esc(r.fn)} · ${esc(r.ln)}</td><td>${pct(r.val.acc)}</td><td>${r.val.auc.toFixed(3)}</td><td>${pct(r.test.acc)}</td><td>${r.test.auc.toFixed(3)}</td><td>${r.test.conf[2].n?pct(r.test.conf[2].acc):'—'}</td></tr>`;
   const cal=t.cal.map((b,i)=>`<div style="height:${b[0]?Math.max(4,b[1]/b[0]*100):2}%" title="${i*10}-${i*10+10}%"><span>${i*10}</span></div>`).join('');
-  $('rep').innerHTML=`
+  $('rep').innerHTML=`<div class="cap seg" id="rh" style="display:inline-flex;margin:10px 0 4px"><button type="button" data-h="1" class="${R.h!==2?'on':''}">5分先</button><button type="button" data-h="2" class="${R.h===2?'on':''}">10分先</button></div>
   <p class="note"><b>結論：</b>${verdict}</p>
   <h3>選ばれた設定（検証データで一番良かったもの）</h3>
   <div class="scroll"><table class="kv"><tr><th>項目</th><th>値</th></tr>
