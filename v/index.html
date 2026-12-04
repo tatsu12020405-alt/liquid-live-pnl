@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05070c">
+<title>Liquid Bot 過去バージョン</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f3f5f7;--mute:#8a93a0;--gl:rgba(255,255,255,.07);--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box;min-width:0}
+html{background:#05070c}
+body{margin:0;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;padding:max(18px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;background:radial-gradient(30% 28% at 20% 20%,#22c55e66,transparent 70%),radial-gradient(30% 28% at 85% 25%,#3b82f666,transparent 70%),radial-gradient(34% 30% at 60% 85%,#a855f75c,transparent 70%);filter:blur(10px)}
+.wrap{max-width:620px;margin:0 auto}
+h1{font-size:28px;font-weight:800;margin:4px 0 4px;letter-spacing:-.02em}
+p.s{color:var(--mute);margin:0 0 16px;font-size:13px}
+a.v{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;text-decoration:none;color:inherit;
+  background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.035));-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin-top:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 26px -14px #000c;min-height:64px}
+a.v:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
+.n{font:600 13px "JetBrains Mono",monospace;width:52px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.1);border:1px solid var(--line)}
+a.cur .n{background:#f3f5f7;color:#05070c}
+b{display:block;font-weight:800;font-size:16px}
+small{color:var(--mute);font-size:12.5px}
+.go{font:600 12px "JetBrains Mono",monospace;color:#4ade80;white-space:nowrap}
+.note{margin-top:18px;font-size:12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Liquid Bot 過去バージョン</h1>
+  <p class="s">どれも同じアドレス設定で、本物の口座をライブ表示します。</p>
+  <nav id="list"></nav>
+  <p class="note">古いバージョンには、あとで直した計算の不具合が残っています（v1〜v3は残高を二重に数えることがあり、v1〜v6はANTなど外部市場のポジションが出ません）。正しい数字は最新版で確認してください。</p>
+</div>
+<script>
+{
+const V=[
+  ['最新','../','最新版','ガラスデザイン・ANT（外部市場）対応・チャート拡大','cur'],
+  ['v6','6/','ガラスデザイン','iOS風のすりガラス。ANT対応の直前'],
+  ['v5','5/','ニューラル版','光の線が走るニューラルネット風の演出つき'],
+  ['v4','4/','ダーク＋チャート操作','タップで銘柄チャート、ピンチでズーム、全画面'],
+  ['v3','3/','明るいハブ版','Grok Bot Night Shift風の明るいレイアウト'],
+  ['v2','2/','ダーク初期版','Grok Bot風のダークデザイン最初の版'],
+  ['v1','1/','最初の版','最初に作った明るいシンプル版']];
+document.getElementById('list').innerHTML=V.map(([n,h,t,d,c])=>`<a class="v ${c||''}" href="${h}"><span class="n">${n}</span><span><b>${t}</b><small>${d}</small></span><span class="go">開く ›</span></a>`).join('');
+}
+</script>
+</body>
+</html>
