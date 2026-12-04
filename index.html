@@ -300,7 +300,7 @@ body.full .mainc{-webkit-backdrop-filter:none;backdrop-filter:none}
   <div class="balrow"><div><span class="bal" id="bal">$0<span class="dec">.00</span></span><span class="arrow" id="arw"></span></div><div class="dp" id="dp">$0</div></div>
   <div class="pills"><button type="button" class="a" id="pin" title="タップで損益を今から0にリセット">in $— · 0 trades</button><span class="b" id="mult">—</span></div>
   <div class="pnlrow"><span id="pnl"><span id="ptot">—</span> <span class="sm">= 確定 <span id="pre">—</span> + 含み <span id="pun">—</span></span></span><span id="clock">--:--</span></div>
-  <div class="feerow" id="feerow"><span class="fk">手数料</span><b id="fee">—</b><span class="fs" id="feeb"></span><span class="fk">資金調達料</span><b id="fund">—</b><span class="fs" id="feefrom"></span></div>
+  <div class="feerow" id="feerow"><span class="fk">今回の手数料</span><b id="fee">—</b><span class="fs" id="feeb"></span><span class="fk" id="bek">トントンまで</span><b id="fund">—</b></div>
 
   <div class="chd hide" id="chd"><div class="r1"><button type="button" id="back" aria-label="資産グラフに戻る">‹ 資産</button><b id="ccoin"></b><span class="lv"><i></i><span id="lvl">5m LIVE</span></span><span id="ohlc"></span></div>
     <div class="r2"><span class="ivs" id="ivs"><button type="button" data-iv="1m">1m</button><button type="button" data-iv="5m" class="on">5m</button><button type="button" data-iv="15m">15m</button><button type="button" data-iv="1h">1h</button><button type="button" data-iv="4h">4h</button></span><button type="button" id="live" class="hide">最新へ ›</button><button type="button" id="full">⤢ 拡大</button></div></div>
@@ -537,8 +537,12 @@ function renderTop(){
     $('pin').textContent=`in $${(+put).toLocaleString('en-US',{maximumFractionDigits:2})} · ${S.fills.length} trades ↺`}
   S.put=put;
   $('mult').textContent=(eq/(put||1)).toFixed(2)+'×';
-  if(T.ok){fl($('fee'),usd(-T.fee),-T.fee);fl($('fund'),usd(T.fund,1),T.fund);
-    $('feeb').textContent=T.bfee>0?`(うちLiquid ${usd(-T.bfee)})`:'';$('feefrom').textContent=S.reset?`${hm(S.reset.t)}〜`:`${T.yr}年`}
+  {const B=ps.map(beInfo);
+   if(B.length){const fee=B.reduce((a,b)=>a+b.openFee+b.closeFee,0),fu=B.reduce((a,b)=>a+b.fund,0),need=fee+fu,u=B.reduce((a,b)=>a+b.un,0),gap=need-u;
+     fl($('fee'),usd(need),need);$('feeb').textContent=`(建て${usd(B.reduce((a,b)=>a+b.openFee,0))}+決済${usd(B.reduce((a,b)=>a+b.closeFee,0))}${Math.abs(fu)>=.005?'+funding'+usd(fu):''})`;
+     if(gap>0){$('bek').textContent='トントンまで あと';fl($('fund'),'+'+usd(gap),-gap);$('fund').style.color='#fbbf24'}
+     else{$('bek').textContent='手数料を引いても';fl($('fund'),usd(-gap,1),-gap);$('fund').style.color='var(--up)'}}
+   else{$('fee').textContent='—';$('feeb').textContent='ポジションなし';$('bek').textContent='';$('fund').textContent=''}}
   fl($('ptot'),usd(tot,1),tot);fl($('pre'),usd(re,1),re);fl($('pun'),usd(unS,1),unS);
   $('clock').innerHTML=`<span class="up">${W_}W</span> <span class="dn">${L_}L</span>`;
   renderTick(ps);
@@ -634,9 +638,22 @@ function renderFeed(){
   S.fills.forEach(f=>delete f._new);
   $('nsig').textContent=S.fills.length+' signals';
 }
+/* ---------- break-even per open position: fees already paid to open + funding + estimated fee to close ---------- */
+function beInfo(p){
+  const sz=+p.szi,abs=Math.abs(sz),side=sz>0?'Long':'Short',m=+S.mids[p.coin]||+p.entryPx;
+  let acc=0,openFee=0,ntl=0;
+  for(const f of S.fills){if(f.coin!==p.coin)continue;const d=f.dir||'';if(d.startsWith('Close')||d.includes('>'))break;
+    if(d===`Open ${side}`){openFee+=+f.fee;ntl+=+f.px*+f.sz;acc+=+f.sz;if(acc>=abs-1e-12)break}}
+  const rate=ntl>0&&openFee>0?openFee/ntl:.00095; /* Hyperliquid taker 0.045% + Liquid 0.05% if unknown */
+  const est=acc<abs-1e-12?(abs-acc)*+p.entryPx*rate:0;openFee+=est;
+  const cf=p.cumFunding&&p.cumFunding.sinceOpen!=null?+p.cumFunding.sinceOpen:0; /* positive = paid */
+  const closeFee=abs*m*rate,need=openFee+cf+closeFee,un=livePnl(p),net=un-need;
+  const bePx=+p.entryPx+(sz>0?1:-1)*need/abs;
+  return {openFee,fund:cf,closeFee,need,net,bePx,rate,un};
+}
 function agentList(){
   const ps=positions();
-  if(ps.length)return ps.slice(0,4).map(p=>{const pn=livePnl(p),sz=+p.szi;return {c:p.coin,m:`${sz>0?'LONG':'SHORT'} ${p.leverage.value}x @${px(p.entryPx)}`,tg:usd(pn,1),k:pn,live:1}});
+  if(ps.length)return ps.slice(0,4).map(p=>{const b=beInfo(p),sz=+p.szi;return {c:p.coin,m:`${sz>0?'LONG':'SHORT'} ${p.leverage.value}x · 分岐 ${px(b.bePx)}`,tg:usd(b.net,1),k:b.net,live:1}});
   const seen=[];for(const f of S.fills){if(!seen.find(x=>x.coin===f.coin))seen.push(f);if(seen.length>=4)break}
   return seen.map(f=>({c:f.coin,m:`last ${f.side==='B'?'BUY':'SELL'} · ${hm(f.time)}`,tg:'$'+px(S.mids[f.coin]||f.px),k:0,live:0}));
 }
@@ -852,11 +869,11 @@ function drawChart(){
     const top=Math.min(y(c.o),y(c.c)),hh=Math.max(1,Math.abs(y(c.o)-y(c.c)));
     if(g.roundRect&&bw>4){g.beginPath();g.roundRect(x-bw/2,top,bw,hh,1.5);g.fill()}else g.fillRect(x-bw/2,top,bw,hh);
     g.globalAlpha=.18;const vh=c.v/vmax*VH;g.fillRect(x-bw/2,H-14-vh,bw,vh);g.globalAlpha=1});
-  const hline=(v,col,txt)=>{const yy=y(v);if(yy<2||yy>PH+4)return;g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
-    g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=W-R-futW-tw-4;g.fillStyle='#0a0c0f';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
+  const hline=(v,col,txt,left)=>{const yy=y(v);if(yy<2||yy>PH+4)return;g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
+    g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=left?8:W-R-futW-tw-4;g.fillStyle='#0a0c0f';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
   if(pos){const e=+pos.entryPx,L=+pos.szi>0,cur=lastK.c,good=L?cur>=e:cur<=e;
     if(Z.off<1){g.fillStyle=good?'#4ade801c':'#f871711c';const xs=Math.max(0,x0+(C.length-14)*cw);g.fillRect(xs,Math.min(y(e),y(cur)),W-R-xs,Math.abs(y(e)-y(cur)))}
-    hline(e,'#9aa0a9','ENTRY '+px(e));if(pos.liquidationPx)hline(+pos.liquidationPx,'#f87171','LIQ '+px(pos.liquidationPx))}
+    hline(e,'#9aa0a9','ENTRY '+px(e));{const b=beInfo(pos);hline(b.bePx,'#fbbf24','分岐 '+px(b.bePx),1)}if(pos.liquidationPx)hline(+pos.liquidationPx,'#f87171','LIQ '+px(pos.liquidationPx))}
   for(const o of ords){const tp=/take profit/i.test(o.orderType||'');hline(+o.triggerPx,tp?'#4ade80':'#fb923c',(tp?'TP ':'SL ')+px(o.triggerPx))}
   const t0=C[0].t;
   S.fills.filter(f=>f.coin===S.view&&f.time>=t0&&f.time<k.t+ivm).forEach(f=>{const i=Math.floor((f.time-t0)/ivm);if(i<0||i>=C.length)return;
