@@ -308,7 +308,7 @@ body.full .mainc{-webkit-backdrop-filter:none;backdrop-filter:none}
  </div>
  <div class="side">
 
-  <button class="card taxbar" id="taxbar" type="button"><span class="tc"><small>今年の利益（確定）</small><b id="tr">—</b></span><span class="tc"><small>税金の目安 <span id="ty"></span></small><b id="tt" class="tax">—</b></span><span class="tc"><small>手元に残る</small><b id="tk">—</b></span><span class="arr">詳細<br>›</span></button>
+  <button class="card taxbar" id="taxbar" type="button"><span class="tc"><small id="trl">今年の利益（確定）</small><b id="tr">—</b></span><span class="tc"><small>税金の目安 <span id="ty"></span></small><b id="tt" class="tax">—</b></span><span class="tc"><small>手元に残る</small><b id="tk">—</b></span><span class="arr">詳細<br>›</span></button>
 
   <section class="card agc">
     <div class="hd"><h2>agents · working together</h2><span class="r"><i></i><span id="nrun">0 running</span></span></div>
@@ -457,10 +457,10 @@ setInterval(()=>{if(S.state&&S.addr)scanDexes()},60000);
 
 /* ---------- P&L reset ("from now") ---------- */
 S.reset=(()=>{try{return JSON.parse(store.get('lq_reset')||'null')}catch(e){return null}})();
-function doReset(){const eq=equity();if(eq==null)return;S.reset={t:Date.now(),eq,dep:S.dep||0,un:positions().reduce((s,p)=>s+livePnl(p),0)};store.set('lq_reset',JSON.stringify(S.reset));renderTop();S.eqT=0}
+function doReset(){const eq=equity();if(eq==null)return;S.reset={t:Date.now(),eq,dep:S.dep||0,un:positions().reduce((s,p)=>s+livePnl(p),0)};store.set('lq_reset',JSON.stringify(S.reset));renderTop();S.eqT=0;loadTax()}
 $('pin').addEventListener('click',()=>{
   if(S.reset){if(confirm('損益を「今から0」にリセットし直しますか？\n［キャンセル］を押すと、入金額からの通算表示に戻すかを聞きます。'))doReset();
-    else if(confirm('入金額からの通算表示に戻しますか？')){S.reset=null;store.set('lq_reset','');S.eqT=0;renderTop()}}
+    else if(confirm('入金額からの通算表示に戻しますか？')){S.reset=null;store.set('lq_reset','');S.eqT=0;renderTop();loadTax()}}
   else if(confirm('損益を「今から0」にしますか？'))doReset()});
 const todayStart=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
 async function poll(){
@@ -691,11 +691,12 @@ const BR=[[1950000,.05,0],[3300000,.10,97500],[6950000,.20,427500],[9000000,.23,
 const itax=x=>{if(x<=0)return 0;const b=BR.find(b=>x<b[0]);return Math.floor(x/1000)*1000*b[1]-b[2]};
 const taxOn=(base,x)=>{if(x<=0)return {it:0,rt:0,all:0};const it=(itax(base+x)-itax(base))*1.021,rt=x*.10;return {it,rt,all:it+rt}};
 async function loadTax(){
-  T.ok=false;T.pnl=0;T.fee=0;T.fund=0;const y0=new Date(T.yr,0,1).getTime();
+  T.ok=false;T.pnl=0;T.fee=0;T.fund=0;const y0=Math.max(new Date(T.yr,0,1).getTime(),S.reset?S.reset.t:0);T.from=y0;
+  $('trl').textContent=S.reset?`確定利益（${hm(S.reset.t)}〜）`:'今年の利益（確定）';
   try{let st=y0;for(let i=0;i<10;i++){const f=await info({type:'userFillsByTime',user:S.addr,startTime:st,endTime:Date.now(),aggregateByTime:true});
-      if(!f.length)break;for(const x of f){T.pnl+=+x.closedPnl;T.fee+=+x.fee}if(f.length<2000)break;st=Math.max(...f.map(x=>x.time))+1}
+      if(!f.length)break;for(const x of f){if(x.time<y0)continue;T.pnl+=+x.closedPnl;T.fee+=+x.fee}if(f.length<2000)break;st=Math.max(...f.map(x=>x.time))+1}
     let fs=y0;for(let i=0;i<20;i++){const f=await info({type:'userFunding',user:S.addr,startTime:fs,endTime:Date.now()});
-      if(!f.length)break;for(const x of f)T.fund+=+(x.delta&&x.delta.usdc||0);if(f.length<500)break;fs=Math.max(...f.map(x=>x.time))+1}
+      if(!f.length)break;for(const x of f){if(x.time<y0)continue;T.fund+=+(x.delta&&x.delta.usdc||0)};if(f.length<500)break;fs=Math.max(...f.map(x=>x.time))+1}
     T.ok=true}catch(e){}
   if(!T.fx){try{const r=await fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json());T.fx=+r.rates.JPY}catch(e){T.fx=150}}
   $('tfx').value=T.fx.toFixed(2);$('tbase').value=T.base||'';renderTax();
@@ -726,6 +727,7 @@ function renderTax(){
   if(net<0)msgs.push('今年はトータルでマイナスなので税金はかかりません。<br>ただし雑所得の損失は給与などと相殺できず、翌年への繰越もできません。');
   if(un>0)msgs.push(`<b>もし今決済したら：</b>含み益 ${yen(un)} が利益になり、税金が約 <b>${yen(inc)}</b> 増えます。決済しなければまだ課税されません。`);
   else if(un<0&&net>0)msgs.push(`<b>もし今決済したら：</b>含み損 ${yen(un)} で利益が減り、税金が約 <b>${yen(-inc)}</b> 減ります。`);
+  if(S.reset)msgs.unshift(`${hm(S.reset.t)}からの分だけで計算しています。実際の税金は1月1日からの1年分の合計で決まるので、申告にはリセット前の分も含めてください。`);
   $('twhat').innerHTML=msgs.join('<br>')||'決済するまで含み益に税金はかかりません。';
   $('twhat').classList.toggle('hide',!msgs.length&&!un);
 }
