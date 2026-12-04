@@ -179,7 +179,9 @@ body::before{content:"";position:fixed;inset:-20% -20% auto;height:60%;backgroun
 .arrow{display:inline-block;font-size:.35em;vertical-align:middle;margin-left:6px;opacity:0;transition:opacity .6s}
 .arrow.on{opacity:1;transition:none}
 .live.beat i{box-shadow:0 0 0 6px #4ade8044}
-.pnlrow #ptot,.pnlrow #pre,.pnlrow #pun{color:var(--ink)}.pnlrow #ptot{font-weight:600}
+.pnlrow #ptot,.pnlrow #pre,.pnlrow #pun{color:var(--ink)}
+.feerow{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:4px;font:11.5px "JetBrains Mono",monospace;color:var(--mute)}
+.feerow b{color:var(--ink);font-weight:700;font-size:13px}.feerow .fs{font-size:10.5px;margin-right:8px}.feerow .fk{color:#fbbf24}.pnlrow #ptot{font-weight:600}
 .eq canvas{position:absolute;inset:0;width:100%;height:100%}
 .chd{margin-top:8px}.chd .r1,.chd .r2{display:flex;align-items:center;gap:8px}.chd .r2{margin-top:6px}.chd .r1{font:11px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap;overflow:hidden}
 .chd b{font:800 15px Inter;color:var(--ink)}
@@ -298,6 +300,7 @@ body.full .mainc{-webkit-backdrop-filter:none;backdrop-filter:none}
   <div class="balrow"><div><span class="bal" id="bal">$0<span class="dec">.00</span></span><span class="arrow" id="arw"></span></div><div class="dp" id="dp">$0</div></div>
   <div class="pills"><button type="button" class="a" id="pin" title="タップで損益を今から0にリセット">in $— · 0 trades</button><span class="b" id="mult">—</span></div>
   <div class="pnlrow"><span id="pnl"><span id="ptot">—</span> <span class="sm">= 確定 <span id="pre">—</span> + 含み <span id="pun">—</span></span></span><span id="clock">--:--</span></div>
+  <div class="feerow" id="feerow"><span class="fk">手数料</span><b id="fee">—</b><span class="fs" id="feeb"></span><span class="fk">資金調達料</span><b id="fund">—</b><span class="fs" id="feefrom"></span></div>
 
   <div class="chd hide" id="chd"><div class="r1"><button type="button" id="back" aria-label="資産グラフに戻る">‹ 資産</button><b id="ccoin"></b><span class="lv"><i></i><span id="lvl">5m LIVE</span></span><span id="ohlc"></span></div>
     <div class="r2"><span class="ivs" id="ivs"><button type="button" data-iv="1m">1m</button><button type="button" data-iv="5m" class="on">5m</button><button type="button" data-iv="15m">15m</button><button type="button" data-iv="1h">1h</button><button type="button" data-iv="4h">4h</button></span><button type="button" id="live" class="hide">最新へ ›</button><button type="button" id="full">⤢ 拡大</button></div></div>
@@ -474,7 +477,7 @@ function connect(){
   const old=S.ws;S.ws=null;if(old)old.close();
   const ws=new WebSocket(wsu());S.ws=ws;
   ws.onopen=()=>{$('chg').classList.add('on');
-    [{type:'allMids'},{type:'userFills',user:S.addr},{type:'webData2',user:S.addr}].concat(S.dexList.filter(Boolean).map(d=>({type:'allMids',dex:d}))).forEach(s=>ws.send(JSON.stringify({method:'subscribe',subscription:s})));S.subs=new Set();syncSubs();if(S.view)csub(true,S.view,S.iv)};
+    [{type:'allMids'},{type:'userFills',user:S.addr},{type:'webData2',user:S.addr},{type:'userFundings',user:S.addr}].concat(S.dexList.filter(Boolean).map(d=>({type:'allMids',dex:d}))).forEach(s=>ws.send(JSON.stringify({method:'subscribe',subscription:s})));S.subs=new Set();syncSubs();if(S.view)csub(true,S.view,S.iv)};
   ws.onclose=()=>{$('chg').classList.remove('on');if(S.ws===ws)setTimeout(connect,3000)};
   ws.onmessage=e=>{const m=JSON.parse(e.data),d=m.data;
     if(m.channel==='allMids'){for(const k in d.mids)if(!S.subs.has(k))S.mids[k]=d.mids[k];dirty()}
@@ -482,7 +485,8 @@ function connect(){
     else if(m.channel==='trades'){const t=d[d.length-1];if(t){S.mids[t.coin]=t.px;dirty()}}
     else if(m.channel==='bbo'){const b=d.bbo;if(b&&b[0]&&b[1]&&!S.lastTrade){S.mids[d.coin]=(+b[0].px+ +b[1].px)/2;dirty()}}
     else if(m.channel==='webData2'&&d.clearinghouseState){S.dexStates['']=d.clearinghouseState;mergeState();dirty()}
-    else if(m.channel==='userFills'&&!d.isSnapshot){d.fills.forEach(f=>{f._new=1;T.pnl+=+f.closedPnl;T.fee+=+f.fee});if(d.fills.some(f=>String(f.coin).includes(':')&&!S.dexList.includes(String(f.coin).split(':')[0])))setTimeout(scanDexes,500);S.fills=d.fills.concat(S.fills).slice(0,200);fireExec();renderFeed();renderTop();renderAgents();setTimeout(poll,800)}
+    else if(m.channel==='userFundings'&&!d.isSnapshot){for(const x of (d.fundings||[]))T.fund+=+(x.usdc||0);dirty()}
+    else if(m.channel==='userFills'&&!d.isSnapshot){d.fills.forEach(f=>{f._new=1;T.pnl+=+f.closedPnl;T.fee+=+f.fee;T.bfee+=+(f.builderFee||0)});S.feeHot=Date.now();if(d.fills.some(f=>String(f.coin).includes(':')&&!S.dexList.includes(String(f.coin).split(':')[0])))setTimeout(scanDexes,500);S.fills=d.fills.concat(S.fills).slice(0,200);fireExec();renderFeed();renderTop();renderAgents();setTimeout(poll,800)}
   };
   clearInterval(pingT);pingT=setInterval(()=>ws.readyState===1&&ws.send('{"method":"ping"}'),30000);
   clearInterval(pollT);pollT=setInterval(poll,6000);
@@ -533,6 +537,8 @@ function renderTop(){
     $('pin').textContent=`in $${(+put).toLocaleString('en-US',{maximumFractionDigits:2})} · ${S.fills.length} trades ↺`}
   S.put=put;
   $('mult').textContent=(eq/(put||1)).toFixed(2)+'×';
+  if(T.ok){fl($('fee'),usd(-T.fee),-T.fee);fl($('fund'),usd(T.fund,1),T.fund);
+    $('feeb').textContent=T.bfee>0?`(うちLiquid ${usd(-T.bfee)})`:'';$('feefrom').textContent=S.reset?`${hm(S.reset.t)}〜`:`${T.yr}年`}
   fl($('ptot'),usd(tot,1),tot);fl($('pre'),usd(re,1),re);fl($('pun'),usd(unS,1),unS);
   $('clock').innerHTML=`<span class="up">${W_}W</span> <span class="dn">${L_}L</span>`;
   renderTick(ps);
@@ -685,16 +691,16 @@ async function loadLedger(){
     if(any&&net>0){S.dep=net;renderTop()}}catch(e){}
 }
 /* ---------- tax (Japan, 雑所得・総合課税, estimate) ---------- */
-const T={yr:new Date().getFullYear(),pnl:0,fee:0,fund:0,ok:false,fx:+store.get('lq_fx')||0,base:+store.get('lq_base')||0};
+const T={yr:new Date().getFullYear(),pnl:0,fee:0,fund:0,bfee:0,ok:false,fx:+store.get('lq_fx')||0,base:+store.get('lq_base')||0};
 const yen=v=>(v<0?'-':'')+'¥'+Math.round(Math.abs(v)).toLocaleString('ja-JP');
 const BR=[[1950000,.05,0],[3300000,.10,97500],[6950000,.20,427500],[9000000,.23,636000],[18000000,.33,1536000],[40000000,.40,2796000],[Infinity,.45,4796000]];
 const itax=x=>{if(x<=0)return 0;const b=BR.find(b=>x<b[0]);return Math.floor(x/1000)*1000*b[1]-b[2]};
 const taxOn=(base,x)=>{if(x<=0)return {it:0,rt:0,all:0};const it=(itax(base+x)-itax(base))*1.021,rt=x*.10;return {it,rt,all:it+rt}};
 async function loadTax(){
-  T.ok=false;T.pnl=0;T.fee=0;T.fund=0;const y0=Math.max(new Date(T.yr,0,1).getTime(),S.reset?S.reset.t:0);T.from=y0;
+  T.ok=false;T.pnl=0;T.fee=0;T.fund=0;T.bfee=0;const y0=Math.max(new Date(T.yr,0,1).getTime(),S.reset?S.reset.t:0);T.from=y0;
   $('trl').textContent=S.reset?`確定利益（${hm(S.reset.t)}〜）`:'今年の利益（確定）';
   try{let st=y0;for(let i=0;i<10;i++){const f=await info({type:'userFillsByTime',user:S.addr,startTime:st,endTime:Date.now(),aggregateByTime:true});
-      if(!f.length)break;for(const x of f){if(x.time<y0)continue;T.pnl+=+x.closedPnl;T.fee+=+x.fee}if(f.length<2000)break;st=Math.max(...f.map(x=>x.time))+1}
+      if(!f.length)break;for(const x of f){if(x.time<y0)continue;T.pnl+=+x.closedPnl;T.fee+=+x.fee;T.bfee+=+(x.builderFee||0)}if(f.length<2000)break;st=Math.max(...f.map(x=>x.time))+1}
     let fs=y0;for(let i=0;i<20;i++){const f=await info({type:'userFunding',user:S.addr,startTime:fs,endTime:Date.now()});
       if(!f.length)break;for(const x of f){if(x.time<y0)continue;T.fund+=+(x.delta&&x.delta.usdc||0)};if(f.length<500)break;fs=Math.max(...f.map(x=>x.time))+1}
     T.ok=true}catch(e){}
