@@ -299,8 +299,8 @@ body.full .mainc{-webkit-backdrop-filter:none;backdrop-filter:none}
   <div class="pills"><button type="button" class="a" id="pin" title="タップで損益を今から0にリセット">in $— · 0 trades</button><span class="b" id="mult">—</span></div>
   <div class="pnlrow"><span id="pnl"><span id="ptot">—</span> <span class="sm">= 確定 <span id="pre">—</span> + 含み <span id="pun">—</span></span></span><span id="clock">--:--</span></div>
 
-  <div class="chd hide" id="chd"><div class="r1"><button type="button" id="back" aria-label="資産グラフに戻る">‹ 資産</button><b id="ccoin"></b><span class="lv"><i></i><span id="lvl">1m LIVE</span></span><span id="ohlc"></span></div>
-    <div class="r2"><span class="ivs" id="ivs"><button type="button" data-iv="1m" class="on">1m</button><button type="button" data-iv="5m">5m</button><button type="button" data-iv="15m">15m</button><button type="button" data-iv="1h">1h</button><button type="button" data-iv="4h">4h</button></span><button type="button" id="live" class="hide">最新へ ›</button><button type="button" id="full">⤢ 拡大</button></div></div>
+  <div class="chd hide" id="chd"><div class="r1"><button type="button" id="back" aria-label="資産グラフに戻る">‹ 資産</button><b id="ccoin"></b><span class="lv"><i></i><span id="lvl">5m LIVE</span></span><span id="ohlc"></span></div>
+    <div class="r2"><span class="ivs" id="ivs"><button type="button" data-iv="1m">1m</button><button type="button" data-iv="5m" class="on">5m</button><button type="button" data-iv="15m">15m</button><button type="button" data-iv="1h">1h</button><button type="button" data-iv="4h">4h</button></span><button type="button" id="live" class="hide">最新へ ›</button><button type="button" id="full">⤢ 拡大</button></div></div>
   <div class="eq"><svg id="eq"></svg><canvas id="cv" class="hide" aria-label="チャート：ドラッグで移動、ピンチで拡大縮小、右端の価格目盛りを上下ドラッグで縦に伸縮、ダブルタップで元に戻す"></canvas><div class="cbadge hide" id="cbadge"></div></div>
   <div class="eqx" id="eqx"><span id="x0">--:--</span><span><em>—</em> value &nbsp; <em>--</em> put in · 紫=予測</span><span id="x1">--:--</span></div>
 
@@ -739,7 +739,7 @@ $('tbase').addEventListener('input',e=>{T.base=parseFloat(e.target.value)||0;sto
 $('tfx').addEventListener('input',e=>{T.fx=parseFloat(e.target.value)||150;store.set('lq_fx',T.fx);renderTax()});
 
 /* ---------- coin chart (tap a coin): zoom / pan / stretch / intervals / fullscreen ---------- */
-S.view=null;S.candles=[];S.orders=[];S.iv='1m';
+S.view=null;S.candles=[];S.orders=[];S.iv='5m';
 const IV={'1m':6e4,'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5};
 const Z={n:60,off:0,ys:1,yo:0};
 const csub=(on,c,iv)=>{const ws=S.ws;if(c&&ws&&ws.readyState===1)ws.send(JSON.stringify({method:on?'subscribe':'unsubscribe',subscription:{type:'candle',coin:c,interval:iv}}))};
@@ -812,11 +812,16 @@ function drawChart(){
   const k=C[C.length-1],lastK=all[all.length-1],ch=(lastK.c-all[Math.max(0,all.length-Math.round(864e5/ivm))].o)/all[Math.max(0,all.length-Math.round(864e5/ivm))].o*100;
   $('ohlc').innerHTML=`<b style="font:700 13px 'JetBrains Mono';color:var(--ink)">${px(lastK.c)}</b> <span class="${cls(ch)}">${ch>=0?'+':''}${ch.toFixed(2)}%</span>`;
   const ords=(S.orders||[]).filter(o=>o.coin===S.view&&+o.triggerPx);
-  let lo=Math.min(...C.map(c=>c.l)),hi=Math.max(...C.map(c=>c.h));const span=hi-lo||k.c*.002;
+  /* future bars: model drift for BTC 5m, otherwise a neutral volatility estimate */
+  const FUT=Z.off<1?6:0,GH=[];
+  if(FUT){let q=0,m=0;const L=C.slice(-60);for(let i=1;i<L.length;i++){const r=Math.log(L[i].c/L[i-1].c);q+=r*r;m++}const sg=Math.sqrt(q/Math.max(1,m))||.0012;
+    const useM=S.view==='BTC'&&S.iv==='5m'&&typeof PM!=='undefined'&&PM.p!=null;let mu=useM?(2*PM.p-1)*(PM.absr||sg*.8)*.5:0,o=lastK.c;
+    for(let j=1;j<=FUT;j++){const c=o*Math.exp(mu);GH.push({o,c,h:Math.max(o,c)*Math.exp(sg*.7),l:Math.min(o,c)*Math.exp(-sg*.7),sd:sg*Math.sqrt(j),p:j===1&&useM?PM.p:null});o=c;mu*=.5}}
+  let lo=Math.min(...C.map(c=>c.l),...GH.map(g=>Math.min(g.l,g.c*Math.exp(-g.sd)))),hi=Math.max(...C.map(c=>c.h),...GH.map(g=>Math.max(g.h,g.c*Math.exp(g.sd))));const span=hi-lo||k.c*.002;
   if(Z.off<1)for(const v of [pos?+pos.entryPx:0,...ords.map(o=>+o.triggerPx)])if(v&&v>lo-span*.8&&v<hi+span*.8){lo=Math.min(lo,v);hi=Math.max(hi,v)}
   const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
   {const mid=(hi+lo)/2+Z.yo,half=(hi-lo)/2/Z.ys;lo=mid-half;hi=mid+half}
-  const R=W<480?56:68,VH=H*.13,PH=H-VH-16,cw=(W-R-6)/n,x0=6+(n-C.length)*cw,y=v=>(hi-v)/(hi-lo)*PH+4;
+  const R=W<480?56:68,VH=H*.13,PH=H-VH-16,futW=FUT?(W-R-6)*.24:0,fcw=FUT?futW/FUT:0,cw=(W-R-6-futW)/n,x0=6+(n-C.length)*cw,y=v=>(hi-v)/(hi-lo)*PH+4;
   S.geo={cw,R,PH,lo,hi,W};
   /* backdrop */
   const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'rgba(255,255,255,.04)');bg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=bg;g.fillRect(0,0,W,H);
@@ -836,7 +841,7 @@ function drawChart(){
     if(g.roundRect&&bw>4){g.beginPath();g.roundRect(x-bw/2,top,bw,hh,1.5);g.fill()}else g.fillRect(x-bw/2,top,bw,hh);
     g.globalAlpha=.18;const vh=c.v/vmax*VH;g.fillRect(x-bw/2,H-14-vh,bw,vh);g.globalAlpha=1});
   const hline=(v,col,txt)=>{const yy=y(v);if(yy<2||yy>PH+4)return;g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
-    g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=W-R-tw-4;g.fillStyle='#0a0c0f';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
+    g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=W-R-futW-tw-4;g.fillStyle='#0a0c0f';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
   if(pos){const e=+pos.entryPx,L=+pos.szi>0,cur=lastK.c,good=L?cur>=e:cur<=e;
     if(Z.off<1){g.fillStyle=good?'#4ade801c':'#f871711c';const xs=Math.max(0,x0+(C.length-14)*cw);g.fillRect(xs,Math.min(y(e),y(cur)),W-R-xs,Math.abs(y(e)-y(cur)))}
     hline(e,'#9aa0a9','ENTRY '+px(e));if(pos.liquidationPx)hline(+pos.liquidationPx,'#f87171','LIQ '+px(pos.liquidationPx))}
@@ -847,6 +852,18 @@ function drawChart(){
     const lab=/Open Short/.test(d)?'Short':/Close Short/.test(d)?'Cover':/Open Long/.test(d)?'Long':/Close Long/.test(d)?'Close':f.side==='B'?'Buy':'Sell';
     const col=f.side==='B'?'#60a5fa':'#f87171';g.font='700 9.5px Inter';const tw=g.measureText(lab).width+10,by=f.side==='B'?yy+7:yy-20;
     const bx=Math.min(x-tw/2,W-R-tw-2);g.fillStyle=col;g.fillRect(bx,by,tw,13);g.fillStyle='#0a0c0f';g.fillText(lab,bx+5,by+10);g.beginPath();g.arc(x,yy,2.5,0,7);g.fillStyle=col;g.fill()});
+  /* predicted bars */
+  if(GH.length){const xN=x0+(C.length-1)*cw+cw/2,bw2=Math.max(3,Math.min(fcw*.6,cw*1.6));
+    g.fillStyle='rgba(168,85,247,.08)';g.fillRect(xN+cw/2,4,W-R-xN-cw/2,PH);
+    g.strokeStyle='#ffffff40';g.setLineDash([2,4]);g.beginPath();g.moveTo(xN+cw/2,4);g.lineTo(xN+cw/2,PH+4);g.stroke();g.setLineDash([]);
+    g.fillStyle='#c4b5fd';g.font='600 9.5px JetBrains Mono';g.fillText('予測',xN+cw/2+4,14);
+    {const pts=GH.map((q,j)=>[xN+cw/2+(j+.5)*fcw,q.c,q.sd]);g.beginPath();g.moveTo(xN,y(lastK.c));pts.forEach(([x,c,sd])=>g.lineTo(x,y(c*Math.exp(sd))));for(let j=pts.length-1;j>=0;j--)g.lineTo(pts[j][0],y(pts[j][1]*Math.exp(-pts[j][2])));g.closePath();g.fillStyle='rgba(168,85,247,.18)';g.fill()}
+    GH.forEach((q,j)=>{const x=xN+cw/2+(j+.5)*fcw,u=q.c>q.o,fl=Math.abs(q.c-q.o)/q.o<1e-5,col=fl?'#a78bfa':u?'#4ade80':'#f87171';
+      g.globalAlpha=.32+(j===0?.25:0)-j*.03;g.strokeStyle=col;g.beginPath();g.moveTo(x,y(q.h));g.lineTo(x,y(q.l));g.stroke();
+      const t=Math.min(y(q.o),y(q.c)),hh=Math.max(2,Math.abs(y(q.o)-y(q.c)));g.fillStyle=col;g.fillRect(x-bw2/2,t,bw2,hh);
+      g.globalAlpha=1;g.setLineDash([3,2]);g.strokeRect(x-bw2/2+.5,t+.5,bw2-1,hh-1);g.setLineDash([]);
+      if(q.p!=null){const up=q.p>=.5,tx=`${up?'▲':'▼'}${Math.round((up?q.p:1-q.p)*100)}%`;g.font='700 10px JetBrains Mono';g.fillStyle=up?'#4ade80':'#f87171';g.fillText(tx,x-g.measureText(tx).width/2,up?y(q.h)-6:y(q.l)+14)}});
+    g.globalAlpha=1}
   /* last price */
   const ly=y(lastK.c),up=lastK.c>=lastK.o,lc=up?'#4ade80':'#f87171';
   if(ly>0&&ly<PH+4){g.strokeStyle=lc;g.globalAlpha=.5;g.setLineDash([1,3]);g.beginPath();g.moveTo(0,ly);g.lineTo(W-R,ly);g.stroke();g.setLineDash([]);g.globalAlpha=1;

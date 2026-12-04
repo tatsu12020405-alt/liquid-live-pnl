@@ -273,6 +273,10 @@ function draw(){
   g.strokeStyle=pUp>=.5?'#4ade80':'#f87171';g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();g.moveTo(X(C.length-1),y(cur));center.forEach((v,k)=>g.lineTo(X(C.length-1+k+1)-(k?0:cw*(1-rem)),y(v)));g.stroke();g.setLineDash([]);g.lineWidth=1;
   /* ghost candle for this bar's predicted close */
   const gx=X(C.length-1);g.strokeStyle=pUp>=.5?'#4ade80':'#f87171';g.globalAlpha=.55;g.strokeRect(gx-cw*.35,Math.min(y(last.o),y(center[0])),cw*.7,Math.max(2,Math.abs(y(last.o)-y(center[0]))));g.globalAlpha=1;
+  /* predicted bars after the current one */
+  {const bw2=Math.max(1.5,cw*.6);let o=center[0];
+   for(let k=1;k<FUT;k++){const c=center[k],sd=sig*.7,h=Math.max(o,c)*Math.exp(sd),l=Math.min(o,c)*Math.exp(-sd),x=X(C.length-1+k),col='#c4b5fd';
+     g.globalAlpha=.55-k*.06;g.strokeStyle=col;g.beginPath();g.moveTo(x,y(h));g.lineTo(x,y(l));g.stroke();g.setLineDash([3,2]);g.strokeRect(x-bw2/2,Math.min(y(o),y(c))-1,bw2,Math.max(2,Math.abs(y(o)-y(c)))+2);g.setLineDash([]);g.globalAlpha=1;o=c}}
   /* candles */
   const bw=Math.max(1.5,cw*.66);
   C.forEach((c,i)=>{const x=X(i),u=c.c>=c.o;g.strokeStyle=g.fillStyle=u?'#4ade80':'#f87171';g.beginPath();g.moveTo(x,y(c.h));g.lineTo(x,y(c.l));g.stroke();
