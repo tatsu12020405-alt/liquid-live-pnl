@@ -114,18 +114,18 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--up);outlin
 .logo{width:34px;height:34px;border-radius:10px}.logo svg{width:22px;height:22px}
 .top h1{font-size:20px}.live{padding:5px 11px;font-size:13px}.pill{font-size:11px;padding:3px 8px}
 .tick{margin-top:8px}.chip{font-size:12px;padding:3px 10px 3px 3px}.cb{width:18px;height:18px;font-size:10px}
-.sub{margin-top:6px;font-size:11px}
+.sub{margin-top:6px;font-size:12px}
 .bal{font-size:clamp(38px,11vw,50px)}
 .dp{font-size:14px;padding:4px 10px;border-radius:10px}
 .pills{margin-top:6px;gap:8px}.pills .a,.pills .b{font-size:13px;padding:4px 10px;border-radius:10px}
 .pnlrow{margin-top:6px;font-size:13px}
 .eq{flex:1;min-height:56px;height:auto;margin:6px -12px 0}
-.eqx{margin-top:2px;font-size:10px}
+.eqx{margin-top:2px;font-size:11px}
 .feed li{padding:3px 0;font-size:12px;grid-template-columns:40px 38px minmax(0,1fr)}
 .feed .d .cb{width:16px;height:16px;font-size:9px}
-.hd{margin-bottom:2px}.hd h2{font-size:14px}.hd .r{font-size:11px}
+.hd{margin-bottom:2px}.hd h2{font-size:15px}.hd .r{font-size:12px}
 .ag{padding:3px 0;grid-template-columns:20px 52px minmax(0,1fr) auto;gap:8px}
-.ag svg{width:20px;height:20px}.ag b{font-size:12px}.ag .m{font-size:11px}.ag .tg{font-size:11px;padding:2px 6px}
+.ag svg{width:20px;height:20px}.ag b{font-size:12px}.ag .m{font-size:12px}.ag .tg{font-size:11px;padding:2px 6px}
 .flow{height:clamp(110px,17dvh,150px);margin-top:0}
 
 .mainc{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}.side{flex:none;display:flex;flex-direction:column}
@@ -206,13 +206,16 @@ body.full .eq canvas{position:absolute;inset:0 4px max(8px,env(safe-area-inset-b
 .csig .mk{background:linear-gradient(160deg,#f6e3b8,#c9a465);color:#1a140a;border-radius:6px;padding:1px 8px}
 .csig.gon{background:#0d0c09f0}
 .wlc .hd .r{gap:8px}.wled{font:600 11px Inter;color:var(--mute);background:none;border:1px solid var(--gline);border-radius:99px;padding:2px 9px;cursor:pointer}
-#wl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.wr{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:0 8px;text-align:left;align-items:baseline;color:var(--ink);background:rgba(255,244,222,.04);border:1px solid var(--gline);border-radius:12px;padding:6px 9px;cursor:pointer;min-height:44px}
-.wr b{font:800 13px Inter}.wr .wp{font:600 11px "JetBrains Mono",monospace;color:var(--mute);text-align:right}
-.wr .ws{grid-column:1/-1;font:700 11.5px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wr.long{border-color:rgba(69,201,154,.7);box-shadow:0 0 16px -6px #45c99a}.wr.long .ws{color:var(--up)}
-.wr.short{border-color:rgba(224,122,134,.7);box-shadow:0 0 16px -6px #e07a86}.wr.short .ws{color:var(--dn)}
-.wr.mk .ws{color:#1a140a;background:linear-gradient(160deg,#f6e3b8,#c9a465);border-radius:6px;padding:0 6px;justify-self:start}
+#wl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:4px}
+.wr{display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--ink);background:rgba(255,244,222,.05);border:1px solid var(--gline);border-radius:12px;padding:7px 2px;cursor:pointer;min-height:48px}
+.wr b{font:800 14px Inter;letter-spacing:.02em}
+.wr .ws{font:700 12px Inter;color:#cfc6b6;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.wr .wa{font:600 11px Inter;color:var(--mute);white-space:nowrap}
+.wr.load .ws{color:var(--mute);font-weight:500}
+.wr.long{background:rgba(69,201,154,.16);border-color:#45c99a}.wr.long .ws{color:#7ff0c4;font-size:13px}
+.wr.short{background:rgba(224,122,134,.16);border-color:#e07a86}.wr.short .ws{color:#ffadb7;font-size:13px}
+.wr.long .wa,.wr.short .wa{color:var(--ink)}
+.wr.mk .wa{font-weight:800;color:#1a140a;background:linear-gradient(160deg,#f6e3b8,#c9a465);border-radius:6px;padding:0 5px}
 .wr.long,.wr.short{animation:wlpulse 1.6s ease-in-out infinite}@keyframes wlpulse{50%{filter:brightness(1.2)}}
 .ag .m.excut{color:#e07a86;font-weight:700}.ag .m.exwarn{color:#e6c98f}
 .csig .ex{font:800 13px Inter;border-radius:8px;padding:4px 8px;margin-bottom:3px}.csig .ex small{display:block;font:600 10px "JetBrains Mono",monospace;opacity:.85}
@@ -223,7 +226,7 @@ body.full .eq canvas{position:absolute;inset:0 4px max(8px,env(safe-area-inset-b
 .chip,.ag{cursor:pointer}.ag.sel{background:#181c21;border-radius:10px;margin:0 -6px;padding-inline:6px}
 .chip.sel{border-color:#f4efe6}
 /* ---- iPhone Duo: folded outer screen (short ~1:1.4) ---- */
-@media (max-height:760px) and (max-width:639px){.flc{display:none}}
+@media (max-height:900px) and (max-width:639px){.flc{display:none}}
 @media (max-height:620px) and (max-width:639px){
   .tick,.sub,.eqx{display:none}.top{margin-bottom:2px}
   .bal{font-size:clamp(34px,10vw,42px)}.balrow{margin-top:2px}
@@ -285,7 +288,7 @@ body.full .mainc{-webkit-backdrop-filter:none;backdrop-filter:none}
 
 
 /* ===== Luxe glass: onyx, champagne gold, jade & rose ===== */
-:root{--ink:#f4efe6;--mute:#a59d8f;--dim:#6f685d;--up:#45c99a;--dn:#e07a86;--amb:#d9b26f;--gold:#d6b67a;--gold2:#f1dcae;
+:root{--ink:#f4efe6;--mute:#bdb4a4;--dim:#6f685d;--up:#45c99a;--dn:#e07a86;--amb:#d9b26f;--gold:#d6b67a;--gold2:#f1dcae;
   --gline:rgba(214,182,122,.24);--ghi:rgba(255,236,200,.34);--glass:rgba(255,248,235,.05)}
 html{background:#070605!important}
 body::before{background:radial-gradient(32% 30% at 14% 18%,rgba(214,182,122,.28),transparent 70%),radial-gradient(30% 28% at 86% 14%,rgba(120,70,110,.32),transparent 70%),
@@ -713,16 +716,16 @@ function watchCandle(d){if(d.i!=='5m'||!WL().includes(d.s))return;const k=mapK(d
 let wlQ=false;async function watchModels(){if(wlQ)return;wlQ=true;try{for(const c of WL()){const M=CM[c];if(!M||(!M.busy&&Date.now()-M.at>15*6e4))await coinModel(c)}}finally{wlQ=false}}
 setTimeout(()=>watchModels(),3000);setInterval(()=>{if(S.state)watchModels()},30000);
 function watchState(c){
-  const M=CM[c];if(!M||M.busy||!M.now)return {k:'load',t:M&&M.err?'学習失敗':'学習中…'};
+  const M=CM[c];if(!M||M.busy||!M.now)return {k:'load',t:M&&M.err?'学習失敗':'学習中…',s:M&&M.err?'失敗':'学習中',a:'…'};
   const s_=M.now,px0=+S.mids[c]||M.K.c[M.K.c.length-1],atr=M.atr||px0*.002,L=s_.side>0;
-  if(!s_.on)return {k:'wait',t:`待機 · ${L?'上':'下'}寄り${Math.round(Math.max(s_.p,1-s_.p)*100)}%`};
-  return {k:L?'long':'short',t:`▶ ${L?'LONG':'SHORT'} ${s_.market?'⚡成行':'指値 '+px(px0-s_.side*atr*(s_.ext?.6:.3))}`,m:s_.market};
+  const pc=Math.round(Math.max(s_.p,1-s_.p)*100);if(!s_.on)return {k:'wait',t:`待機 · ${L?'上':'下'}寄り${pc}%`,s:'待機',a:`${L?'↑上':'↓下'} ${pc}%`};
+  return {k:L?'long':'short',t:`▶ ${L?'LONG':'SHORT'} ${s_.market?'⚡成行':'指値 '+px(px0-s_.side*atr*(s_.ext?.6:.3))}`,s:L?'LONG':'SHORT',a:s_.market?'⚡今すぐ成行':'指値で',m:s_.market};
 }
 S.wlPrev={};
 function renderWatch(){
   const el=$('wl');if(!el)return;const list=WL();let fired=[];
   const html=list.map(c=>{const st=watchState(c),p=+S.mids[c];if((st.k==='long'||st.k==='short')&&S.wlPrev[c]!==st.k)fired.push(cname(c)+' '+st.k.toUpperCase());S.wlPrev[c]=st.k;
-    return `<button type="button" class="wr ${st.k}${st.m?' mk':''}" data-c="${esc(c)}"><b>${esc(cname(c))}</b><span class="wp">${p?px(p):'—'}</span><span class="ws">${esc(st.t)}</span></button>`}).join('');
+    return `<button type="button" class="wr ${st.k}${st.m?' mk':''}" data-c="${esc(c)}" aria-label="${esc(cname(c)+' '+st.t)}"><b>${esc(cname(c))}</b><span class="ws">${esc(st.s||st.t)}</span><span class="wa">${esc(st.a||'')}</span></button>`}).join('');
   if(el.innerHTML!==html)el.innerHTML=html;
   const on=list.filter(c=>{const k=S.wlPrev[c];return k==='long'||k==='short'}).length;$('wlst').textContent=on?`${on}件 入りどき`:'5分足 · 待機中';
   if(fired.length){document.title='▶ '+fired.join(' / ');clearTimeout(S.wlT);S.wlT=setTimeout(()=>document.title='Liquid Bot Live',60000)}
@@ -852,7 +855,7 @@ async function loadOlder(){if(S.loadingOld||S.noMore||!S.candles.length)return;S
   S.loadingOld=false;drawChart()}
 function resetZoom(){Z.n=60;Z.off=0;Z.ys=1;Z.yo=0;drawChart()}
 /* ---------- per-coin entry signals (any Hyperliquid coin): model on its last ~17 days of 5m + Granville/RSI + trend ---------- */
-const CM={};
+const CM={};window.__CM=CM;
 async function coinModel(c){
   if(CM[c]&&(CM[c].busy||Date.now()-CM[c].at<15*6e4))return;CM[c]={busy:true,at:Date.now()};drawChart();
   try{
