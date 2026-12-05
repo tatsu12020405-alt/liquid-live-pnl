@@ -1024,6 +1024,25 @@ function sigBanner(){
     h+=`<div class="s4 dim">検証（設定を決めた後の見てない期間・手数料込み）：${v.n}回・勝率${v.n?Math.round(v.w/v.n*100):0}%・合計 ${pct(v.sum||0)} · ${esc(f.src)} ${f.days}日分</div>`}
   el.innerHTML=h;
 }
+/* forecast candles: a model trained on THIS coin and THIS interval (up to 5000 bars), 4-bar direction,
+   scored on bars it never saw. If it can't beat a coin flip there, the candles go sideways instead of guessing. */
+const FM={};
+const toKc=rows=>{const N=rows.length,K={};for(const k of ['t','o','h','l','c','v','tb','n','e'])K[k]=new Float64Array(N);
+  rows.forEach((k,i)=>{K.t[i]=k.t;K.o[i]=+k.o;K.h[i]=+k.h;K.l[i]=+k.l;K.c[i]=+k.c;K.v[i]=+k.v;K.tb[i]=+k.v/2});return K};
+async function fcModel(c,iv){const ivm=IV[iv];if(!ivm||!window.CORE)return;const key=c+'|'+iv,M=FM[key],n=Date.now(),lastClosed=Math.floor(n/ivm)*ivm-ivm;
+  if(M&&(M.busy||(M.lastT>=lastClosed&&n-M.at<6e4)))return;
+  const old=M&&M.R&&n-M.trained<Math.max(30*6e4,ivm*12)?M:null;FM[key]=Object.assign(old||{},{busy:true,at:n});
+  try{const raw=await info({type:'candleSnapshot',req:{coin:c,interval:iv,startTime:n-5000*ivm,endTime:n}}),rows=raw.filter(k=>k.t+ivm<=n);
+    if(rows.length<CORE.WARM+500)throw new Error('データ不足');const K=toKc(rows),X=FM[key];
+    if(!old){await new Promise(r=>setTimeout(r,0));X.R=await CORE.run(K,{h:4,lite:true,fee:0},()=>{});X.trained=Date.now();
+      const T=X.R.testRows;let a=0,b=0,ac=0,bc=0,abs=0;T.p.forEach((p,j)=>{const r=T.ret[j];if(!r)return;const ok=(p>=.5)===(r>0);a++;if(ok)b++;abs+=Math.abs(r);if(Math.abs(p-.5)>=.03){ac++;if(ok)bc++}});
+      Object.assign(X,{n:a,acc:a?b/a:.5,nC:ac,accC:ac?bc/ac:.5,abs:a?abs/a:0})}
+    const sub={};const st=Math.max(0,K.t.length-1500);for(const k in K)sub[k]=K[k].slice(st);
+    const fe=CORE.features(sub,sub.t.length-1);X.p=X.R.live.predict(fe.X,0);X.lastT=K.t[K.t.length-1];
+    /* typical candle shape on this interval */
+    const bo=[],rg=[];for(let i=Math.max(0,K.t.length-300);i<K.t.length;i++){bo.push(Math.abs(Math.log(K.c[i]/K.o[i])));rg.push(Math.log(K.h[i]/K.l[i]))}
+    const med=a=>a.sort((x,y)=>x-y)[a.length>>1];X.body=med(bo);X.range=med(rg);X.err=null;
+  }catch(e){FM[key].err=e.message}finally{FM[key].busy=false;FM[key].at=Date.now();if(S.view===c)drawChart()}}
 /* forecast range for the next 8 bars of the shown interval: quantiles of past 1..8-bar moves.
    Measured honestly: quantiles from older bars, then checked on the newest 300 bars. */
 const FBC={};
@@ -1049,8 +1068,15 @@ function drawChart(){
   $('ohlc').innerHTML=`<b style="font:700 13px 'JetBrains Mono';color:var(--ink)">${px(lastK.c)}</b> <span class="${cls(ch)}">${ch>=0?'+':''}${ch.toFixed(2)}%</span>`;
   const ords=(S.orders||[]).filter(o=>o.coin===S.view&&+o.triggerPx);
   /* future: no made-up candles. A range taken from this interval's own history, with its measured hit rate */
-  const FUT=Z.off<1?8:0,FB=FUT?fcBand(all,ivm):null;
-  let lo=Math.min(...C.map(c=>c.l),...(FB?[lastK.c*Math.exp(FB.q[FUT-1][0])]:[])),hi=Math.max(...C.map(c=>c.h),...(FB?[lastK.c*Math.exp(FB.q[FUT-1][4])]:[]));const span=hi-lo||k.c*.002;
+  const FUT=Z.off<1?8:0,FB=FUT?fcBand(all,ivm):null,GH=[],FMx=FM[S.view+'|'+S.iv];
+  if(FUT){fcModel(S.view,S.iv);
+    /* trust the lean only as far as the untouched test period earned it */
+    const M=FMx&&FMx.R&&FMx.p!=null?FMx:null,conf=M&&Math.abs(M.p-.5)>=.03&&M.nC>=150,acc=M?(conf?M.accC:M.acc):.5,nn=M?(conf?M.nC:M.n):0,edge=M&&nn>=150&&acc>.5+1/Math.sqrt(nn/4);
+    const pu=edge?M.p:.5,mu4=(2*pu-1)*(M?M.abs:0),body=M?M.body:.001,rng_=M?M.range:.002;
+    let o=lastK.c;for(let j=1;j<=FUT;j++){const d=j<=4?mu4/4:mu4/4*Math.pow(.6,j-4),c=o*Math.exp(d),half=Math.max(rng_,Math.abs(d))/2;
+      GH.push({o,c,h:Math.max(o,c)*Math.exp(half-Math.abs(d)/2),l:Math.min(o,c)*Math.exp(-(half-Math.abs(d)/2)),p:j===1&&M?M.p:null,edge});o=c}
+    S.fcInfo=M?{acc,edge,n:M.n,p:M.p}:null}
+  let lo=Math.min(...C.map(c=>c.l),...GH.map(q=>q.l)),hi=Math.max(...C.map(c=>c.h),...GH.map(q=>q.h));const span=hi-lo||k.c*.002;
   if(Z.off<1)for(const v of [pos?+pos.entryPx:0,...ords.map(o=>+o.triggerPx)])if(v&&v>lo-span*.8&&v<hi+span*.8){lo=Math.min(lo,v);hi=Math.max(hi,v)}
   const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
   {const mid=(hi+lo)/2+Z.yo,half=(hi-lo)/2/Z.ys;lo=mid-half;hi=mid+half}
@@ -1094,14 +1120,18 @@ function drawChart(){
       g.fillStyle=tr.ret>=0?col:'#6b6258';g.fillRect(x-w1/2,yy,w1,15);g.fillStyle='#0a0907';g.fillText(t1,x-w1/2+5,yy+11)});
     const pl=plans[S.view];if(pl&&!pl.done&&Z.off<1){hline(pl.tp,'#45c99a','利確 '+px(pl.tp),1);hline(pl.sl,'#e07a86','損切り '+px(pl.sl),1)}}}
   sigBanner();
-  /* forecast range: dark gold = 50% of past outcomes, light = 80% */
-  if(FB){const xN=x0+(C.length-1)*cw+cw/2,P0=lastK.c,X_=j=>xN+j*cw,Y=(j,k)=>y(j?P0*Math.exp(FB.q[j-1][k]):P0);
-    g.fillStyle='rgba(176,141,87,.06)';g.fillRect(xN+cw/2,4,W-R-xN-cw/2,PH);
-    const band=(k1,k2,col)=>{g.beginPath();for(let j=0;j<=FUT;j++)g.lineTo(X_(j),Y(j,k2));for(let j=FUT;j>=0;j--)g.lineTo(X_(j),Y(j,k1));g.closePath();g.fillStyle=col;g.fill()};
-    band(0,4,'rgba(230,201,143,.13)');band(1,3,'rgba(230,201,143,.26)');
-    g.strokeStyle='#e6c98f';g.setLineDash([3,3]);g.beginPath();for(let j=0;j<=FUT;j++)g.lineTo(X_(j),Y(j,2));g.stroke();g.setLineDash([]);
-    g.font='700 10px Inter';const rt=(t,yy,col)=>{g.fillStyle=col;g.fillText(t,W-R-4-g.measureText(t).width,yy)};
-    rt('予測80%範囲',15,'#e6cf9f');rt(`過去の的中 ${FB.hit}%`,28,'#bdb4a4');}
+  /* predicted bars — same shape as real candles, gold (up) / mauve (down) */
+  if(GH.length){const xN=x0+(C.length-1)*cw+cw/2,bw=Math.max(1,cw*.68);
+    g.fillStyle='rgba(176,141,87,.07)';g.fillRect(xN+cw/2,4,W-R-xN-cw/2,PH);
+    g.strokeStyle='#ffffff40';g.setLineDash([2,4]);g.beginPath();g.moveTo(xN+cw/2,4);g.lineTo(xN+cw/2,PH+4);g.stroke();g.setLineDash([]);
+    GH.forEach((q,j)=>{const x=xN+(j+1)*cw,u=q.c>=q.o,col=u?'#e6c98f':'#b48ab8';
+      g.globalAlpha=Math.max(.45,1-j*.07);g.strokeStyle=g.fillStyle=col;g.beginPath();g.moveTo(x,y(q.h));g.lineTo(x,y(q.l));g.stroke();
+      const t=Math.min(y(q.o),y(q.c)),hh=Math.max(1.5,Math.abs(y(q.o)-y(q.c)));if(g.roundRect&&bw>4){g.beginPath();g.roundRect(x-bw/2,t,bw,hh,1.5);g.fill()}else g.fillRect(x-bw/2,t,bw,hh);g.globalAlpha=1;
+      if(q.p!=null&&q.edge){const up=q.p>=.5,tx=`${up?'▲':'▼'}${Math.round((up?q.p:1-q.p)*100)}%`;g.font='700 10px JetBrains Mono';g.fillStyle=up?'#e6c98f':'#b48ab8';g.fillText(tx,x-g.measureText(tx).width/2,y(q.h)-6)}});
+    const fi=S.fcInfo,FMk=FM[S.view+'|'+S.iv];g.font='700 10px Inter';const rt=(t,yy,col)=>{g.fillStyle=col;g.fillText(t,W-R-4-g.measureText(t).width,yy)};
+    rt('予測 '+S.iv,15,'#e6cf9f');
+    rt(!fi?(FMk&&FMk.err?'学習できず':'この足で学習中…'):fi.edge?`方向の的中 ${Math.round(fi.acc*100)}%`:'方向は五分五分→横ばい表示',28,'#bdb4a4');
+    if(fi)rt(`検証 ${fi.n}本`,41,'#8d8576')}
   /* last price */
   const ly=y(lastK.c),up=lastK.c>=lastK.o,lc=up?'#45c99a':'#e07a86';
   if(ly>0&&ly<PH+4){g.strokeStyle=lc;g.globalAlpha=.5;g.setLineDash([1,3]);g.beginPath();g.moveTo(0,ly);g.lineTo(W-R,ly);g.stroke();g.setLineDash([]);g.globalAlpha=1;
