@@ -204,7 +204,7 @@ body.full .eq canvas{position:absolute;inset:0 4px max(8px,env(safe-area-inset-b
 .csig{position:absolute;left:10px;right:74px;bottom:22px;background:#0b0e13e6;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font:10.5px "JetBrains Mono",monospace;color:#cfd6df;display:flex;flex-direction:column;gap:2px;pointer-events:none}
 .csig b{font-weight:800}.csig .s1{font:900 17px Inter;letter-spacing:-.01em}.csig .s2{font:600 13px Inter}.csig .s3{font:600 12px "JetBrains Mono",monospace}.csig .s4{font-size:10px}
 .csig .mk{background:linear-gradient(160deg,#f6e3b8,#c9a465);color:#1a140a;border-radius:6px;padding:1px 8px}
-.csig.go{background:#0d0c09f0}.csig.wait .s1{color:var(--mute)}.csig .dim{color:var(--mute)}.csig .ck i{font-style:normal;margin-right:6px}.csig .ok{color:var(--up)}.csig .ng{color:var(--dim)}
+.csig.gon{background:#0d0c09f0}.csig.wait .s1{color:var(--mute)}.csig .dim{color:var(--mute)}.csig .ck i{font-style:normal;margin-right:6px}.csig .ok{color:var(--up)}.csig .ng{color:var(--dim)}
 .csig.fire{border-color:#45c99aaa;box-shadow:0 0 24px -6px #45c99a}
 .chip,.ag{cursor:pointer}.ag.sel{background:#181c21;border-radius:10px;margin:0 -6px;padding-inline:6px}
 .chip.sel{border-color:#f4efe6}
@@ -898,7 +898,7 @@ function onCandle(d){if(d.s!==S.view||d.i!==S.iv)return;const k=mapK(d),L=S.cand
 }
 
 function sigBanner(){
-  const el=$('csig');if(!el)return;const M=CM[S.view];el.classList.remove('fire','go','wait');
+  const el=$('csig');if(!el)return;const M=CM[S.view];el.classList.remove('fire','gon','wait');
   if(!S.view||S.iv!=='5m'){el.innerHTML='<div class="s1 dim">入るタイミングは「5m」で表示します</div>';return}
   if(!M||M.busy){el.innerHTML='<div class="s1 dim">この銘柄の過去データで学習中…</div>';return}
   if(M.err){el.innerHTML=`<div class="s1 dim">学習できませんでした（${esc(M.err)}）</div>`;return}
@@ -906,7 +906,7 @@ function sigBanner(){
   const lim=px0-s_.side*atr*(s_.ext?.6:.3),entry=s_.market?px0:lim,sl=entry-s_.side*atr*1.5,tp=entry+s_.side*atr*2;
   const ck=(ok,t)=>`<i class="${ok?'ok':'ng'}">${ok?'✓':'✗'} ${t}</i>`,T_=M.test;
   const tt=T_&&T_.n?`過去テスト ${T_.n}回・勝率${Math.round(T_.w/T_.n*100)}%・手数料後 ${T_.avg>=0?'+':''}${(T_.avg*100).toFixed(2)}%/回`:'過去テストで該当なし';
-  if(s_.on){el.classList.add('fire','go');
+  if(s_.on){el.classList.add('fire','gon');
     el.innerHTML=`<div class="s1 ${L?'up':'dn'}">▶ 今：${sd}で入る</div>
       <div class="s2">${s_.market?'<b class="mk">⚡ 成行で今すぐ</b>':`<b>指値 ${px(lim)}</b> で待つ <span class="dim">（届かなければ見送り）</span>`}</div>
       <div class="s3">損切り <b class="dn">${px(sl)}</b> ・ 利確 <b class="up">${px(tp)}</b></div>`}
