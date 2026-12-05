@@ -20,7 +20,7 @@ body{margin:0;color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflo
 body::before{content:"";position:fixed;inset:-25%;z-index:-2;pointer-events:none;background:radial-gradient(32% 30% at 15% 20%,#22c55e70,transparent 70%),radial-gradient(30% 28% at 85% 15%,#3b82f670,transparent 70%),radial-gradient(36% 32% at 70% 80%,#a855f760,transparent 70%),radial-gradient(28% 26% at 20% 85%,#f9731648,transparent 70%);filter:blur(10px);animation:blob 24s ease-in-out infinite alternate}
 @keyframes blob{50%{transform:translate(4%,-3%) rotate(8deg)}100%{transform:translate(-3%,4%) rotate(-6deg)}}
 .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
-.wrap{height:100dvh;max-width:820px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.wrap{min-height:100dvh;max-width:820px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 .glass{background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.035) 45%,rgba(255,255,255,.06));-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--gline);border-radius:22px;box-shadow:inset 0 1px 0 var(--ghi),0 10px 30px -12px rgba(0,0,0,.6)}
 .cap{background:rgba(255,255,255,.07);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--gline);border-radius:999px;box-shadow:inset 0 1px 0 var(--ghi)}
 .up{color:var(--up)}.dn{color:var(--dn)}.hide{display:none!important}
@@ -44,7 +44,8 @@ h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:now
 .pr2{display:flex;justify-content:space-between;gap:8px;font:11px "JetBrains Mono",monospace;color:var(--mute);flex-wrap:wrap}
 .pr2 b{color:var(--ink);font-weight:600}
 .trust{margin-top:6px;font:11.5px "JetBrains Mono",monospace;color:#cfd6df;line-height:1.5}.trust b{font-weight:800}
-.plan{padding:10px 14px;flex:none}
+.plan{padding:10px 14px;flex:none;transition:box-shadow .4s}.plan.fire{box-shadow:inset 0 1px 0 var(--ghi),0 0 0 2px #4ade80aa,0 0 30px -6px #4ade80}
+#pBt{white-space:normal}
 .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.ph .lbl{white-space:nowrap}
 .fee button{font-size:10px;padding:4px 7px;min-height:26px;white-space:nowrap}
 .pl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -59,7 +60,7 @@ h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:now
 .pr3{margin-top:6px;font:600 13px "JetBrains Mono",monospace;color:var(--mute)}.pr3 b{font-weight:800}
 .conf{padding:2px 8px;border-radius:99px;font-weight:700}.conf.l{background:#ffffff12;color:var(--mute)}.conf.m{background:#fbbf2426;color:var(--amb)}.conf.h{background:#4ade8026;color:var(--up)}
 
-.chart{flex:1 1 auto;min-height:170px;position:relative;padding:8px 6px 4px;display:flex;flex-direction:column}
+.chart{flex:1 1 auto;min-height:240px;position:relative;padding:8px 6px 4px;display:flex;flex-direction:column}
 .ch{display:flex;justify-content:space-between;align-items:center;padding:0 8px;font:10px "JetBrains Mono",monospace;color:var(--mute);gap:8px}
 .leg{display:flex;gap:10px;flex-wrap:wrap}.leg span{white-space:nowrap}.leg i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
 .fig{position:relative;flex:1;min-height:120px}.fig canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -123,11 +124,13 @@ tr.pick td{background:#4ade8014;font-weight:700}
   <section class="glass plan" id="plan" aria-live="polite">
     <div class="ph"><span class="lbl">エントリー · 10分</span><span class="cap seg fee" id="feeSeg"><button type="button" data-f=".0019" class="on">成行0.19%</button><button type="button" data-f=".0013">指値0.13%</button><button type="button" data-f=".0003">HL直0.03%</button></span></div>
     <div class="pm"><b id="pAct">—</b><span id="pOrd"></span></div>
+    <div class="ta" id="chk"></div>
     <div class="pl" id="pLv">—</div>
     <div class="pl" id="pEv">—</div>
     <div class="pl" id="pRt">—</div>
     <div class="ta" id="ta"></div>
     <div class="pl dimt" id="pBt">—</div>
+    <div class="pl dimt" id="pLog"></div>
   </section>
 
   <section class="glass chart">
@@ -162,6 +165,7 @@ tr.pick td{background:#4ade8014;font-weight:700}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=(v,d=1)=>isFinite(v)?(v*100).toFixed(d)+'%':'—';
+const hm=t=>new Date(t).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
 const fmt=v=>(+v).toLocaleString('en-US',{maximumFractionDigits:1});
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const IV=3e5,BN=['https://data-api.binance.vision','https://api.binance.com'];
@@ -171,11 +175,11 @@ const S={K:null,R:null,days:store.get('pd_days')||'180',hl:[],hlLive:null,p:null
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('btc5m',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function cacheGet(){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('k').objectStore('k').get('btc2');q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
 async function cachePut(K){try{const db=await idb();db.transaction('k','readwrite').objectStore('k').put(K,'btc2')}catch(e){}}
-async function klines(start,end,sym){let err;for(const b of BN){try{const r=await fetch(`${b}/api/v3/klines?symbol=${sym||'BTCUSDT'}&interval=5m&startTime=${start}&endTime=${end}&limit=1000`);if(r.ok)return await r.json();err=r.status}catch(e){err=e.message}}throw new Error('価格データ取得失敗 '+err)}
-async function fetchRange(start,end,prog){
-  const chunks=[];for(let s=start;s<end;s+=1000*IV)chunks.push([s,Math.min(end,s+1000*IV-1)]);
+async function klines(start,end,sym,iv){let err;for(const b of BN){try{const r=await fetch(`${b}/api/v3/klines?symbol=${sym||'BTCUSDT'}&interval=${iv||'5m'}&startTime=${start}&endTime=${end}&limit=1000`);if(r.ok)return await r.json();err=r.status}catch(e){err=e.message}}throw new Error('価格データ取得失敗 '+err)}
+async function fetchRange(start,end,prog,iv,ivMs){
+  ivMs=ivMs||IV;const chunks=[];for(let s=start;s<end;s+=1000*ivMs)chunks.push([s,Math.min(end,s+1000*ivMs-1)]);
   const out=new Array(chunks.length);let done=0,i=0;
-  const worker=async()=>{while(i<chunks.length){const k=i++;const [b,e]=await Promise.all([klines(...chunks[k]),klines(...chunks[k],'ETHUSDT').catch(()=>[])]);out[k]=withEth(b,e);done++;prog&&prog(done/chunks.length)}};
+  const worker=async()=>{while(i<chunks.length){const k=i++;const [b,e]=await Promise.all([klines(...chunks[k],'BTCUSDT',iv),klines(...chunks[k],'ETHUSDT',iv).catch(()=>[])]);out[k]=withEth(b,e);done++;prog&&prog(done/chunks.length)}};
   await Promise.all(Array.from({length:Math.min(6,chunks.length)},worker));
   return out.flat();
 }
@@ -202,6 +206,23 @@ async function loadData(days,prog){
   return sliceK(K,i0);
 }
 
+/* ---------- long history: 1h bars since 2017-08 (Binance BTC/USDT start) for the big-picture model ---------- */
+const H1=36e5;
+async function cacheGetK(key){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('k').objectStore('k').get(key);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
+async function cachePutK(key,K){try{const db=await idb();db.transaction('k','readwrite').objectStore('k').put(K,key)}catch(e){}}
+async function loadH1(prog){
+  const now=Date.now(),last=Math.floor(now/H1)*H1-1;let H=await cacheGetK('btc1h');
+  if(H&&H.t.length){const lt=H.t[H.t.length-1];if(lt+H1<last)H=catK(H,toK(await fetchRange(lt+H1,last,prog,'1h',H1)))}
+  else H=toK(await fetchRange(Date.UTC(2017,7,17),last,prog,'1h',H1));
+  let keep=H.t.length;while(keep&&H.t[keep-1]+H1>now)keep--;for(const k in H)H[k]=H[k].slice(0,keep);
+  cachePutK('btc1h',H);return H;
+}
+function predictH(){if(!S.RH||!S.H)return;const n=S.H.t.length,sub=sliceK(S.H,Math.max(0,n-1500)),fe=CORE.features(sub,sub.t.length-1);S.pH=S.RH.live.predict(fe.X,0)}
+async function pollH(){if(!S.H)return;const lt=S.H.t[S.H.t.length-1];if(Date.now()<lt+2*H1)return;
+  try{const [b,e]=await Promise.all([klines(lt+H1,Date.now(),'BTCUSDT','1h'),klines(lt+H1,Date.now(),'ETHUSDT','1h').catch(()=>[])]);const now=Date.now(),cl=withEth(b,e).filter(r=>r[0]+H1<=now&&r[0]>lt);
+    if(cl.length){S.H=catK(S.H,toK(cl));predictH();cachePutK('btc1h',S.H);renderPlan()}}catch(e){}}
+setInterval(pollH,60000);
+
 /* ---------- train + test ---------- */
 function prog(t,f){$('ovp').textContent=t;$('ovb').style.width=Math.round((f||0)*100)+'%'}
 async function train(){
@@ -219,6 +240,10 @@ async function train(){
     const R=await CORE.run(K,{fee:.0019,h:1,fe},(t,f)=>prog('5分先：'+t,.45+f*.27));
     const R2=await CORE.run(K,{fee:.0019,h:2,fe},(t,f)=>prog('10分先：'+t,.72+f*.27));
     S.R=R;S.R2=R2;buildTrust();
+    try{prog('長期の1時間足（2017年〜）を読み込み中…',.9);const H=await loadH1((f)=>prog(`長期の1時間足を取得中…（${Math.round(f*100)}%）`,.9+f*.03));
+      prog(`大局モデルを学習中…（${H.t.length.toLocaleString()}本）`,.94);await new Promise(r=>setTimeout(r,0));
+      const feH=CORE.features(H,CORE.WARM),RH=await CORE.run(H,{fee:.0019,h:4,fe:feH,lite:true},(t,f)=>prog('大局（4時間先）：'+t,.94+f*.05));
+      S.H=H;S.RH=RH;const hm_=new Map();RH.testRows.idx.forEach((i,j)=>hm_.set(H.t[CORE.WARM+i],RH.testRows.p[j]));S.h1map=hm_;predictH()}catch(e){S.RH=null}
     {const RU=CORE.rules(K),st={},add=(k,ok)=>{const o=st[k]||(st[k]={n:0,k:0});o.n++;if(ok)o.k++};
      for(let i=300;i<K.c.length-6;i++){const f=K.c[i+6]>K.c[i];if(RU.gb[i])add('g'+RU.gb[i],f);if(RU.gs[i])add('g'+RU.gs[i],!f);
        if(RU.div[i])add('d'+RU.div[i],RU.div[i]>0?f:!f);if(RU.rx[i])add('r'+RU.rx[i],RU.rx[i]>0?f:!f)}
@@ -279,25 +304,39 @@ S.fee=+(store.get('pd_fee')||.0019);S.risk=+(store.get('pd_risk')||.01);
 $('plan').addEventListener('click',e=>{if(e.target.id!=='rk')return;const L=[.005,.01,.02];S.risk=L[(L.indexOf(S.risk)+1)%L.length];store.set('pd_risk',S.risk);renderPlan()});
 $('feeSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.f===S.fee));
 $('feeSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;S.fee=+b.dataset.f;store.set('pd_fee',S.fee);$('feeSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderPlan()});
+/* test-period backtest of the full setup: 5/10-min agreement + 1h big picture + Granville/RSI confirmation */
 function planBacktest(){
   const A=S.R.testRows,B=S.R2&&S.R2.testRows,ag=S.trust&&S.trust.agree;if(!B||!ag)return null;
-  const m=new Map(B.idx.map((i,j)=>[i,j]));let n=0,w=0,pnl=0;
+  if(!S.rulesK||S.rulesK.n!==S.K.t.length){S.rulesK=CORE.rules(S.K);S.rulesK.n=S.K.t.length}
+  const RU=S.rulesK,W=CORE.WARM,K=S.K,m=new Map(B.idx.map((i,j)=>[i,j]));
+  const tech=(bi,side)=>{for(let j=bi;j>bi-3&&j>=0;j--){if(side>0&&(RU.gb[j]||RU.div[j]>0||RU.rx[j]>0))return true;if(side<0&&(RU.gs[j]||RU.div[j]<0||RU.rx[j]<0))return true}return false};
+  const big=(t,side)=>{if(!S.h1map)return null;const p=S.h1map.get(Math.floor((t+IV)/H1)*H1-H1);return p==null?null:(p>=.5?1:-1)===side&&Math.abs(p-.5)>=.02};
+  const a={n:0,w:0,pnl:0},b={n:0,w:0,pnl:0,cov:0};
   A.idx.forEach((i,j)=>{const k=m.get(i);if(k==null)return;const p=A.p[j],q=B.p[k];if((p>=.5)!==(q>=.5)||Math.abs(p-.5)<ag.th||Math.abs(q-.5)<ag.th)return;
-    const side=q>=.5?1:-1,r=side*B.ret[k]-S.fee;n++;if(r>0)w++;pnl+=r});
-  return {n,w,pnl,avg:n?pnl/n:0};
+    const side=q>=.5?1:-1,r=side*B.ret[k]-S.fee;a.n++;if(r>0)a.w++;a.pnl+=r;
+    const bi=W+i,bg=big(K.t[bi],side);if(bg===null)return;b.cov++;if(bg&&tech(bi,side)){b.n++;if(r>0)b.w++;b.pnl+=r}});
+  return {n:a.n,w:a.w,pnl:a.pnl,avg:a.n?a.pnl/a.n:0,full:b.cov?{n:b.n,w:b.w,pnl:b.pnl,avg:b.n?b.pnl/b.n:0}:null};
 }
 function renderPlan(){
   if(S.p==null||!S.trust){return}
   const tr=trustOf(S.p,S.p2),ag=S.trust.agree,px0=S.px||(S.K?S.K.c[S.K.c.length-1]:0),atr=S.atr||px0*.0015;
   const side=(S.p2!=null?S.p2:S.p)>=.5?1:-1,acc=tr.ag&&ag?ag.acc:tr.acc,edge=(2*acc-1)*(S.absr10||S.absr*1.4)-S.fee,beAcc=.5+S.fee/(2*(S.absr10||S.absr*1.4));
-  const go=tr.level==='強'&&edge>0;
-  /* order type: chase only with a strong signal that already has momentum and volume; otherwise rest a limit on a small pullback */
+  /* the setup checklist */
+  const RL=S.rule||{},techOK=side>0?(RL.g&&RL.g<=4)||RL.d>0||RL.e>0:(RL.g&&RL.g>=5)||RL.d<0||RL.e<0;
+  const bigOK=S.pH==null?null:((S.pH>=.5?1:-1)===side&&Math.abs(S.pH-.5)>=.02);
   const momo=Math.sign(S.mom3||0)===side&&(S.volZ||0)>.3,ext=side*(S.dE20||0)>(atr/px0*100)*1.2;
+  const setup=tr.level==='強'&&bigOK!==false&&techOK,go=setup&&edge>0;
   const market=go&&momo&&!ext,lim=px0-side*atr*(ext?.6:.3);
+  const ck=(ok,t)=>`<span class="${ok?'b':ok===null?'n':'s'}">${ok?'✓':ok===null?'…':'✗'} ${t}</span>`;
+  $('chk').innerHTML=ck(bigOK,`大局1h ${S.pH==null?'学習中':(S.pH>=.5?'上':'下')+' '+pct(Math.max(S.pH,1-S.pH),0)}`)+ck(tr.level==='強','5分/10分一致')+ck(!!techOK,'グランビル/RSI')+ck(edge>0,'手数料後プラス')+ck(momo&&!ext,'成行条件(勢い+出来高)');
+  /* log setups as they appear, and grade them 10 minutes later */
+  if(setup&&!S.wasSetup){S.sigLog=(S.sigLog||JSON.parse(store.get('pd_sig')||'[]'));S.sigLog.push({t:Date.now(),side,px:px0,go,market});S.sigLog=S.sigLog.slice(-50);store.set('pd_sig',JSON.stringify(S.sigLog))}S.wasSetup=setup;
   const entry=market?px0:lim,sl=entry-side*atr*1.5,tp=entry+side*atr*2;
   const sTxt=side>0?'LONG':'SHORT',col=side>0?'up':'dn';
-  if(go){$('pAct').innerHTML=`<span class="${col}">${sTxt}</span>`;$('pOrd').innerHTML=`<span class="ord">${market?'成行で今すぐ':'指値 '+fmt(lim)}</span>`}
-  else{$('pAct').textContent='見送り';$('pOrd').innerHTML=`<span class="ord dimt">${tr.level==='強'?sTxt+'寄りだが手数料負け':tr.level==='弱'?sTxt+'寄り（弱い）':'方向感なし'}</span>`}
+  if(go){$('pAct').innerHTML=`<span class="${col}">▶ ${sTxt} エントリー</span>`;$('pOrd').innerHTML=`<span class="ord">${market?'今が成行タイミング':'指値 '+fmt(lim)+'（勢いが出たら成行）'}</span>`}
+  else if(setup){$('pAct').innerHTML=`<span class="${col}">${sTxt} セットアップ</span>`;$('pOrd').innerHTML=`<span class="ord dimt">条件はそろったが手数料負け</span>`}
+  else{$('pAct').textContent='待機';$('pOrd').innerHTML=`<span class="ord dimt">${tr.level==='強'?sTxt+'寄り・条件待ち':tr.level==='弱'?sTxt+'寄り（弱い）':'方向感なし'}</span>`}
+  $('plan').classList.toggle('fire',go);
   $('pLv').innerHTML=go?`入る <b>${fmt(entry)}</b> · 損切り <b class="dn">${fmt(sl)}</b> · 利確 <b class="up">${fmt(tp)}</b> · 10分で手仕舞い${market?'':` · ${ext?'EMA20から離れすぎ→押し目待ち':'少し有利な価格で待つ'}`}`
     :'';$('pLv').classList.toggle('hide',!go);
   $('pEv').innerHTML=`勝率 <b>${pct(acc)}</b> / 必要 <b>${pct(Math.min(.99,beAcc))}</b> · 期待値 <b class="${edge>0?'up':'dn'}">${edge>=0?'+':''}${(edge*100).toFixed(3)}%</b>`;
@@ -333,7 +372,11 @@ function renderPlan(){
     const cc=c.filter(q=>q[0].length>1);$('ta').innerHTML=`<span class="sum">総合 買${nb}・売${ns}・中${c.length-nb-ns}</span>`+sp.map(q=>`<span class="${q[1]}">${esc(q[0])}</span>`).join('')+cc.map(q=>`<span class="${q[1]}">${esc(q[0])}</span>`).join('')
       +`<span class="n">抵抗 ${fmt(t.hi)}</span><span class="n">支持 ${fmt(t.lo)}</span><span class="n">ピボット ${fmt(t.pivot)}</span>`}
   const bt=planBacktest();
-  $('pBt').innerHTML=bt?`テストで同条件 ${bt.n}回 · 勝率 ${bt.n?pct(bt.w/bt.n):'—'} · 手数料後 <b class="${bt.pnl>0?'up':'dn'}">${bt.avg>=0?'+':''}${(bt.avg*100).toFixed(3)}%/回</b>`:'テスト結果なし';
+  const F=bt&&bt.full;
+  $('pBt').innerHTML=bt?(F?`テスト：全条件そろい ${F.n}回 · 勝率 ${F.n?pct(F.w/F.n):'—'} · 手数料後 <b class="${F.avg>0?'up':'dn'}">${F.avg>=0?'+':''}${(F.avg*100).toFixed(3)}%/回</b>（5/10分一致のみ ${bt.n}回 ${bt.n?pct(bt.w/bt.n):'—'}）`
+    :`テスト：5/10分一致 ${bt.n}回 · 勝率 ${bt.n?pct(bt.w/bt.n):'—'} · 手数料後 <b class="${bt.avg>0?'up':'dn'}">${bt.avg>=0?'+':''}${(bt.avg*100).toFixed(3)}%/回</b>`):'テスト結果なし';
+  {const L=(S.sigLog||JSON.parse(store.get('pd_sig')||'[]')).slice(-1)[0];if(L&&S.K){const t10=L.t+10*6e4,i=S.K.t.findIndex(x=>x>=t10-IV&&x<t10);const out=i>=0?(S.K.c[i]/L.px-1)*L.side*100:null;
+    $('pLog').innerHTML=`直近のシグナル ${hm(L.t)} ${L.side>0?'LONG':'SHORT'} @${fmt(L.px)} → ${out==null?'10分後に判定':`<b class="${out>0?'up':'dn'}">${out>=0?'+':''}${out.toFixed(3)}%</b>`}`}}
 }
 function renderPred(){
   const p=S.p;if(p==null)return;const up=p>=.5;
