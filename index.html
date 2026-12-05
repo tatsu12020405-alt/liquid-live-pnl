@@ -444,7 +444,7 @@ async function start(){
     if(day)S.eqHist=day[1].accountValueHistory.map(([t,v])=>[t,+v]).filter(x=>x[1]>0);
     await Promise.race([loadLedger(),new Promise(r=>setTimeout(r,2500))]);
     renderAll();connect();loadTax();
-    if(!store.get('lq_reset_auto')){store.set('lq_reset_auto','1');doReset()}
+    if(store.get('lq_reset_auto')!=='2026-12-06b'){store.set('lq_reset_auto','2026-12-06b');doReset()}
   }catch(e){$('sub').textContent='取得エラー: '+e.message+'（通信を確認）'}
 }
 if(store.get('lq_addr'))start();
