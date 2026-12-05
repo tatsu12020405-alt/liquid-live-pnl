@@ -3,28 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#05070c">
+<meta name="theme-color" content="#070605">
 <title>Liquid Bot 過去バージョン</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--ink:#f3f5f7;--mute:#8a93a0;--gl:rgba(255,255,255,.07);--line:rgba(255,255,255,.16)}
+:root{color-scheme:dark;--ink:#f4efe6;--mute:#8a93a0;--gl:rgba(255,255,255,.07);--line:rgba(255,255,255,.16)}
 *{box-sizing:border-box;min-width:0}
-html{background:#05070c}
+html{background:#070605}
 body{margin:0;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;padding:max(18px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
-body::before{content:"";position:fixed;inset:-20%;z-index:-1;background:radial-gradient(30% 28% at 20% 20%,#22c55e66,transparent 70%),radial-gradient(30% 28% at 85% 25%,#3b82f666,transparent 70%),radial-gradient(34% 30% at 60% 85%,#a855f75c,transparent 70%);filter:blur(10px)}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;background:radial-gradient(30% 28% at 20% 20%,#2fa57d66,transparent 70%),radial-gradient(30% 28% at 85% 25%,#5b7fa866,transparent 70%),radial-gradient(34% 30% at 60% 85%,#b08d575c,transparent 70%);filter:blur(10px)}
 .wrap{max-width:620px;margin:0 auto}
 h1{font-size:28px;font-weight:800;margin:4px 0 4px;letter-spacing:-.02em}
 p.s{color:var(--mute);margin:0 0 16px;font-size:13px}
 a.v{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;text-decoration:none;color:inherit;
   background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.035));-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
   border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin-top:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 26px -14px #000c;min-height:64px}
-a.v:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
+a.v:focus-visible{outline:2px solid #45c99a;outline-offset:2px}
 .n{font:600 13px "JetBrains Mono",monospace;width:52px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.1);border:1px solid var(--line)}
-a.cur .n{background:#f3f5f7;color:#05070c}
+a.cur .n{background:#f4efe6;color:#070605}
 b{display:block;font-weight:800;font-size:16px}
 small{color:var(--mute);font-size:12.5px}
-.go{font:600 12px "JetBrains Mono",monospace;color:#4ade80;white-space:nowrap}
+.go{font:600 12px "JetBrains Mono",monospace;color:#45c99a;white-space:nowrap}
 .note{margin-top:18px;font-size:12px;color:var(--mute)}
+
+/* ===== Luxe glass: onyx, champagne gold, jade & rose ===== */
+:root{--ink:#f4efe6;--mute:#a59d8f;--dim:#6f685d;--up:#45c99a;--dn:#e07a86;--amb:#d9b26f;--gold:#d6b67a;--gold2:#f1dcae;
+  --gline:rgba(214,182,122,.24);--ghi:rgba(255,236,200,.34);--glass:rgba(255,248,235,.05)}
+html{background:#070605!important}
+body::before{background:radial-gradient(32% 30% at 14% 18%,rgba(214,182,122,.28),transparent 70%),radial-gradient(30% 28% at 86% 14%,rgba(120,70,110,.32),transparent 70%),
+  radial-gradient(36% 32% at 72% 82%,rgba(40,90,80,.30),transparent 70%),radial-gradient(28% 26% at 18% 88%,rgba(150,100,50,.22),transparent 70%)!important;filter:blur(14px)!important}
+body::after{background:radial-gradient(120% 90% at 50% 0%,transparent 45%,rgba(7,6,5,.75))!important}
+.card,.glass,.mainc,.panel,.sheet .panel{background:linear-gradient(160deg,rgba(255,244,222,.09),rgba(255,244,222,.025) 45%,rgba(255,244,222,.05))!important;
+  border:1px solid var(--gline)!important;box-shadow:inset 0 1px 0 var(--ghi),inset 0 -1px 0 rgba(214,182,122,.08),0 18px 40px -18px rgba(0,0,0,.8)!important}
+.card::before{background:linear-gradient(115deg,rgba(255,236,200,.12),transparent 30%,transparent 72%,rgba(214,182,122,.06))!important}
+.pill,.live,.chip,.pills .a,.dp,.ag .tg,.tg,.seg,.ivs,.chd button,.x,.cap,.note button,.rk,.ta span,.ord{background:rgba(255,244,222,.06)!important;border-color:var(--gline)!important}
+.pills .b,.ivs button.on,.seg button.on,.go,.btn.pri,.ta .sum{background:linear-gradient(160deg,#f6e3b8,#c9a465)!important;color:#1a140a!important;box-shadow:inset 0 1px 0 #fff6dc,0 6px 18px -8px rgba(214,182,122,.6)!important;border:0!important}
+.logo{background:linear-gradient(150deg,#f6e3b8,#b8904f)!important;box-shadow:inset 0 1px 0 #fff3d6,0 8px 22px -8px rgba(214,182,122,.55)!important}
+h1,.top h1,.hd h2{letter-spacing:-.01em}
+.top h1 b,.ttl h1 b,h1 b{color:var(--gold)!important}
+.bal{background:linear-gradient(180deg,#fff9ec,#d9c39a);-webkit-background-clip:text;background-clip:text}
+.taxbar{border-color:rgba(214,182,122,.45)!important;background:linear-gradient(160deg,rgba(214,182,122,.16),rgba(255,244,222,.03))!important}
+.lbl{color:#b5a98f!important}
+.live.on i,.dot.on{background:var(--gold)!important}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(214,182,122,.6)}100%{box-shadow:0 0 0 8px rgba(214,182,122,0)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(214,182,122,.6)}100%{box-shadow:0 0 0 9px rgba(214,182,122,0)}}
+.plan.fire,.csig.fire{box-shadow:inset 0 1px 0 var(--ghi),0 0 0 1.5px rgba(214,182,122,.8),0 0 34px -8px rgba(214,182,122,.7)!important}
+.bar .u{background:linear-gradient(90deg,#2fa57d,#45c99a)!important}.bar .d{background:linear-gradient(90deg,#e07a86,#c9586a)!important}
+.pb i{background:linear-gradient(90deg,#b8904f,#f1dcae,#b8904f)!important}
+input,select{border-color:var(--gline)!important}
 </style>
 </head>
 <body>
