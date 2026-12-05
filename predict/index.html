@@ -50,6 +50,8 @@ h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:now
 .pl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pm{display:flex;align-items:baseline;gap:10px;margin-top:4px;flex-wrap:wrap}.pm b{font:900 24px Inter;letter-spacing:-.02em}.pm span{font:700 13px "JetBrains Mono",monospace}
 .pl{font:11.5px "JetBrains Mono",monospace;color:#cfd6df;margin-top:3px;line-height:1.45}.pl b{font-weight:800}.dimt{color:var(--mute)}
+#pRt{white-space:normal}
+.rk{border:0;background:#ffffff14;color:var(--ink);font:700 11px "JetBrains Mono",monospace;border-radius:99px;padding:2px 8px;cursor:pointer}
 .ord{padding:2px 9px;border-radius:99px;background:#ffffff14}
 .pr3{margin-top:6px;font:600 13px "JetBrains Mono",monospace;color:var(--mute)}.pr3 b{font-weight:800}
 .conf{padding:2px 8px;border-radius:99px;font-weight:700}.conf.l{background:#ffffff12;color:var(--mute)}.conf.m{background:#fbbf2426;color:var(--amb)}.conf.h{background:#4ade8026;color:var(--up)}
@@ -120,6 +122,7 @@ tr.pick td{background:#4ade8014;font-weight:700}
     <div class="pm"><b id="pAct">—</b><span id="pOrd"></span></div>
     <div class="pl" id="pLv">—</div>
     <div class="pl" id="pEv">—</div>
+    <div class="pl" id="pRt">—</div>
     <div class="pl dimt" id="pBt">—</div>
   </section>
 
@@ -260,7 +263,8 @@ function predictNow(){
   renderPred();
 }
 /* ---------- entry plan: side from the tested 5/10-minute agreement signal; order type; SL/TP; edge after fees ---------- */
-S.fee=+(store.get('pd_fee')||.0019);
+S.fee=+(store.get('pd_fee')||.0019);S.risk=+(store.get('pd_risk')||.01);
+$('plan').addEventListener('click',e=>{if(e.target.id!=='rk')return;const L=[.005,.01,.02];S.risk=L[(L.indexOf(S.risk)+1)%L.length];store.set('pd_risk',S.risk);renderPlan()});
 $('feeSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.f===S.fee));
 $('feeSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;S.fee=+b.dataset.f;store.set('pd_fee',S.fee);$('feeSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderPlan()});
 function planBacktest(){
@@ -285,6 +289,14 @@ function renderPlan(){
   $('pLv').innerHTML=go?`入る <b>${fmt(entry)}</b> · 損切り <b class="dn">${fmt(sl)}</b> · 利確 <b class="up">${fmt(tp)}</b> · 10分で手仕舞い${market?'':` · ${ext?'EMA20から離れすぎ→押し目待ち':'少し有利な価格で待つ'}`}`
     :'';$('pLv').classList.toggle('hide',!go);
   $('pEv').innerHTML=`勝率 <b>${pct(acc)}</b> / 必要 <b>${pct(Math.min(.99,beAcc))}</b> · 期待値 <b class="${edge>0?'up':'dn'}">${edge>=0?'+':''}${(edge*100).toFixed(3)}%</b>`;
+  /* ratios: reward/risk, position size from a fixed % of balance at risk, leverage, Kelly */
+  {const rr=Math.abs(tp-entry)/Math.abs(entry-sl),stopPct=Math.abs(entry-sl)/entry,feeCost=S.fee;
+   const bal=S.bal||+(store.get('pd_bal')||0),risk=S.risk,riskUsd=bal*risk,notional=riskUsd/(stopPct+feeCost),lev=bal?notional/bal:0,qty=notional/entry;
+   const kelly=Math.max(0,acc-(1-acc)/rr),netRR=(Math.abs(tp-entry)/entry-feeCost)/(stopPct+feeCost);
+   $('pRt').innerHTML=`RR <b>1:${rr.toFixed(2)}</b>（手数料込 1:${Math.max(0,netRR).toFixed(2)}） · <button type="button" class="rk" id="rk">リスク${(risk*100).toFixed(1)}%</button> `
+     +(bal?`= <b>$${riskUsd.toFixed(2)}</b> · サイズ <b>$${fmt(notional)}</b>（${qty.toFixed(4)} BTC） · レバ <b>${lev.toFixed(1)}x</b>`:'· 残高未連携')
+     +` · ケリー <b>${(kelly*100).toFixed(0)}%</b>`;
+   $('pRt').classList.toggle('dimt',!go)}
   const bt=planBacktest();
   $('pBt').innerHTML=bt?`テストで同条件 ${bt.n}回 · 勝率 ${bt.n?pct(bt.w/bt.n):'—'} · 手数料後 <b class="${bt.pnl>0?'up':'dn'}">${bt.avg>=0?'+':''}${(bt.avg*100).toFixed(3)}%/回</b>`:'テスト結果なし';
 }
@@ -325,7 +337,7 @@ async function hlInit(){
     if(m.channel==='candle'){const k={t:d.t,o:+d.o,h:+d.h,l:+d.l,c:+d.c},L=S.hl[S.hl.length-1];if(L&&L.t===k.t)S.hl[S.hl.length-1]=k;else if(!L||k.t>L.t){S.hl.push(k);if(S.hl.length>120)S.hl.shift()}}
     else if(m.channel==='trades'){const t=d[d.length-1];if(t){S.px=+t.px;const L=S.hl[S.hl.length-1];if(L){L.c=S.px;L.h=Math.max(L.h,S.px);L.l=Math.min(L.l,S.px)}}}};
   const addr=store.get('lq_addr');
-  if(addr){const upd=async()=>{try{const st=await info({type:'clearinghouseState',user:addr.toLowerCase()});const p=st.assetPositions.map(a=>a.position).find(p=>p.coin==='BTC'&&+p.szi);S.pos=p||null;
+  if(addr){const upd=async()=>{try{const st=await info({type:'clearinghouseState',user:addr.toLowerCase()});const p=st.assetPositions.map(a=>a.position).find(p=>p.coin==='BTC'&&+p.szi);S.pos=p||null;S.bal=+st.marginSummary.accountValue||S.bal;renderPlan();
     $('mypos').innerHTML=p?`あなたのBTC <b class="${+p.szi>0?'up':'dn'}">${+p.szi>0?'LONG':'SHORT'} ${esc(p.leverage.value)}x</b> @${fmt(p.entryPx)}`:'あなたのBTC：ポジションなし'}catch(e){}};upd();setInterval(upd,15000)}
 }
 hlInit();
