@@ -218,7 +218,11 @@ async function train(){
     prog('特徴量を計算中…（50個）',.42);await new Promise(r=>setTimeout(r,0));const fe=CORE.features(K,CORE.WARM);
     const R=await CORE.run(K,{fee:.0019,h:1,fe},(t,f)=>prog('5分先：'+t,.45+f*.27));
     const R2=await CORE.run(K,{fee:.0019,h:2,fe},(t,f)=>prog('10分先：'+t,.72+f*.27));
-    S.R=R;S.R2=R2;buildTrust();renderStats();predictNow();
+    S.R=R;S.R2=R2;buildTrust();
+    {const RU=CORE.rules(K),st={},add=(k,ok)=>{const o=st[k]||(st[k]={n:0,k:0});o.n++;if(ok)o.k++};
+     for(let i=300;i<K.c.length-6;i++){const f=K.c[i+6]>K.c[i];if(RU.gb[i])add('g'+RU.gb[i],f);if(RU.gs[i])add('g'+RU.gs[i],!f);
+       if(RU.div[i])add('d'+RU.div[i],RU.div[i]>0?f:!f);if(RU.rx[i])add('r'+RU.rx[i],RU.rx[i]>0?f:!f)}
+     S.ruleStats=st}renderStats();predictNow();
   }catch(e){prog('エラー: '+e.message,0);await new Promise(r=>setTimeout(r,3500))}
   $('ov').classList.add('hide');
 }
@@ -265,6 +269,7 @@ function predictNow(){
    const x=fe.X;S.mom3=x[2];S.volZ=x[25];S.dE20=x[21];
    let hi=-Infinity,lo=Infinity;for(let i=Math.max(0,n-288);i<n;i++){hi=Math.max(hi,K.h[i]);lo=Math.min(lo,K.l[i])}
    const P=K.c[n-1],ph=(K.h[n-2]+K.l[n-2]+K.c[n-2])/3;
+   {const RU=CORE.rules(sub),m=sub.t.length;let g=0,d=0,e=0;for(let j=m-1;j>=m-3&&j>=0;j--){if(!g&&(RU.gb[j]||RU.gs[j]))g=RU.gb[j]||RU.gs[j];if(!d&&RU.div[j])d=RU.div[j];if(!e&&RU.rx[j])e=RU.rx[j]}S.rule={g,d,e,ma:RU.MA[m-1]}}
    S.ta={rsi:(x[10]+.5)*100,rsi1h:(x[40]+.5)*100,macd:x[14],macdD:x[15],macd1h:x[42],bb:x[16]+.5,st:(x[18]+.5)*100,e20:x[21],e50:x[22],e200:x[23],volZ:x[25],tk:x[26]+.5,hi,lo,pos:(P-lo)/((hi-lo)||1),pivot:ph}}
   if(!S.rec.find(r=>r.t===S.pBar)){S.rec.push({t:S.pBar,p,base:S.pBase});S.rec=S.rec.slice(-300);store.set('pd_rec',JSON.stringify(S.rec))}
   renderPred();
@@ -317,8 +322,15 @@ function renderPlan(){
     v('買い比率',(t.tk*100).toFixed(0)+'%',t.tk>.55?'b':t.tk<.45?'s':'n');
     v('出来高',t.volZ>1?'急増':t.volZ<-.7?'薄い':'普通','n');
     v('24h位置',(t.pos*100).toFixed(0)+'%',t.pos>.85?'s':t.pos<.15?'b':'n');
+    /* Granville + RSI techniques (count double) with their historical 30-minute hit rate on the loaded data */
+    const GN={1:'買①ブレイク',2:'買②押し目割れ',3:'買③押し目反発',4:'買④乖離リバ',5:'売⑤ブレイク',6:'売⑥戻り超え',7:'売⑦戻り失速',8:'売⑧乖離過熱'},DN={1:'強気ダイバー',[-1]:'弱気ダイバー',2:'隠れ強気ダイバー',[-2]:'隠れ弱気ダイバー'},EN={1:'30上抜け',[-1]:'70下抜け',2:'50上抜け',[-2]:'50下抜け'};
+    const hr=k=>{const o=S.ruleStats&&S.ruleStats[k];return o&&o.n>=30?` ${Math.round(o.k/o.n*100)}%`:''};
+    const RL=S.rule||{},sp=[];
+    if(RL.g){const b=RL.g<=4;sp.push([`グランビル ${GN[RL.g]}${hr('g'+RL.g)}`,b?'b':'s']);c.push(['g',b?'b':'s']);c.push(['g',b?'b':'s'])}else sp.push([`グランビル なし（SMA48 ${fmt(RL.ma||0)}）`,'n']);
+    if(RL.d){const b=RL.d>0;sp.push([`RSI ${DN[RL.d]}${hr('d'+RL.d)}`,b?'b':'s']);c.push(['d',b?'b':'s']);c.push(['d',b?'b':'s'])}
+    if(RL.e){const b=RL.e>0;sp.push([`RSI ${EN[RL.e]}${hr('r'+RL.e)}`,b?'b':'s']);c.push(['e',b?'b':'s']);c.push(['e',b?'b':'s'])}
     const nb=c.filter(q=>q[1]==='b').length,ns=c.filter(q=>q[1]==='s').length;
-    $('ta').innerHTML=`<span class="sum">テクニカル 買${nb}・売${ns}・中${c.length-nb-ns}</span>`+c.map(q=>`<span class="${q[1]}">${esc(q[0])}</span>`).join('')
+    const cc=c.filter(q=>q[0].length>1);$('ta').innerHTML=`<span class="sum">総合 買${nb}・売${ns}・中${c.length-nb-ns}</span>`+sp.map(q=>`<span class="${q[1]}">${esc(q[0])}</span>`).join('')+cc.map(q=>`<span class="${q[1]}">${esc(q[0])}</span>`).join('')
       +`<span class="n">抵抗 ${fmt(t.hi)}</span><span class="n">支持 ${fmt(t.lo)}</span><span class="n">ピボット ${fmt(t.pivot)}</span>`}
   const bt=planBacktest();
   $('pBt').innerHTML=bt?`テストで同条件 ${bt.n}回 · 勝率 ${bt.n?pct(bt.w/bt.n):'—'} · 手数料後 <b class="${bt.pnl>0?'up':'dn'}">${bt.avg>=0?'+':''}${(bt.avg*100).toFixed(3)}%/回</b>`:'テスト結果なし';

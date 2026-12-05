@@ -7,7 +7,7 @@
   const NAMES = ['r1','r2','r3','r6','r12','r24','r48','r96','vol12','volRatio','rsi14','rsi6',
     'macd','macdSig','macdHist','macdHistΔ','bb%B','bbWidth','stochK','stochD','atr','dEma20','dEma50','dEma200','ema20Slope',
     'volZ','taker','taker6','body','upWick','loWick','rangeAtr','hourSin','hourCos','dowSin','dowCos','dayPos','z48','r288',
-    'rsi15m','rsi1h','macd15mHist','macd1hHist','ema1hSlope','tradesZ','ethR1','ethR3','ethR12','btcEthSpread','ethLead'];
+    'rsi15m','rsi1h','macd15mHist','macd1hHist','ema1hSlope','tradesZ','ethR1','ethR3','ethR12','btcEthSpread','ethLead','granvilleBuy','granvilleSell','rsiDivergence','rsiSignal'];
   const F = NAMES.length, WARM = 300;
   const TIME_F = [32, 33, 34, 35];
 
@@ -30,6 +30,43 @@
     for (let i = 1; i < c.length; i++) { const d = c[i] - c[i - 1], g = d > 0 ? d : 0, l = d < 0 ? -d : 0;
       if (i <= n) { ag += g / n; al += l / n } else { ag = (ag * (n - 1) + g) / n; al = (al * (n - 1) + l) / n }
       o[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al) } return o
+  }
+
+  /* ---------- Granville's 8 rules (SMA48 ≈ 4h on 5m bars) and RSI techniques ----------
+     gb: buy rule 1-4 (0 = none), gs: sell rule 5-8, div: +1 bullish / -1 bearish divergence, +2/-2 hidden (trend-continuation),
+     rx: RSI events  +1 back above 30, -1 back below 70, +2 crosses up 50, -2 crosses down 50 */
+  function rules(K) {
+    const n = K.c.length, c = K.c, h = K.h, l = K.l, MA = new Float64Array(n), gb = new Uint8Array(n), gs = new Uint8Array(n), div = new Int8Array(n), rx = new Int8Array(n);
+    let S = 0; for (let i = 0; i < n; i++) { S += c[i]; if (i >= 48) S -= c[i - 48]; MA[i] = S / Math.min(i + 1, 48) }
+    const atr = new Float64Array(n); for (let i = 0; i < n; i++) { const tr = i ? Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1])) : h[i] - l[i]; atr[i] = i < 14 ? tr : (atr[i - 1] * 13 + tr) / 14 }
+    const r = rsi(c, 14);
+    for (let i = 60; i < n; i++) {
+      const sl = (MA[i] - MA[i - 6]) / (atr[i] || 1e-9), d = (c[i] - MA[i]) / (atr[i] || 1e-9), up = sl > .05, dn = sl < -.05, flat = !up && !dn;
+      const crossUp = c[i - 1] < MA[i - 1] && c[i] > MA[i], crossDn = c[i - 1] > MA[i - 1] && c[i] < MA[i];
+      let wasAbove = false, wasBelow = false; for (let j = i - 12; j < i - 1; j++) { if (c[j] > MA[j]) wasAbove = true; else wasBelow = true }
+      let touchLo = false, touchHi = false; for (let j = i - 3; j <= i; j++) { if (l[j] - MA[j] < .3 * atr[j] && l[j] > MA[j] - .1 * atr[j]) touchLo = true; if (MA[j] - h[j] < .3 * atr[j] && h[j] < MA[j] + .1 * atr[j]) touchHi = true }
+      /* buy */
+      if (crossUp && (flat || up) && (MA[i - 6] - MA[i - 24]) <= 0) gb[i] = 1;            /* ① MA turns flat/up after a fall, price breaks above */
+      else if (up && c[i] < MA[i] && wasAbove && d > -1.2) gb[i] = 2;                      /* ② rising MA, price dips below briefly */
+      else if (up && touchLo && c[i] > MA[i] && c[i] > c[i - 1]) gb[i] = 3;                 /* ③ rising MA, price pulls back to it and bounces */
+      else if (dn && d < -6) gb[i] = 4;                                                  /* ④ falling MA, price stretched far below → rebound */
+      /* sell */
+      if (crossDn && (flat || dn) && (MA[i - 6] - MA[i - 24]) >= 0) gs[i] = 5;             /* ⑤ MA turns flat/down after a rise, price breaks below */
+      else if (dn && c[i] > MA[i] && wasBelow && d < 1.2) gs[i] = 6;                       /* ⑥ falling MA, price pops above briefly */
+      else if (dn && touchHi && c[i] < MA[i] && c[i] < c[i - 1]) gs[i] = 7;                 /* ⑦ falling MA, price rallies to it and fails */
+      else if (up && d > 6) gs[i] = 8;                                                   /* ⑧ rising MA, price stretched far above → pullback */
+      /* RSI: divergence between the last 12 bars and the 12-36 bars before */
+      let a1 = i - 11, b1 = i - 35, lo1 = a1, lo0 = b1, hi1 = a1, hi0 = b1;
+      for (let j = a1; j <= i; j++) { if (c[j] < c[lo1]) lo1 = j; if (c[j] > c[hi1]) hi1 = j }
+      for (let j = b1; j < a1; j++) { if (c[j] < c[lo0]) lo0 = j; if (c[j] > c[hi0]) hi0 = j }
+      if (c[lo1] < c[lo0] && r[lo1] > r[lo0] + 3 && r[lo0] < 40) div[i] = 1;               /* price lower low, RSI higher low */
+      else if (c[hi1] > c[hi0] && r[hi1] < r[hi0] - 3 && r[hi0] > 60) div[i] = -1;         /* price higher high, RSI lower high */
+      else if (c[lo1] > c[lo0] && r[lo1] < r[lo0] - 3 && sl > 0) div[i] = 2;               /* hidden bullish: higher low in price, lower low in RSI */
+      else if (c[hi1] < c[hi0] && r[hi1] > r[hi0] + 3 && sl < 0) div[i] = -2;              /* hidden bearish */
+      if (r[i - 1] < 30 && r[i] >= 30) rx[i] = 1; else if (r[i - 1] > 70 && r[i] <= 70) rx[i] = -1;
+      else if (r[i - 1] < 50 && r[i] >= 50) rx[i] = 2; else if (r[i - 1] > 50 && r[i] <= 50) rx[i] = -2;
+    }
+    return { gb, gs, div, rx, MA, rsi: r };
   }
 
   /* K = {t,o,h,l,c,v,tb} arrays (tb = taker-buy volume; may be null) → feature matrix row-major Float32 */
@@ -56,7 +93,7 @@
     const m15 = new Float64Array(n), m1h = new Float64Array(n); { const a = ema(c, 36), b = ema(c, 78), d = ema(c, 144), e = ema(c, 312); for (let i = 0; i < n; i++) { m15[i] = a[i] - b[i]; m1h[i] = d[i] - e[i] } }
     const s15 = ema(m15, 27), s1h = ema(m1h, 108), E144 = ema(c, 144);
     const nt = K.n || null, ntl = new Float64Array(n); if (nt) for (let i = 0; i < n; i++) ntl[i] = Math.log((nt[i] || 0) + 1); const [ntm] = rollMeanStd(ntl, 48);
-    const ec = K.e || null;
+    const ec = K.e || null, RU = rules(K);
     const rows = Math.max(0, n - from), X = new Float32Array(rows * F);
     const R = (i, k) => i - k >= 0 ? Math.log(c[i] / c[i - k]) : 0;
     for (let i = from, r = 0; i < n; i++, r++) {
@@ -76,6 +113,7 @@
       X[b + 44] = nt ? ntl[i] - ntm[i] : 0;
       if (ec && ec[i] > 0 && ec[i - 1] > 0 && ec[i - 3] > 0 && ec[i - 12] > 0) { const e1 = Math.log(ec[i] / ec[i - 1]) * 100, e12 = Math.log(ec[i] / ec[i - 12]) * 100;
         X[b + 45] = e1; X[b + 46] = Math.log(ec[i] / ec[i - 3]) * 100; X[b + 47] = e12; X[b + 48] = X[b + 4] - e12; X[b + 49] = e1 - X[b] }
+      X[b + 50] = RU.gb[i] ? 1 : 0; X[b + 51] = RU.gs[i] ? 1 : 0; X[b + 52] = RU.div[i] === 1 ? 1 : RU.div[i] === -1 ? -1 : RU.div[i] === 2 ? .5 : RU.div[i] === -2 ? -.5 : 0; X[b + 53] = RU.rx[i] === 1 ? 1 : RU.rx[i] === -1 ? -1 : RU.rx[i] === 2 ? .5 : RU.rx[i] === -2 ? -.5 : 0;
     }
     return { X, rows, from, F };
   }
@@ -279,5 +317,5 @@
     const test = best ? sim(RL.testRows, RS.testRows, best.m) : { n: 0, w: 0, pnl: 0, win: 0 };
     return { margin: best ? best.m : null, val: best ? best.val : null, test };
   }
-  G.CORE = { NAMES, F, WARM, features, labels, barrierLabels, planRule, metrics, run, ema };
+  G.CORE = { NAMES, F, WARM, features, labels, barrierLabels, planRule, rules, metrics, run, ema };
 })(typeof window !== 'undefined' ? window : globalThis);
