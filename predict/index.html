@@ -44,6 +44,13 @@ h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:now
 .pr2{display:flex;justify-content:space-between;gap:8px;font:11px "JetBrains Mono",monospace;color:var(--mute);flex-wrap:wrap}
 .pr2 b{color:var(--ink);font-weight:600}
 .trust{margin-top:6px;font:11.5px "JetBrains Mono",monospace;color:#cfd6df;line-height:1.5}.trust b{font-weight:800}
+.plan{padding:10px 14px;flex:none}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.ph .lbl{white-space:nowrap}
+.fee button{font-size:10px;padding:4px 7px;min-height:26px;white-space:nowrap}
+.pl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pm{display:flex;align-items:baseline;gap:10px;margin-top:4px;flex-wrap:wrap}.pm b{font:900 24px Inter;letter-spacing:-.02em}.pm span{font:700 13px "JetBrains Mono",monospace}
+.pl{font:11.5px "JetBrains Mono",monospace;color:#cfd6df;margin-top:3px;line-height:1.45}.pl b{font-weight:800}.dimt{color:var(--mute)}
+.ord{padding:2px 9px;border-radius:99px;background:#ffffff14}
 .pr3{margin-top:6px;font:600 13px "JetBrains Mono",monospace;color:var(--mute)}.pr3 b{font-weight:800}
 .conf{padding:2px 8px;border-radius:99px;font-weight:700}.conf.l{background:#ffffff12;color:var(--mute)}.conf.m{background:#fbbf2426;color:var(--amb)}.conf.h{background:#4ade8026;color:var(--up)}
 
@@ -106,6 +113,14 @@ tr.pick td{background:#4ade8014;font-weight:700}
     <div class="pr2"><span>上昇 <b id="pu">—</b> · 下落 <b id="pd">—</b></span><span><span class="conf l" id="cf">—</span></span><span>実戦 <b id="rec">0/0</b></span></div>
     <div class="trust" id="trust">学習後に、この予測が過去どれくらい当たったかを表示します</div>
     <div class="pr3" id="p10">10分後：—</div>
+  </section>
+
+  <section class="glass plan" id="plan" aria-live="polite">
+    <div class="ph"><span class="lbl">エントリー · 10分</span><span class="cap seg fee" id="feeSeg"><button type="button" data-f=".0019" class="on">成行0.19%</button><button type="button" data-f=".0013">指値0.13%</button><button type="button" data-f=".0003">HL直0.03%</button></span></div>
+    <div class="pm"><b id="pAct">—</b><span id="pOrd"></span></div>
+    <div class="pl" id="pLv">—</div>
+    <div class="pl" id="pEv">—</div>
+    <div class="pl dimt" id="pBt">—</div>
   </section>
 
   <section class="glass chart">
@@ -238,8 +253,40 @@ function predictNow(){
   const p=S.R.live.predict(fe.X,0);S.p=p;S.p2=S.R2?S.R2.live.predict(fe.X,0):null;S.pBar=K.t[n-1]+IV;S.pBase=K.c[n-1];
   /* typical 5m move for the cone */
   let s=0,q=0,a=0;const m=Math.min(288,n-1);for(let i=n-m;i<n;i++){const r=Math.log(K.c[i]/K.c[i-1]);s+=r;q+=r*r;a+=Math.abs(r)}S.sig=Math.sqrt(q/m-(s/m)**2);S.absr=a/m;
+  {let a2=0;for(let i=n-m;i<n-1;i++)a2+=Math.abs(Math.log(K.c[i+1]/K.c[i-1]));S.absr10=a2/(m-1);
+   let at=0;for(let i=n-14;i<n;i++)at+=Math.max(K.h[i]-K.l[i],Math.abs(K.h[i]-K.c[i-1]),Math.abs(K.l[i]-K.c[i-1]));S.atr=at/14;
+   const x=fe.X;S.mom3=x[2];S.volZ=x[25];S.dE20=x[21]}
   if(!S.rec.find(r=>r.t===S.pBar)){S.rec.push({t:S.pBar,p,base:S.pBase});S.rec=S.rec.slice(-300);store.set('pd_rec',JSON.stringify(S.rec))}
   renderPred();
+}
+/* ---------- entry plan: side from the tested 5/10-minute agreement signal; order type; SL/TP; edge after fees ---------- */
+S.fee=+(store.get('pd_fee')||.0019);
+$('feeSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.f===S.fee));
+$('feeSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;S.fee=+b.dataset.f;store.set('pd_fee',S.fee);$('feeSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderPlan()});
+function planBacktest(){
+  const A=S.R.testRows,B=S.R2&&S.R2.testRows,ag=S.trust&&S.trust.agree;if(!B||!ag)return null;
+  const m=new Map(B.idx.map((i,j)=>[i,j]));let n=0,w=0,pnl=0;
+  A.idx.forEach((i,j)=>{const k=m.get(i);if(k==null)return;const p=A.p[j],q=B.p[k];if((p>=.5)!==(q>=.5)||Math.abs(p-.5)<ag.th||Math.abs(q-.5)<ag.th)return;
+    const side=q>=.5?1:-1,r=side*B.ret[k]-S.fee;n++;if(r>0)w++;pnl+=r});
+  return {n,w,pnl,avg:n?pnl/n:0};
+}
+function renderPlan(){
+  if(S.p==null||!S.trust){return}
+  const tr=trustOf(S.p,S.p2),ag=S.trust.agree,px0=S.px||(S.K?S.K.c[S.K.c.length-1]:0),atr=S.atr||px0*.0015;
+  const side=(S.p2!=null?S.p2:S.p)>=.5?1:-1,acc=tr.ag&&ag?ag.acc:tr.acc,edge=(2*acc-1)*(S.absr10||S.absr*1.4)-S.fee,beAcc=.5+S.fee/(2*(S.absr10||S.absr*1.4));
+  const go=tr.level==='強'&&edge>0;
+  /* order type: chase only with a strong signal that already has momentum and volume; otherwise rest a limit on a small pullback */
+  const momo=Math.sign(S.mom3||0)===side&&(S.volZ||0)>.3,ext=side*(S.dE20||0)>(atr/px0*100)*1.2;
+  const market=go&&momo&&!ext,lim=px0-side*atr*(ext?.6:.3);
+  const entry=market?px0:lim,sl=entry-side*atr*1.5,tp=entry+side*atr*2;
+  const sTxt=side>0?'LONG':'SHORT',col=side>0?'up':'dn';
+  if(go){$('pAct').innerHTML=`<span class="${col}">${sTxt}</span>`;$('pOrd').innerHTML=`<span class="ord">${market?'成行で今すぐ':'指値 '+fmt(lim)}</span>`}
+  else{$('pAct').textContent='見送り';$('pOrd').innerHTML=`<span class="ord dimt">${tr.level==='強'?sTxt+'寄りだが手数料負け':tr.level==='弱'?sTxt+'寄り（弱い）':'方向感なし'}</span>`}
+  $('pLv').innerHTML=go?`入る <b>${fmt(entry)}</b> · 損切り <b class="dn">${fmt(sl)}</b> · 利確 <b class="up">${fmt(tp)}</b> · 10分で手仕舞い${market?'':` · ${ext?'EMA20から離れすぎ→押し目待ち':'少し有利な価格で待つ'}`}`
+    :'';$('pLv').classList.toggle('hide',!go);
+  $('pEv').innerHTML=`勝率 <b>${pct(acc)}</b> / 必要 <b>${pct(Math.min(.99,beAcc))}</b> · 期待値 <b class="${edge>0?'up':'dn'}">${edge>=0?'+':''}${(edge*100).toFixed(3)}%</b>`;
+  const bt=planBacktest();
+  $('pBt').innerHTML=bt?`テストで同条件 ${bt.n}回 · 勝率 ${bt.n?pct(bt.w/bt.n):'—'} · 手数料後 <b class="${bt.pnl>0?'up':'dn'}">${bt.avg>=0?'+':''}${(bt.avg*100).toFixed(3)}%/回</b>`:'テスト結果なし';
 }
 function renderPred(){
   const p=S.p;if(p==null)return;const up=p>=.5;
@@ -253,6 +300,7 @@ function renderPred(){
     if(tr.level==='見送り')$('dir').innerHTML=`様子見<small>${up?'上昇寄り':'下落寄り'} ${pct(up?p:1-p)}</small>`,$('dir').className='dir';}
   else{const c=Math.abs(p-.5);cf.textContent=c>=.1?'高':c>=.04?'中':'低';cf.className='conf '+(c>=.1?'h':c>=.04?'m':'l')}
   if(S.p2!=null){const u2=S.p2>=.5;$('p10').innerHTML=`10分後：<b class="${u2?'up':'dn'}">${u2?'上昇 ▲':'下落 ▼'} ${pct(u2?S.p2:1-S.p2)}</b>`}
+  renderPlan();
   const done=S.rec.filter(r=>r.hit!==undefined),w=done.filter(r=>r.hit).length;$('rec').textContent=`${w}/${done.length}${done.length?' ('+pct(w/done.length,0)+')':''}`;
 }
 function settle(){const K=S.K;if(!K)return;for(const r of S.rec){if(r.hit!==undefined)continue;const i=K.t.indexOf(r.t);if(i>=0){r.hit=(K.c[i]>r.base)===(r.p>=.5);r.close=K.c[i]}}store.set('pd_rec',JSON.stringify(S.rec))}

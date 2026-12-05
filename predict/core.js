@@ -86,6 +86,23 @@
     return { y, ret };
   }
 
+  /* triple-barrier labels for a trade plan: entry at close i, take-profit tp·ATR, stop sl·ATR, give up after maxBars.
+     y=1 when take-profit is hit first; ret = realised trade return (fraction, before fees). Touching both in one bar counts as a loss. */
+  function barrierLabels(K, from, side, tp, sl, maxBars) {
+    const n = K.c.length, rows = n - from, y = new Uint8Array(rows), ret = new Float32Array(rows), c = K.c, h = K.h, l = K.l;
+    const atr = new Float64Array(n); for (let i = 0; i < n; i++) { const tr = i ? Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1])) : h[i] - l[i]; atr[i] = i < 14 ? tr : (atr[i - 1] * 13 + tr) / 14 }
+    for (let r = 0; r < rows; r++) { const i = from + r; if (i + maxBars >= n) { ret[r] = NaN; continue }
+      const up = side > 0 ? c[i] + tp * atr[i] : c[i] + sl * atr[i], dn = side > 0 ? c[i] - sl * atr[i] : c[i] - tp * atr[i];
+      let out = null;
+      for (let j = i + 1; j <= i + maxBars; j++) { const hu = h[j] >= up, hd = l[j] <= dn;
+        if (hu && hd) { out = -sl * atr[i] / c[i]; break }
+        if (hu) { out = side > 0 ? tp * atr[i] / c[i] : -sl * atr[i] / c[i]; break }
+        if (hd) { out = side > 0 ? -sl * atr[i] / c[i] : tp * atr[i] / c[i]; break } }
+      if (out === null) out = side * Math.log(c[i + maxBars] / c[i]);
+      ret[r] = out; y[r] = out > 0 && Math.abs(out - tp * atr[i] / c[i]) < 1e-12 ? 1 : 0 }
+    return { y, ret, atr };
+  }
+
   /* ---------- scaling ---------- */
   function fitScaler(X, idx, cols) {
     const mu = new Float64Array(F), sd = new Float64Array(F);
@@ -180,8 +197,8 @@
   async function run(K, opt, progress) {
     opt = opt || {}; const fee = opt.fee ?? 0.0019, yieldUI = progress ? () => new Promise(r => setTimeout(r, 0)) : () => 0;
     progress && progress('特徴量を計算中…', 0);
-    const H = opt.h || 1, fe = opt.fe || features(K, WARM), lb = labels(K, WARM, H), N = fe.rows - H;
-    const tEnd = Math.floor(N * .7), vEnd = Math.floor(N * .85), GAP = 12;
+    const H = opt.h || 1, fe = opt.fe || features(K, WARM), lb = opt.labels || labels(K, WARM, H), N = fe.rows - H;
+    const tEnd = Math.floor(N * .7), vEnd = Math.floor(N * .85), GAP = Math.max(12, H);
     const tr = range(0, tEnd - GAP), va = range(tEnd, vEnd - GAP), te = range(vEnd, N);
     const allCols = range(0, F), noTime = allCols.filter(f => !TIME_F.includes(f));
     const absr = tr.map(i => Math.abs(lb.ret[i])).sort((a, b) => a - b), q30 = absr[Math.floor(absr.length * .3)];
@@ -189,7 +206,8 @@
     const configs = [];
     const trR = tr.slice(Math.floor(tr.length * .5));
     for (const [fn, cols] of [['全特徴', allCols], ['時刻なし', noTime]]) for (const [ln, idx] of [['全データ', tr], ['ノイズ除去', trF], ['直近重視', trR]]) for (const m of ['LR', 'MLP', 'GBM']) {
-      if (ln === '直近重視' && m === 'MLP') continue; configs.push({ fn, ln, m, cols, idx }) }
+      if (ln === '直近重視' && m === 'MLP') continue;
+      if (opt.lite && (fn === '時刻なし' || ln === 'ノイズ除去' || m === 'MLP')) continue; configs.push({ fn, ln, m, cols, idx }) }
     const res = []; let k = 0;
     for (const cf of configs) {
       progress && progress(`試行 ${++k}/${configs.length + 1}：${cf.m}・${cf.fn}・${cf.ln}`, k / (configs.length + 2)); await yieldUI();
@@ -199,7 +217,7 @@
     }
     /* ensemble of the best of each model family on validation */
     const bestOf = m => res.filter(r => r.m === m).sort((a, b) => b.val.auc - a.val.auc)[0];
-    const ens = ['LR', 'MLP', 'GBM'].map(bestOf);
+    const ens = ['LR', 'MLP', 'GBM'].map(bestOf).filter(Boolean);
     const pvE = va.map(i => ens.reduce((s, r) => s + r.model.predict(fe.X, i), 0) / ens.length);
     res.push({ fn: '組合せ', ln: '各最良', m: 'ENS', parts: ens, val: metrics(pvE, va.map(i => lb.y[i]), va.map(i => lb.ret[i]), fee) });
     progress && progress('テストデータで検証中…', (configs.length + 1) / (configs.length + 2)); await yieldUI();
@@ -219,7 +237,7 @@
     progress && progress('最良の設定で全期間を再学習中…', .97); await yieldUI();
     const all = range(0, N - 0), live0 = refit(fe.X, lb.y, pick, all, lb.ret), live = { predict: (X, i) => cal(live0.predict(X, i)) };
     progress && progress('完了', 1);
-    return { h: H, testRows: { idx: te, p: pickP, y: te.map(i => lb.y[i]), ret: te.map(i => lb.ret[i]) }, pick: strip(pick), table: res.map(strip), baselines, live, split: { train: tr.length, val: va.length, test: te.length, from: K.t[WARM], tEnd: K.t[WARM + tEnd], vEnd: K.t[WARM + vEnd], to: K.t[K.t.length - 1] }, fee };
+    return { h: H, valRows: { idx: va, p: va.map(i => cal(rawPred(pick, i))), y: va.map(i => lb.y[i]), ret: va.map(i => lb.ret[i]) }, testRows: { idx: te, p: pickP, y: te.map(i => lb.y[i]), ret: te.map(i => lb.ret[i]) }, pick: strip(pick), table: res.map(strip), baselines, live, split: { train: tr.length, val: va.length, test: te.length, from: K.t[WARM], tEnd: K.t[WARM + tEnd], vEnd: K.t[WARM + vEnd], to: K.t[K.t.length - 1] }, fee };
   }
   function fit(X, y, cf, va) {
     const sc = fitScaler(X, cf.idx, cf.cols);
@@ -251,5 +269,15 @@
   function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
   function shuffle(a, s) { const r = mulberry(s); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t } }
 
-  G.CORE = { NAMES, F, WARM, features, labels, metrics, run, ema };
+    /* trade-plan rule: go long/short when estimated edge after fees > margin; margin chosen on validation only */
+  function planRule(RL, RS, atrArr, closeArr, P, fee) {
+    const sim = (rows, rowsS, m) => { let n = 0, w = 0, pnl = 0; rows.idx.forEach((i, j) => { const a = atrArr[WARM + i], c = closeArr[WARM + i], TP = P.tp * a / c, SL = P.sl * a / c;
+        const eL = rows.p[j] * TP - (1 - rows.p[j]) * SL - fee, eS = rowsS.p[j] * TP - (1 - rowsS.p[j]) * SL - fee; if (Math.max(eL, eS) <= m) return;
+        const r = eL >= eS ? rows.ret[j] : rowsS.ret[j]; n++; if (r > 0) w++; pnl += r - fee }); return { n, w, pnl, win: n ? w / n : 0 } };
+    let best = null;
+    for (const m of [0, .0005, .001, .002, .004]) { const v = sim(RL.valRows, RS.valRows, m); if (v.n >= 30 && v.pnl > 0 && (!best || v.pnl > best.val.pnl)) best = { m, val: v } }
+    const test = best ? sim(RL.testRows, RS.testRows, best.m) : { n: 0, w: 0, pnl: 0, win: 0 };
+    return { margin: best ? best.m : null, val: best ? best.val : null, test };
+  }
+  G.CORE = { NAMES, F, WARM, features, labels, barrierLabels, planRule, metrics, run, ema };
 })(typeof window !== 'undefined' ? window : globalThis);
