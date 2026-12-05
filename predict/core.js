@@ -209,7 +209,8 @@
     const cal = platt(va.map(i => rawPred(pick, i)), va.map(i => lb.y[i]));
     /* untouched test set: evaluate the picked setup and every candidate (for the report) */
     const predWith = (r, i) => { const p = rawPred(r, i); return r === pick ? cal(p) : p };
-    for (const r of res) { const pt = te.map(i => predWith(r, i)); r.test = metrics(pt, te.map(i => lb.y[i]), te.map(i => lb.ret[i]), fee) }
+    let pickP = null;
+    for (const r of res) { const pt = te.map(i => predWith(r, i)); if (r === pick) pickP = pt; r.test = metrics(pt, te.map(i => lb.y[i]), te.map(i => lb.ret[i]), fee) }
     const yt = te.map(i => lb.y[i]), rt = te.map(i => lb.ret[i]);
     const upRate = yt.reduce((a, b) => a + b, 0) / yt.length;
     let mom = 0; for (const i of te) if ((fe.X[i * F] > 0) === !!lb.y[i]) mom++;
@@ -218,7 +219,7 @@
     progress && progress('最良の設定で全期間を再学習中…', .97); await yieldUI();
     const all = range(0, N - 0), live0 = refit(fe.X, lb.y, pick, all, lb.ret), live = { predict: (X, i) => cal(live0.predict(X, i)) };
     progress && progress('完了', 1);
-    return { h: H, pick: strip(pick), table: res.map(strip), baselines, live, split: { train: tr.length, val: va.length, test: te.length, from: K.t[WARM], tEnd: K.t[WARM + tEnd], vEnd: K.t[WARM + vEnd], to: K.t[K.t.length - 1] }, fee };
+    return { h: H, testRows: { idx: te, p: pickP, y: te.map(i => lb.y[i]), ret: te.map(i => lb.ret[i]) }, pick: strip(pick), table: res.map(strip), baselines, live, split: { train: tr.length, val: va.length, test: te.length, from: K.t[WARM], tEnd: K.t[WARM + tEnd], vEnd: K.t[WARM + vEnd], to: K.t[K.t.length - 1] }, fee };
   }
   function fit(X, y, cf, va) {
     const sc = fitScaler(X, cf.idx, cf.cols);

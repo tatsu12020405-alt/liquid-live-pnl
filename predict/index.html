@@ -43,6 +43,7 @@ h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:now
 .bar i{display:block;transition:width .6s ease}.bar .u{background:linear-gradient(90deg,#22c55e,#4ade80)}.bar .d{background:linear-gradient(90deg,#f87171,#ef4444)}
 .pr2{display:flex;justify-content:space-between;gap:8px;font:11px "JetBrains Mono",monospace;color:var(--mute);flex-wrap:wrap}
 .pr2 b{color:var(--ink);font-weight:600}
+.trust{margin-top:6px;font:11.5px "JetBrains Mono",monospace;color:#cfd6df;line-height:1.5}.trust b{font-weight:800}
 .pr3{margin-top:6px;font:600 13px "JetBrains Mono",monospace;color:var(--mute)}.pr3 b{font-weight:800}
 .conf{padding:2px 8px;border-radius:99px;font-weight:700}.conf.l{background:#ffffff12;color:var(--mute)}.conf.m{background:#fbbf2426;color:var(--amb)}.conf.h{background:#4ade8026;color:var(--up)}
 
@@ -102,7 +103,8 @@ tr.pick td{background:#4ade8014;font-weight:700}
       <div class="cd">この5分足の確定まで<b id="cd">--:--</b></div>
     </div>
     <div class="bar"><i class="u" id="bu" style="width:50%"></i><i class="d" id="bd" style="width:50%"></i></div>
-    <div class="pr2"><span>上昇 <b id="pu">—</b> · 下落 <b id="pd">—</b></span><span class="hideS">確信度 <span class="conf l" id="cf">—</span></span><span>実戦 <b id="rec">0/0</b></span></div>
+    <div class="pr2"><span>上昇 <b id="pu">—</b> · 下落 <b id="pd">—</b></span><span><span class="conf l" id="cf">—</span></span><span>実戦 <b id="rec">0/0</b></span></div>
+    <div class="trust" id="trust">学習後に、この予測が過去どれくらい当たったかを表示します</div>
     <div class="pr3" id="p10">10分後：—</div>
   </section>
 
@@ -194,7 +196,7 @@ async function train(){
     prog('特徴量を計算中…（50個）',.42);await new Promise(r=>setTimeout(r,0));const fe=CORE.features(K,CORE.WARM);
     const R=await CORE.run(K,{fee:.0019,h:1,fe},(t,f)=>prog('5分先：'+t,.45+f*.27));
     const R2=await CORE.run(K,{fee:.0019,h:2,fe},(t,f)=>prog('10分先：'+t,.72+f*.27));
-    S.R=R;S.R2=R2;renderStats();predictNow();
+    S.R=R;S.R2=R2;buildTrust();renderStats();predictNow();
   }catch(e){prog('エラー: '+e.message,0);await new Promise(r=>setTimeout(r,3500))}
   $('ov').classList.add('hide');
 }
@@ -202,6 +204,25 @@ $('go').addEventListener('click',train);
 $('per').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;S.days=b.dataset.d;store.set('pd_days',S.days);$('per').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
 $('per').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.d===S.days));
 
+/* ---------- how much to trust THIS prediction (measured on the untouched test period) ---------- */
+const CB=[0,.02,.04,.07,.1,1];
+function buildTrust(){
+  const A=S.R.testRows,Bt=S.R2?S.R2.testRows:null,bins=CB.slice(0,-1).map((lo,i)=>({lo,hi:CB[i+1],n:0,k:0}));
+  A.p.forEach((p,j)=>{const c=Math.abs(p-.5),b=bins.find(b=>c>=b.lo&&c<b.hi);if(b){b.n++;if((p>=.5)===!!A.y[j])b.k++}});
+  /* agreement of the 5- and 10-minute models: pick the threshold with the best accuracy that still fires ≥3% of the time */
+  let agree=null;
+  if(Bt){const m=new Map(Bt.idx.map((i,j)=>[i,Bt.p[j]]));
+    for(const th of [0,.01,.02,.03,.05,.07]){let n=0,k=0;A.idx.forEach((i,j)=>{const p=A.p[j],q=m.get(i);if(q==null)return;if((p>=.5)!==(q>=.5))return;if(Math.abs(p-.5)<th||Math.abs(q-.5)<th)return;n++;if((p>=.5)===!!A.y[j])k++});
+      const acc=n?k/n:0,cov=n/A.idx.length;if(n>=150&&cov>=.03&&(!agree||acc>agree.acc))agree={th,n,acc,cov}}}
+  S.trust={bins,agree,base:S.R.baselines.alwaysUp};
+}
+function trustOf(p,p2){
+  const T_=S.trust;if(!T_)return null;const c=Math.abs(p-.5),b=T_.bins.find(b=>c>=b.lo&&c<b.hi)||T_.bins[T_.bins.length-1];
+  const ag=T_.agree&&p2!=null&&(p>=.5)===(p2>=.5)&&c>=T_.agree.th&&Math.abs(p2-.5)>=T_.agree.th;
+  const acc=b.n?b.k/b.n:.5;
+  const level=ag&&T_.agree.acc>=.55?'強':acc>=.535&&b.n>=150?'弱':'見送り';
+  return {b,acc,ag,level};
+}
 function renderStats(){
   const t=S.R.pick.test,hi=t.conf[2];
   $('sAcc').textContent=pct(t.acc);$('sAccS').textContent=`${t.n.toLocaleString()}回のテスト`;
@@ -224,7 +245,13 @@ function renderPred(){
   const p=S.p;if(p==null)return;const up=p>=.5;
   $('dir').innerHTML=`${up?'上昇':'下落'}<small>${up?'▲':'▼'} ${pct(up?p:1-p)}</small>`;$('dir').className='dir '+(up?'up':'dn');
   $('bu').style.width=(p*100)+'%';$('bd').style.width=((1-p)*100)+'%';$('pu').textContent=pct(p);$('pd').textContent=pct(1-p);
-  const c=Math.abs(p-.5),cf=$('cf');cf.textContent=c>=.1?'高':c>=.04?'中':'低（ほぼ五分五分）';cf.className='conf '+(c>=.1?'h':c>=.04?'m':'l');
+  const tr=trustOf(p,S.p2),cf=$('cf');
+  if(tr){cf.textContent=tr.level==='強'?'シグナル 強':tr.level==='弱'?'シグナル 弱':'見送り推奨';cf.className='conf '+(tr.level==='強'?'h':tr.level==='弱'?'m':'l');
+    const cr=`確率${Math.round(Math.max(p,1-p)*100)}%前後`;
+    $('trust').innerHTML=`過去の同じ確信度（${cr}）では <b class="${tr.acc>=.53?'up':''}">${pct(tr.acc)}</b> 的中（${tr.b.n.toLocaleString()}回）`
+      +(S.trust.agree?`<br>5分と10分の予測が${tr.ag?'<b class="up">一致</b>':'一致'}して確信度も十分なとき：<b>${pct(S.trust.agree.acc)}</b> 的中（全体の${pct(S.trust.agree.cov,0)}）${tr.ag?' ← 今はこれ':''}`:'');
+    if(tr.level==='見送り')$('dir').innerHTML=`様子見<small>${up?'上昇寄り':'下落寄り'} ${pct(up?p:1-p)}</small>`,$('dir').className='dir';}
+  else{const c=Math.abs(p-.5);cf.textContent=c>=.1?'高':c>=.04?'中':'低';cf.className='conf '+(c>=.1?'h':c>=.04?'m':'l')}
   if(S.p2!=null){const u2=S.p2>=.5;$('p10').innerHTML=`10分後：<b class="${u2?'up':'dn'}">${u2?'上昇 ▲':'下落 ▼'} ${pct(u2?S.p2:1-S.p2)}</b>`}
   const done=S.rec.filter(r=>r.hit!==undefined),w=done.filter(r=>r.hit).length;$('rec').textContent=`${w}/${done.length}${done.length?' ('+pct(w/done.length,0)+')':''}`;
 }
