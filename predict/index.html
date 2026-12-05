@@ -56,6 +56,7 @@ h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:now
 .ta span{flex:none;font:600 10.5px "JetBrains Mono",monospace;padding:3px 8px;border-radius:99px;background:#ffffff10;border:1px solid #ffffff1c;white-space:nowrap}
 .ta .b{color:var(--up);border-color:#45c99a55}.ta .s{color:var(--dn);border-color:#e07a8655}.ta .n{color:var(--mute)}.ta .sum{background:#ffffffe6;color:#070605;border:0}
 .rk{border:0;background:#ffffff14;color:var(--ink);font:700 11px "JetBrains Mono",monospace;border-radius:99px;padding:2px 8px;cursor:pointer}
+.ord.mk{background:linear-gradient(160deg,#f6e3b8,#c9a465)!important;color:#1a140a}
 .ord{padding:2px 9px;border-radius:99px;background:#ffffff14}
 .pr3{margin-top:6px;font:600 13px "JetBrains Mono",monospace;color:var(--mute)}.pr3 b{font-weight:800}
 .conf{padding:2px 8px;border-radius:99px;font-weight:700}.conf.l{background:#ffffff12;color:var(--mute)}.conf.m{background:#d9b26f26;color:var(--amb)}.conf.h{background:#45c99a26;color:var(--up)}
@@ -359,9 +360,10 @@ function renderPlan(){
   if(setup&&!S.wasSetup){S.sigLog=(S.sigLog||JSON.parse(store.get('pd_sig')||'[]'));S.sigLog.push({t:Date.now(),side,px:px0,go,market});S.sigLog=S.sigLog.slice(-50);store.set('pd_sig',JSON.stringify(S.sigLog))}S.wasSetup=setup;
   const entry=market?px0:lim,sl=entry-side*atr*1.5,tp=entry+side*atr*2;
   const sTxt=side>0?'LONG':'SHORT',col=side>0?'up':'dn';
-  if(go){$('pAct').innerHTML=`<span class="${col}">▶ ${sTxt} エントリー</span>`;$('pOrd').innerHTML=`<span class="ord">${market?'今が成行タイミング':'指値 '+fmt(lim)+'（勢いが出たら成行）'}</span>`}
-  else if(setup){$('pAct').innerHTML=`<span class="${col}">${sTxt} セットアップ</span>`;$('pOrd').innerHTML=`<span class="ord dimt">条件はそろったが手数料負け</span>`}
-  else{$('pAct').textContent='待機';$('pOrd').innerHTML=`<span class="ord dimt">${tr.level==='強'?sTxt+'寄り・条件待ち':tr.level==='弱'?sTxt+'寄り（弱い）':'方向感なし'}</span>`}
+  const sJ=side>0?'LONG（買い）':'SHORT（売り）';
+  if(go){$('pAct').innerHTML=`<span class="${col}">▶ 今：${sJ}で入る</span>`;$('pOrd').innerHTML=market?`<span class="ord mk">⚡ 成行で今すぐ</span>`:`<span class="ord">指値 ${fmt(lim)} で待つ（勢いが出たら成行）</span>`}
+  else if(setup){$('pAct').innerHTML='■ 今：入らない';$('pOrd').innerHTML=`<span class="ord dimt">${sJ}の条件はそろったが、手数料で負ける</span>`}
+  else{$('pAct').innerHTML='■ 今：入らない';$('pOrd').innerHTML=`<span class="ord dimt">${tr.level==='強'?sJ+'寄り・条件待ち':tr.level==='弱'?sJ+'寄り（弱い）':'方向感なし'}</span>`}
   $('plan').classList.toggle('fire',go);
   $('pLv').innerHTML=go?`入る <b>${fmt(entry)}</b> · 損切り <b class="dn">${fmt(sl)}</b> · 利確 <b class="up">${fmt(tp)}</b> · 10分で手仕舞い${market?'':` · ${ext?'EMA20から離れすぎ→押し目待ち':'少し有利な価格で待つ'}`}`
     :'';$('pLv').classList.toggle('hide',!go);

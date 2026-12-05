@@ -201,8 +201,10 @@ body.full .eq canvas{position:absolute;inset:0 4px max(8px,env(safe-area-inset-b
 .cbadge{position:absolute;left:14px;top:6px;background:#111418ee;border:1px solid var(--line);border-radius:10px;padding:5px 9px;font:10px "JetBrains Mono",monospace;color:var(--mute);pointer-events:none}
 .cbadge .k{color:#fff;font-weight:700;border-radius:4px;padding:0 5px;margin-right:4px;background:#4a515b}.cbadge .k.S{background:var(--dn)}.cbadge .k.L{background:#16a34a}
 .cbadge b{display:block;font:800 16px "JetBrains Mono",monospace;color:var(--ink)}
-.csig{position:absolute;left:14px;bottom:20px;max-width:min(92%,420px);background:#0b0e13e6;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font:10.5px "JetBrains Mono",monospace;color:#cfd6df;display:flex;flex-direction:column;gap:2px;pointer-events:none}
-.csig b{font:800 14px Inter}.csig .dim{color:var(--mute)}.csig .ck i{font-style:normal;margin-right:6px}.csig .ok{color:var(--up)}.csig .ng{color:var(--dim)}
+.csig{position:absolute;left:10px;right:74px;bottom:22px;background:#0b0e13e6;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font:10.5px "JetBrains Mono",monospace;color:#cfd6df;display:flex;flex-direction:column;gap:2px;pointer-events:none}
+.csig b{font-weight:800}.csig .s1{font:900 17px Inter;letter-spacing:-.01em}.csig .s2{font:600 13px Inter}.csig .s3{font:600 12px "JetBrains Mono",monospace}.csig .s4{font-size:10px}
+.csig .mk{background:linear-gradient(160deg,#f6e3b8,#c9a465);color:#1a140a;border-radius:6px;padding:1px 8px}
+.csig.go{background:#0d0c09f0}.csig.wait .s1{color:var(--mute)}.csig .dim{color:var(--mute)}.csig .ck i{font-style:normal;margin-right:6px}.csig .ok{color:var(--up)}.csig .ng{color:var(--dim)}
 .csig.fire{border-color:#45c99aaa;box-shadow:0 0 24px -6px #45c99a}
 .chip,.ag{cursor:pointer}.ag.sel{background:#181c21;border-radius:10px;margin:0 -6px;padding-inline:6px}
 .chip.sel{border-color:#f4efe6}
@@ -896,18 +898,21 @@ function onCandle(d){if(d.s!==S.view||d.i!==S.iv)return;const k=mapK(d),L=S.cand
 }
 
 function sigBanner(){
-  const el=$('csig');if(!el)return;const M=CM[S.view];
-  if(!S.view||S.iv!=='5m'){el.innerHTML='<span class="dim">エントリーシグナルは5分足で表示</span>';return}
-  if(!M||M.busy){el.innerHTML='<span class="dim">このコインの過去データで学習中…</span>';return}
-  if(M.err){el.innerHTML=`<span class="dim">学習できませんでした（${esc(M.err)}）</span>`;return}
-  const s_=M.now,px0=+S.mids[S.view]||M.K.c[M.K.c.length-1],atr=M.atr||px0*.002,L=s_.side>0,col=L?'up':'dn',sd=L?'LONG':'SHORT';
+  const el=$('csig');if(!el)return;const M=CM[S.view];el.classList.remove('fire','go','wait');
+  if(!S.view||S.iv!=='5m'){el.innerHTML='<div class="s1 dim">入るタイミングは「5m」で表示します</div>';return}
+  if(!M||M.busy){el.innerHTML='<div class="s1 dim">この銘柄の過去データで学習中…</div>';return}
+  if(M.err){el.innerHTML=`<div class="s1 dim">学習できませんでした（${esc(M.err)}）</div>`;return}
+  const s_=M.now,px0=+S.mids[S.view]||M.K.c[M.K.c.length-1],atr=M.atr||px0*.002,L=s_.side>0,sd=L?'LONG（買い）':'SHORT（売り）';
   const lim=px0-s_.side*atr*(s_.ext?.6:.3),entry=s_.market?px0:lim,sl=entry-s_.side*atr*1.5,tp=entry+s_.side*atr*2;
-  const ck=(ok,t)=>`<i class="${ok?'ok':'ng'}">${ok?'✓':'✗'}${t}</i>`;
-  const T_=M.test,tt=T_&&T_.n?`テスト ${T_.n}回 勝率${Math.round(T_.w/T_.n*100)}% 手数料後${T_.avg>=0?'+':''}${(T_.avg*100).toFixed(3)}%/回`:'テストで該当なし';
-  el.innerHTML=(s_.on?`<b class="${col}">▶ ${sd} ${s_.market?'成行タイミング':'指値 '+px(lim)}</b><span>損切 ${px(sl)} · 利確 ${px(tp)}</span>`
-      :`<b class="dim">待機</b><span>${sd}寄り ${Math.round(Math.max(s_.p,1-s_.p)*100)}%</span>`)
-    +`<span class="ck">${ck(s_.strong,'予測')}${ck(s_.trend,'トレンド')}${ck(s_.tech,'グランビル/RSI')}${ck(s_.momo&&!s_.ext,'成行条件')}</span><span class="dim">${tt}</span>`;
-  el.classList.toggle('fire',!!s_.on);
+  const ck=(ok,t)=>`<i class="${ok?'ok':'ng'}">${ok?'✓':'✗'} ${t}</i>`,T_=M.test;
+  const tt=T_&&T_.n?`過去テスト ${T_.n}回・勝率${Math.round(T_.w/T_.n*100)}%・手数料後 ${T_.avg>=0?'+':''}${(T_.avg*100).toFixed(2)}%/回`:'過去テストで該当なし';
+  if(s_.on){el.classList.add('fire','go');
+    el.innerHTML=`<div class="s1 ${L?'up':'dn'}">▶ 今：${sd}で入る</div>
+      <div class="s2">${s_.market?'<b class="mk">⚡ 成行で今すぐ</b>':`<b>指値 ${px(lim)}</b> で待つ <span class="dim">（届かなければ見送り）</span>`}</div>
+      <div class="s3">損切り <b class="dn">${px(sl)}</b> ・ 利確 <b class="up">${px(tp)}</b></div>`}
+  else{el.classList.add('wait');
+    el.innerHTML=`<div class="s1">■ 今：入らない</div><div class="s2 dim">${L?'上':'下'}寄り ${Math.round(Math.max(s_.p,1-s_.p)*100)}% ・ 条件がそろうまで待つ</div>`}
+  el.innerHTML+=`<div class="ck">${ck(s_.strong,'予測')}${ck(s_.trend,'トレンド')}${ck(s_.tech,'グランビル/RSI')}${ck(s_.momo&&!s_.ext,'成行の勢い')}</div><div class="s4 dim">${tt}</div>`;
 }
 function drawChart(){
   const cv=$('cv');if(!S.view||!cv)return;const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
@@ -969,11 +974,15 @@ function drawChart(){
     const lab=/Open Short/.test(d)?'Short':/Close Short/.test(d)?'Cover':/Open Long/.test(d)?'Long':/Close Long/.test(d)?'Close':f.side==='B'?'Buy':'Sell';
     const col=f.side==='B'?'#8fb3d9':'#e07a86';g.font='700 9.5px Inter';const tw=g.measureText(lab).width+10,by=f.side==='B'?yy+7:yy-20;
     const bx=Math.min(x-tw/2,W-R-tw-2);g.fillStyle=col;g.fillRect(bx,by,tw,13);g.fillStyle='#0a0907';g.fillText(lab,bx+5,by+10);g.beginPath();g.arc(x,yy,2.5,0,7);g.fillStyle=col;g.fill()});
-  /* entry signals for this coin (5m): ▲ long below the candle, ▼ short above; 成 = market-order timing, 指 = limit */
-  {const M=CM[S.view];if(S.iv==='5m'&&M&&M.sig){g.font='700 9.5px JetBrains Mono';
-    C.forEach((c,i)=>{const s_=M.sig.get(c.t);if(!s_)return;const x=x0+i*cw+cw/2,L=s_.side>0,col=L?'#45c99a':'#e07a86',yy=L?y(c.l)+12:y(c.h)-12;
-      g.fillStyle=col;g.beginPath();if(L){g.moveTo(x,yy-8);g.lineTo(x-5,yy);g.lineTo(x+5,yy)}else{g.moveTo(x,yy+8);g.lineTo(x-5,yy);g.lineTo(x+5,yy)}g.fill();
-      const tx=(L?'L':'S')+(s_.market?'成':'指'),tw=g.measureText(tx).width;g.fillStyle=s_.market?col:'#cfd6df';g.fillText(tx,x-tw/2,L?yy+11:yy-3)})}}
+  /* entry signals: one clear label at the start of each run — LONG/SHORT, plus ⚡成行 when it was a market-order moment */
+  {const M=CM[S.view];if(S.iv==='5m'&&M&&M.sig){let lastI=-99,lastS=0;
+    C.forEach((c,i)=>{const s_=M.sig.get(c.t),sd=s_?s_.side:0;if(!s_)return;if(sd===lastS&&i-lastI<8&&!(s_.market&&i-lastI>=3))return;lastI=i;lastS=sd;
+      const x=x0+i*cw+cw/2,L=sd>0,col=L?'#45c99a':'#e07a86';
+      g.fillStyle=L?'rgba(69,201,154,.10)':'rgba(224,122,134,.10)';g.fillRect(x-cw/2,4,cw,PH);
+      const base=L?y(c.l)+8:y(c.h)-8;g.fillStyle=col;g.beginPath();if(L){g.moveTo(x,base);g.lineTo(x-6,base+9);g.lineTo(x+6,base+9)}else{g.moveTo(x,base);g.lineTo(x-6,base-9);g.lineTo(x+6,base-9)}g.fill();
+      g.font='800 10.5px Inter';const t1=L?'LONG':'SHORT',w1=g.measureText(t1).width+10,yy=L?base+12:base-25;
+      g.fillStyle=col;g.fillRect(x-w1/2,yy,w1,15);g.fillStyle='#0a0907';g.fillText(t1,x-w1/2+5,yy+11);
+      if(s_.market){g.font='800 10px Inter';const t2='⚡成行',w2=g.measureText(t2).width+10,y2=L?yy+17:yy-17;g.fillStyle='#e6c98f';g.fillRect(x-w2/2,y2,w2,15);g.fillStyle='#1a140a';g.fillText(t2,x-w2/2+5,y2+11)}})}}
   sigBanner();
   /* predicted bars — same shape as real candles, cyan (up) / magenta (down) */
   if(GH.length){const xN=x0+(C.length-1)*cw+cw/2,bw=Math.max(1,cw*.68);
