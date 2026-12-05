@@ -205,6 +205,15 @@ body.full .eq canvas{position:absolute;inset:0 4px max(8px,env(safe-area-inset-b
 .csig b{font-weight:800}.csig .s1{font:900 17px Inter;letter-spacing:-.01em}.csig .s2{font:600 13px Inter}.csig .s3{font:600 12px "JetBrains Mono",monospace}.csig .s4{font-size:10px}
 .csig .mk{background:linear-gradient(160deg,#f6e3b8,#c9a465);color:#1a140a;border-radius:6px;padding:1px 8px}
 .csig.gon{background:#0d0c09f0}
+.wlc .hd .r{gap:8px}.wled{font:600 11px Inter;color:var(--mute);background:none;border:1px solid var(--gline);border-radius:99px;padding:2px 9px;cursor:pointer}
+#wl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.wr{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:0 8px;text-align:left;align-items:baseline;color:var(--ink);background:rgba(255,244,222,.04);border:1px solid var(--gline);border-radius:12px;padding:6px 9px;cursor:pointer;min-height:44px}
+.wr b{font:800 13px Inter}.wr .wp{font:600 11px "JetBrains Mono",monospace;color:var(--mute);text-align:right}
+.wr .ws{grid-column:1/-1;font:700 11.5px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wr.long{border-color:rgba(69,201,154,.7);box-shadow:0 0 16px -6px #45c99a}.wr.long .ws{color:var(--up)}
+.wr.short{border-color:rgba(224,122,134,.7);box-shadow:0 0 16px -6px #e07a86}.wr.short .ws{color:var(--dn)}
+.wr.mk .ws{color:#1a140a;background:linear-gradient(160deg,#f6e3b8,#c9a465);border-radius:6px;padding:0 6px;justify-self:start}
+.wr.long,.wr.short{animation:wlpulse 1.6s ease-in-out infinite}@keyframes wlpulse{50%{filter:brightness(1.2)}}
 .ag .m.excut{color:#e07a86;font-weight:700}.ag .m.exwarn{color:#e6c98f}
 .csig .ex{font:800 13px Inter;border-radius:8px;padding:4px 8px;margin-bottom:3px}.csig .ex small{display:block;font:600 10px "JetBrains Mono",monospace;opacity:.85}
 .csig .ex.cut{background:#e07a86;color:#1a0a0d;animation:blink 1.2s ease-in-out infinite}.csig .ex.warn{background:rgba(217,178,111,.2);color:#e6c98f;border:1px solid rgba(217,178,111,.5)}.csig .ex.ok{color:var(--up);padding-left:0}
@@ -349,6 +358,10 @@ input,select{border-color:var(--gline)!important}
 
   <button class="card taxbar" id="taxbar" type="button"><span class="tc"><small id="trl">今年の利益（確定）</small><b id="tr">—</b></span><span class="tc"><small>税金の目安 <span id="ty"></span></small><b id="tt" class="tax">—</b></span><span class="tc"><small>手元に残る</small><b id="tk">—</b></span><span class="arr">詳細<br>›</span></button>
 
+  <section class="card wlc" aria-live="polite">
+    <div class="hd"><h2>エントリー監視</h2><span class="r"><i></i><span id="wlst">5分足</span><button type="button" class="wled" id="wled" aria-label="監視する銘柄を編集">編集</button></span></div>
+    <div id="wl"></div>
+  </section>
   <section class="card agc">
     <div class="hd"><h2>agents · working together</h2><span class="r"><i></i><span id="nrun">0 running</span></span></div>
     <div id="agents"></div>
@@ -513,7 +526,7 @@ function connect(){
   const old=S.ws;S.ws=null;if(old)old.close();
   const ws=new WebSocket(wsu());S.ws=ws;
   ws.onopen=()=>{$('chg').classList.add('on');
-    [{type:'allMids'},{type:'userFills',user:S.addr},{type:'webData2',user:S.addr},{type:'userFundings',user:S.addr}].concat(S.dexList.filter(Boolean).map(d=>({type:'allMids',dex:d}))).forEach(s=>ws.send(JSON.stringify({method:'subscribe',subscription:s})));S.subs=new Set();syncSubs();if(S.view)csub(true,S.view,S.iv)};
+    [{type:'allMids'},{type:'userFills',user:S.addr},{type:'webData2',user:S.addr},{type:'userFundings',user:S.addr}].concat(S.dexList.filter(Boolean).map(d=>({type:'allMids',dex:d}))).forEach(s=>ws.send(JSON.stringify({method:'subscribe',subscription:s})));S.subs=new Set();syncSubs();if(S.view)csub(true,S.view,S.iv);WL().forEach(c=>csub(true,c,'5m'))};
   ws.onclose=()=>{$('chg').classList.remove('on');if(S.ws===ws)setTimeout(connect,3000)};
   ws.onmessage=e=>{const m=JSON.parse(e.data),d=m.data;
     if(m.channel==='allMids'){for(const k in d.mids)if(!S.subs.has(k))S.mids[k]=d.mids[k];dirty()}
@@ -530,7 +543,7 @@ function connect(){
 
 /* per-coin trade stream for open positions: every print moves the numbers */
 function syncSubs(){const ws=S.ws;if(!ws||ws.readyState!==1)return;
-  const want=new Set(positions().map(p=>p.coin));if(S.view)want.add(S.view);
+  const want=new Set(positions().map(p=>p.coin));if(S.view)want.add(S.view);WL().forEach(c=>want.add(c));
   for(const c of want)if(!S.subs.has(c)){ws.send(JSON.stringify({method:'subscribe',subscription:{type:'trades',coin:c}}));S.subs.add(c)}
   for(const c of [...S.subs])if(!want.has(c)){ws.send(JSON.stringify({method:'unsubscribe',subscription:{type:'trades',coin:c}}));S.subs.delete(c)}}
 /* render loop: live numbers up to ~8x/sec, heavier parts once a second */
@@ -693,7 +706,34 @@ function agentList(){
   const seen=[];for(const f of S.fills){if(!seen.find(x=>x.coin===f.coin))seen.push(f);if(seen.length>=4)break}
   return seen.map(f=>({c:f.coin,m:`last ${f.side==='B'?'BUY':'SELL'} · ${hm(f.time)}`,tg:'$'+px(S.mids[f.coin]||f.px),k:0,live:0}));
 }
+/* ---------- watchlist: entry timing for several coins, always on screen ---------- */
+const WL=()=>{try{const v=JSON.parse(store.get('lq_watch')||'null');if(Array.isArray(v)&&v.length)return v}catch(e){}return ['BTC','HYPE','ETH','SOL']};
+S.wlLast={};
+function watchCandle(d){if(d.i!=='5m'||!WL().includes(d.s))return;const k=mapK(d),L=S.wlLast[d.s];if(L&&k.t>L.t)sigAppend(d.s,L);S.wlLast[d.s]=k;dirty()}
+let wlQ=false;async function watchModels(){if(wlQ)return;wlQ=true;try{for(const c of WL()){const M=CM[c];if(!M||(!M.busy&&Date.now()-M.at>15*6e4))await coinModel(c)}}finally{wlQ=false}}
+setTimeout(()=>watchModels(),3000);setInterval(()=>{if(S.state)watchModels()},30000);
+function watchState(c){
+  const M=CM[c];if(!M||M.busy||!M.now)return {k:'load',t:M&&M.err?'学習失敗':'学習中…'};
+  const s_=M.now,px0=+S.mids[c]||M.K.c[M.K.c.length-1],atr=M.atr||px0*.002,L=s_.side>0;
+  if(!s_.on)return {k:'wait',t:`待機 · ${L?'上':'下'}寄り${Math.round(Math.max(s_.p,1-s_.p)*100)}%`};
+  return {k:L?'long':'short',t:`▶ ${L?'LONG':'SHORT'} ${s_.market?'⚡成行':'指値 '+px(px0-s_.side*atr*(s_.ext?.6:.3))}`,m:s_.market};
+}
+S.wlPrev={};
+function renderWatch(){
+  const el=$('wl');if(!el)return;const list=WL();let fired=[];
+  const html=list.map(c=>{const st=watchState(c),p=+S.mids[c];if((st.k==='long'||st.k==='short')&&S.wlPrev[c]!==st.k)fired.push(cname(c)+' '+st.k.toUpperCase());S.wlPrev[c]=st.k;
+    return `<button type="button" class="wr ${st.k}${st.m?' mk':''}" data-c="${esc(c)}"><b>${esc(cname(c))}</b><span class="wp">${p?px(p):'—'}</span><span class="ws">${esc(st.t)}</span></button>`}).join('');
+  if(el.innerHTML!==html)el.innerHTML=html;
+  const on=list.filter(c=>{const k=S.wlPrev[c];return k==='long'||k==='short'}).length;$('wlst').textContent=on?`${on}件 入りどき`:'5分足 · 待機中';
+  if(fired.length){document.title='▶ '+fired.join(' / ');clearTimeout(S.wlT);S.wlT=setTimeout(()=>document.title='Liquid Bot Live',60000)}
+}
+$('wl').addEventListener('click',e=>{const b=e.target.closest('.wr[data-c]');if(b)openChart(b.dataset.c)});
+$('wled').addEventListener('click',()=>{const v=prompt('監視する銘柄をカンマ区切りで（例：BTC,HYPE,ETH,SOL,xyz:ANT）',WL().join(','));if(v==null)return;
+  const L=v.split(/[,\s、]+/).map(x=>x.trim()).filter(Boolean).map(x=>x.includes(':')?x:x.toUpperCase()).slice(0,8);if(!L.length)return;
+  const old=WL();old.filter(c=>!L.includes(c)&&c!==S.view).forEach(c=>{const ws=S.ws;if(ws&&ws.readyState===1)ws.send(JSON.stringify({method:'unsubscribe',subscription:{type:'candle',coin:c,interval:'5m'}}))});
+  store.set('lq_watch',JSON.stringify(L));L.forEach(c=>csub(true,c,'5m'));syncSubs();watchModels();renderWatch()});
 function renderAgents(){
+  renderWatch();
   const A=agentList(),live=A.filter(a=>a.live).length;
   $('nrun').textContent=live+' running';
   const key=A.map(a=>a.c+a.m).join('|');
@@ -801,7 +841,7 @@ $('tfx').addEventListener('input',e=>{T.fx=parseFloat(e.target.value)||150;store
 S.view=null;S.candles=[];S.orders=[];S.iv='5m';
 const IV={'1m':6e4,'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5};
 const Z={n:60,off:0,ys:1,yo:0};
-const csub=(on,c,iv)=>{const ws=S.ws;if(c&&ws&&ws.readyState===1)ws.send(JSON.stringify({method:on?'subscribe':'unsubscribe',subscription:{type:'candle',coin:c,interval:iv}}))};
+const csub=(on,c,iv)=>{const ws=S.ws;if(!on&&iv==='5m'&&WL().includes(c))return;if(c&&ws&&ws.readyState===1)ws.send(JSON.stringify({method:on?'subscribe':'unsubscribe',subscription:{type:'candle',coin:c,interval:iv}}))};
 async function loadOrders(){try{S.orders=await info({type:'frontendOpenOrders',user:S.addr})}catch(e){}}
 const mapK=x=>({t:x.t,o:+x.o,h:+x.h,l:+x.l,c:+x.c,v:+x.v});
 async function loadCandles(){const c=S.view,iv=S.iv,n=Date.now();S.candles=[];S.noMore=false;drawChart();
@@ -892,7 +932,7 @@ $('ivs').addEventListener('click',async e=>{const b=e.target.closest('button[dat
   csub(false,S.view,S.iv);S.iv=b.dataset.iv;$('ivs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('lvl').textContent=S.iv+' LIVE';
   Object.assign(Z,{off:0,yo:0});await loadCandles();csub(true,S.view,S.iv)});
 document.addEventListener('click',e=>{const t=e.target.closest('.chip[data-c],.ag[data-c]');if(t)openChart(t.dataset.c)});
-function onCandle(d){if(d.s!==S.view||d.i!==S.iv)return;const k=mapK(d),L=S.candles[S.candles.length-1];if(S.iv==='5m'&&L&&k.t>L.t)sigAppend(S.view,L);
+function onCandle(d){watchCandle(d);if(d.s!==S.view||d.i!==S.iv)return;const k=mapK(d),L=S.candles[S.candles.length-1];if(S.iv==='5m'&&L&&k.t>L.t)sigAppend(S.view,L);
   if(L&&L.t===k.t)S.candles[S.candles.length-1]=k;else if(!L||k.t>L.t){S.candles.push(k);if(Z.off>0)Z.off++}dirty()}
 
 /* gestures: drag = pan, drag on price axis = stretch vertically, pinch / wheel = zoom, double-tap = reset */
