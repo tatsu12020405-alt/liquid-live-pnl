@@ -204,7 +204,12 @@ body.full .eq canvas{position:absolute;inset:0 4px max(8px,env(safe-area-inset-b
 .csig{position:absolute;left:10px;right:74px;bottom:22px;background:#0b0e13e6;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font:10.5px "JetBrains Mono",monospace;color:#cfd6df;display:flex;flex-direction:column;gap:2px;pointer-events:none}
 .csig b{font-weight:800}.csig .s1{font:900 17px Inter;letter-spacing:-.01em}.csig .s2{font:600 13px Inter}.csig .s3{font:600 12px "JetBrains Mono",monospace}.csig .s4{font-size:10px}
 .csig .mk{background:linear-gradient(160deg,#f6e3b8,#c9a465);color:#1a140a;border-radius:6px;padding:1px 8px}
-.csig.gon{background:#0d0c09f0}.csig.wait .s1{color:var(--mute)}.csig .dim{color:var(--mute)}.csig .ck i{font-style:normal;margin-right:6px}.csig .ok{color:var(--up)}.csig .ng{color:var(--dim)}
+.csig.gon{background:#0d0c09f0}
+.ag .m.excut{color:#e07a86;font-weight:700}.ag .m.exwarn{color:#e6c98f}
+.csig .ex{font:800 13px Inter;border-radius:8px;padding:4px 8px;margin-bottom:3px}.csig .ex small{display:block;font:600 10px "JetBrains Mono",monospace;opacity:.85}
+.csig .ex.cut{background:#e07a86;color:#1a0a0d;animation:blink 1.2s ease-in-out infinite}.csig .ex.warn{background:rgba(217,178,111,.2);color:#e6c98f;border:1px solid rgba(217,178,111,.5)}.csig .ex.ok{color:var(--up);padding-left:0}
+.csig.cutting{border-color:#e07a86!important;box-shadow:0 0 28px -6px #e07a86!important}
+@keyframes blink{50%{filter:brightness(1.25)}}.csig.wait .s1{color:var(--mute)}.csig .dim{color:var(--mute)}.csig .ck i{font-style:normal;margin-right:6px}.csig .ok{color:var(--up)}.csig .ng{color:var(--dim)}
 .csig.fire{border-color:#45c99aaa;box-shadow:0 0 24px -6px #45c99a}
 .chip,.ag{cursor:pointer}.ag.sel{background:#181c21;border-radius:10px;margin:0 -6px;padding-inline:6px}
 .chip.sel{border-color:#f4efe6}
@@ -684,7 +689,7 @@ function beInfo(p){
 }
 function agentList(){
   const ps=positions();
-  if(ps.length)return ps.slice(0,4).map(p=>{const b=beInfo(p),sz=+p.szi;return {c:p.coin,m:`${sz>0?'LONG':'SHORT'} ${p.leverage.value}x · 分岐 ${px(b.bePx)}`,tg:usd(b.net,1),k:b.net,live:1}});
+  if(ps.length)return ps.slice(0,4).map(p=>{const b=beInfo(p),sz=+p.szi,ex=exitAdvice(p),w=ex&&ex.level!=='ok'?(ex.level==='cut'?'⚠損切り推奨 · ':'△撤退検討 · '):'';return {c:p.coin,m:`${w}${sz>0?'LONG':'SHORT'} ${p.leverage.value}x · 分岐 ${px(b.bePx)}`,tg:usd(b.net,1),k:b.net,live:1,ex:ex&&ex.level}});
   const seen=[];for(const f of S.fills){if(!seen.find(x=>x.coin===f.coin))seen.push(f);if(seen.length>=4)break}
   return seen.map(f=>({c:f.coin,m:`last ${f.side==='B'?'BUY':'SELL'} · ${hm(f.time)}`,tg:'$'+px(S.mids[f.coin]||f.px),k:0,live:0}));
 }
@@ -693,7 +698,7 @@ function renderAgents(){
   $('nrun').textContent=live+' running';
   const key=A.map(a=>a.c+a.m).join('|');
   if(key!==S.agKey){S.agKey=key;$('agents').innerHTML=A.length?A.map(a=>{const col=HEX[hue(a.c)];
-    return `<div class="ag" data-c="${esc(a.c)}">${robot(col)}<b style="color:${col}">${esc(cname(a.c))}</b><span class="m">${esc(a.m)}</span><span class="tg"></span></div>`}).join('')
+    return `<div class="ag" data-c="${esc(a.c)}">${robot(col)}<b style="color:${col}">${esc(cname(a.c))}</b><span class="m ${a.ex==='cut'?'excut':a.ex==='warn'?'exwarn':''}">${esc(a.m)}</span><span class="tg"></span></div>`}).join('')
     :'<div class="empty">ポジションなし · 次のシグナル待ち</div>'}
   markSel&&markSel();
   $('agents').querySelectorAll('.tg').forEach((el,i)=>{const a=A[i];if(a)fl(el,a.tg,a.k)});
@@ -820,7 +825,24 @@ async function coinModel(c){
   }catch(e){CM[c]={err:e.message,at:Date.now()}}
   if(S.view===c)drawChart();
 }
+const tb_=(RU,b)=>{let B=false,S_=false;for(let j=b;j>b-3&&j>=0;j--){if(RU.gb[j]||RU.div[j]>0||RU.rx[j]>0)B=true;if(RU.gs[j]||RU.div[j]<0||RU.rx[j]<0)S_=true}return [B,S_]};
 const SIG_TH=.04;
+/* ---------- exit advice for an open position: when to cut the loss ---------- */
+function exitAdvice(p){
+  const M=CM[p.coin];if(!M||!M.now||!M.atr)return null;
+  const side=+p.szi>0?1:-1,entry=+p.entryPx,cur=+S.mids[p.coin]||M.K.c[M.K.c.length-1],atr=M.atr;
+  const adverse=side*(entry-cur)/atr,flip=M.now.strong&&M.now.side!==side&&M.now.trend,opp=side>0?M.tSell:M.tBuy;
+  const liq=+p.liquidationPx,liqA=liq?Math.abs(cur-liq)/atr:99,stop=entry-side*atr*1.5,why=[];
+  if(liqA<3)why.push(`清算まで${(Math.abs(cur-liq)/cur*100).toFixed(1)}%`);
+  if(adverse>=1.5)why.push('損切りライン到達');else if(adverse>=1)why.push(`逆行 ${adverse.toFixed(1)}ATR`);
+  if(flip)why.push(`流れが${side>0?'下':'上'}に逆転`);if(opp)why.push(side>0?'売りサイン(グランビル/RSI)':'買いサイン(グランビル/RSI)');
+  const level=liqA<3||adverse>=1.5||(flip&&opp)?'cut':flip||opp||adverse>=1?'warn':'ok';
+  return {level,why,stop,adverse};
+}
+/* train exit models for every coin you hold, one at a time */
+let exitQ=false;async function exitModels(){if(exitQ)return;exitQ=true;try{for(const p of positions()){const M=CM[p.coin];if(!M||(!M.busy&&Date.now()-M.at>15*6e4))await coinModel(p.coin)}}finally{exitQ=false}}
+setInterval(()=>{if(S.state)exitModels()},20000);
+setTimeout(()=>{if(S.state)exitModels()},5000);
 function sigAt(M,fe,RU,i){
   const b=CORE.WARM+i,F=CORE.F,x=j=>fe.X[i*F+j],p=M.R.live.predict(fe.X,i),side=p>=.5?1:-1;
   const strong=Math.abs(p-.5)>=SIG_TH;
@@ -832,7 +854,7 @@ function sigAt(M,fe,RU,i){
 function sigCompute(c){
   const M=CM[c];if(!M||!M.R)return;const fe=CORE.features(M.K,CORE.WARM),RU=CORE.rules(M.K),map=new Map();
   for(let i=0;i<fe.rows;i++){const s=sigAt(M,fe,RU,i);if(s.on)map.set(M.K.t[CORE.WARM+i],s)}
-  M.sig=map;M.now=sigAt(M,fe,RU,fe.rows-1);M.atr=fe.X[(fe.rows-1)*CORE.F+20]/100*M.K.c[M.K.c.length-1];
+  M.sig=map;M.now=sigAt(M,fe,RU,fe.rows-1);M.atr=fe.X[(fe.rows-1)*CORE.F+20]/100*M.K.c[M.K.c.length-1];[M.tBuy,M.tSell]=tb_(RU,M.K.c.length-1);
   /* honest score: the same rule on the model's untouched test period, 10-minute outcome after Liquid fees */
   const T_=M.R.testRows;let n=0,w=0,sum=0,mn=0,mw=0;
   T_.idx.forEach((i,j)=>{const p=T_.p[j],side=p>=.5?1:-1;if(Math.abs(p-.5)<SIG_TH)return;const b=CORE.WARM+i;
@@ -850,7 +872,7 @@ function sigAppend(c,bar){const M=CM[c];if(!M||!M.K||bar.t<=M.K.t[M.K.t.length-1
   const F=CORE.F,x=j=>fe.X[j],p=M.R.live.predict(fe.X,0),side=p>=.5?1:-1,b=sub.t.length-1;
   let tech=false;for(let j=b;j>b-3;j--){if(side>0&&(RU.gb[j]||RU.div[j]>0||RU.rx[j]>0))tech=true;if(side<0&&(RU.gs[j]||RU.div[j]<0||RU.rx[j]<0))tech=true}
   const trend=Math.sign(RU.MA[b]-RU.MA[b-6])===side,momo=Math.sign(x(2))===side&&x(25)>.3,ext=side*x(21)>x(20)*1.2,strong=Math.abs(p-.5)>=SIG_TH;
-  const sg={p,side,strong,tech,trend,momo,ext,on:strong&&tech&&trend,market:strong&&tech&&trend&&momo&&!ext};M.now=sg;M.atr=x(20)/100*bar.c;if(sg.on)M.sig.set(bar.t,sg)}
+  const sg={p,side,strong,tech,trend,momo,ext,on:strong&&tech&&trend,market:strong&&tech&&trend&&momo&&!ext};M.now=sg;M.atr=x(20)/100*bar.c;[M.tBuy,M.tSell]=tb_(RU,b);if(sg.on)M.sig.set(bar.t,sg)}
 
 async function openChart(c){
   if(S.view===c){closeChart();return}
@@ -898,7 +920,7 @@ function onCandle(d){if(d.s!==S.view||d.i!==S.iv)return;const k=mapK(d),L=S.cand
 }
 
 function sigBanner(){
-  const el=$('csig');if(!el)return;const M=CM[S.view];el.classList.remove('fire','gon','wait');
+  const el=$('csig');if(!el)return;const M=CM[S.view];el.classList.remove('fire','gon','wait','cutting');
   if(!S.view||S.iv!=='5m'){el.innerHTML='<div class="s1 dim">入るタイミングは「5m」で表示します</div>';return}
   if(!M||M.busy){el.innerHTML='<div class="s1 dim">この銘柄の過去データで学習中…</div>';return}
   if(M.err){el.innerHTML=`<div class="s1 dim">学習できませんでした（${esc(M.err)}）</div>`;return}
@@ -912,6 +934,11 @@ function sigBanner(){
       <div class="s3">損切り <b class="dn">${px(sl)}</b> ・ 利確 <b class="up">${px(tp)}</b></div>`}
   else{el.classList.add('wait');
     el.innerHTML=`<div class="s1">■ 今：入らない</div><div class="s2 dim">${L?'上':'下'}寄り ${Math.round(Math.max(s_.p,1-s_.p)*100)}% ・ 条件がそろうまで待つ</div>`}
+  {const pos=positions().find(p=>p.coin===S.view),ex=pos&&exitAdvice(pos);if(ex){const L=+pos.szi>0?'LONG':'SHORT';
+    const t=ex.level==='cut'?`<div class="ex cut">⚠ あなたの${L}：今すぐ損切りで逃げる（目安 ${px(ex.stop)}）<small>${esc(ex.why.join('・'))}</small></div>`
+      :ex.level==='warn'?`<div class="ex warn">△ あなたの${L}：撤退を検討 · 逃げ ${px(ex.stop)}<small>${esc(ex.why.join('・'))}</small></div>`
+      :`<div class="ex ok">○ あなたの${L}：保有継続でOK · 逃げ ${px(ex.stop)}</div>`;
+    el.innerHTML=t+el.innerHTML;if(ex.level==='cut')el.classList.add('cutting')}}
   el.innerHTML+=`<div class="ck">${ck(s_.strong,'予測')}${ck(s_.trend,'トレンド')}${ck(s_.tech,'グランビル/RSI')}${ck(s_.momo&&!s_.ext,'成行の勢い')}</div><div class="s4 dim">${tt}</div>`;
 }
 function drawChart(){
@@ -966,7 +993,7 @@ function drawChart(){
     g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=left?8:W-R-futW-tw-4;g.fillStyle='#0a0907';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
   if(pos){const e=+pos.entryPx,L=+pos.szi>0,cur=lastK.c,good=L?cur>=e:cur<=e;
     if(Z.off<1){g.fillStyle=good?'#45c99a1c':'#e07a861c';const xs=Math.max(0,x0+(C.length-14)*cw);g.fillRect(xs,Math.min(y(e),y(cur)),W-R-xs,Math.abs(y(e)-y(cur)))}
-    hline(e,'#9aa0a9','ENTRY '+px(e));{const b=beInfo(pos);hline(b.bePx,'#d9b26f','分岐 '+px(b.bePx),1)}if(pos.liquidationPx)hline(+pos.liquidationPx,'#e07a86','LIQ '+px(pos.liquidationPx))}
+    hline(e,'#9aa0a9','ENTRY '+px(e));{const ex=exitAdvice(pos);if(ex&&!ords.some(o=>!/take profit/i.test(o.orderType||'')))hline(ex.stop,'#e07a86','逃げ '+px(ex.stop),1)}{const b=beInfo(pos);hline(b.bePx,'#d9b26f','分岐 '+px(b.bePx),1)}if(pos.liquidationPx)hline(+pos.liquidationPx,'#e07a86','LIQ '+px(pos.liquidationPx))}
   for(const o of ords){const tp=/take profit/i.test(o.orderType||'');hline(+o.triggerPx,tp?'#45c99a':'#d79b6b',(tp?'TP ':'SL ')+px(o.triggerPx))}
   const t0=C[0].t;
   S.fills.filter(f=>f.coin===S.view&&f.time>=t0&&f.time<k.t+ivm).forEach(f=>{const i=Math.floor((f.time-t0)/ivm);if(i<0||i>=C.length)return;
