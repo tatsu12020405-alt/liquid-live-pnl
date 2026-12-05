@@ -51,6 +51,9 @@ h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:now
 .pm{display:flex;align-items:baseline;gap:10px;margin-top:4px;flex-wrap:wrap}.pm b{font:900 24px Inter;letter-spacing:-.02em}.pm span{font:700 13px "JetBrains Mono",monospace}
 .pl{font:11.5px "JetBrains Mono",monospace;color:#cfd6df;margin-top:3px;line-height:1.45}.pl b{font-weight:800}.dimt{color:var(--mute)}
 #pRt{white-space:normal}
+.ta{display:flex;gap:5px;overflow-x:auto;margin-top:6px;scrollbar-width:none;padding-bottom:1px}.ta::-webkit-scrollbar{display:none}
+.ta span{flex:none;font:600 10.5px "JetBrains Mono",monospace;padding:3px 8px;border-radius:99px;background:#ffffff10;border:1px solid #ffffff1c;white-space:nowrap}
+.ta .b{color:var(--up);border-color:#4ade8055}.ta .s{color:var(--dn);border-color:#f8717155}.ta .n{color:var(--mute)}.ta .sum{background:#ffffffe6;color:#05070c;border:0}
 .rk{border:0;background:#ffffff14;color:var(--ink);font:700 11px "JetBrains Mono",monospace;border-radius:99px;padding:2px 8px;cursor:pointer}
 .ord{padding:2px 9px;border-radius:99px;background:#ffffff14}
 .pr3{margin-top:6px;font:600 13px "JetBrains Mono",monospace;color:var(--mute)}.pr3 b{font-weight:800}
@@ -123,6 +126,7 @@ tr.pick td{background:#4ade8014;font-weight:700}
     <div class="pl" id="pLv">—</div>
     <div class="pl" id="pEv">—</div>
     <div class="pl" id="pRt">—</div>
+    <div class="ta" id="ta"></div>
     <div class="pl dimt" id="pBt">—</div>
   </section>
 
@@ -258,7 +262,10 @@ function predictNow(){
   let s=0,q=0,a=0;const m=Math.min(288,n-1);for(let i=n-m;i<n;i++){const r=Math.log(K.c[i]/K.c[i-1]);s+=r;q+=r*r;a+=Math.abs(r)}S.sig=Math.sqrt(q/m-(s/m)**2);S.absr=a/m;
   {let a2=0;for(let i=n-m;i<n-1;i++)a2+=Math.abs(Math.log(K.c[i+1]/K.c[i-1]));S.absr10=a2/(m-1);
    let at=0;for(let i=n-14;i<n;i++)at+=Math.max(K.h[i]-K.l[i],Math.abs(K.h[i]-K.c[i-1]),Math.abs(K.l[i]-K.c[i-1]));S.atr=at/14;
-   const x=fe.X;S.mom3=x[2];S.volZ=x[25];S.dE20=x[21]}
+   const x=fe.X;S.mom3=x[2];S.volZ=x[25];S.dE20=x[21];
+   let hi=-Infinity,lo=Infinity;for(let i=Math.max(0,n-288);i<n;i++){hi=Math.max(hi,K.h[i]);lo=Math.min(lo,K.l[i])}
+   const P=K.c[n-1],ph=(K.h[n-2]+K.l[n-2]+K.c[n-2])/3;
+   S.ta={rsi:(x[10]+.5)*100,rsi1h:(x[40]+.5)*100,macd:x[14],macdD:x[15],macd1h:x[42],bb:x[16]+.5,st:(x[18]+.5)*100,e20:x[21],e50:x[22],e200:x[23],volZ:x[25],tk:x[26]+.5,hi,lo,pos:(P-lo)/((hi-lo)||1),pivot:ph}}
   if(!S.rec.find(r=>r.t===S.pBar)){S.rec.push({t:S.pBar,p,base:S.pBase});S.rec=S.rec.slice(-300);store.set('pd_rec',JSON.stringify(S.rec))}
   renderPred();
 }
@@ -297,6 +304,22 @@ function renderPlan(){
      +(bal?`= <b>$${riskUsd.toFixed(2)}</b> · サイズ <b>$${fmt(notional)}</b>（${qty.toFixed(4)} BTC） · レバ <b>${lev.toFixed(1)}x</b>`:'· 残高未連携')
      +` · ケリー <b>${(kelly*100).toFixed(0)}%</b>`;
    $('pRt').classList.toggle('dimt',!go)}
+  /* technical readout: each indicator votes buy / sell / neutral */
+  if(S.ta){const t=S.ta,c=[];const v=(lab,val,b)=>c.push([lab+' '+val,b]);
+    v('RSI14',t.rsi.toFixed(0),t.rsi>70?'s':t.rsi<30?'b':t.rsi>=55?'b':t.rsi<=45?'s':'n');
+    v('RSI1h',t.rsi1h.toFixed(0),t.rsi1h>=55?'b':t.rsi1h<=45?'s':'n');
+    v('MACD',t.macd>=0?(t.macdD>=0?'↑拡大':'↑縮小'):(t.macdD<=0?'↓拡大':'↓縮小'),t.macd>=0?(t.macdD>=0?'b':'n'):(t.macdD<=0?'s':'n'));
+    v('MACD1h',t.macd1h>=0?'↑':'↓',t.macd1h>=0?'b':'s');
+    v('EMA20/50',t.e20>0&&t.e50>0?'上':t.e20<0&&t.e50<0?'下':'混在',t.e20>0&&t.e50>0?'b':t.e20<0&&t.e50<0?'s':'n');
+    v('EMA200',t.e200>=0?'上':'下',t.e200>=0?'b':'s');
+    v('BB',t.bb>1?'上抜け':t.bb<0?'下抜け':(t.bb*100).toFixed(0)+'%',t.bb>1?'s':t.bb<0?'b':'n');
+    v('Stoch',t.st.toFixed(0),t.st>80?'s':t.st<20?'b':'n');
+    v('買い比率',(t.tk*100).toFixed(0)+'%',t.tk>.55?'b':t.tk<.45?'s':'n');
+    v('出来高',t.volZ>1?'急増':t.volZ<-.7?'薄い':'普通','n');
+    v('24h位置',(t.pos*100).toFixed(0)+'%',t.pos>.85?'s':t.pos<.15?'b':'n');
+    const nb=c.filter(q=>q[1]==='b').length,ns=c.filter(q=>q[1]==='s').length;
+    $('ta').innerHTML=`<span class="sum">テクニカル 買${nb}・売${ns}・中${c.length-nb-ns}</span>`+c.map(q=>`<span class="${q[1]}">${esc(q[0])}</span>`).join('')
+      +`<span class="n">抵抗 ${fmt(t.hi)}</span><span class="n">支持 ${fmt(t.lo)}</span><span class="n">ピボット ${fmt(t.pivot)}</span>`}
   const bt=planBacktest();
   $('pBt').innerHTML=bt?`テストで同条件 ${bt.n}回 · 勝率 ${bt.n?pct(bt.w/bt.n):'—'} · 手数料後 <b class="${bt.pnl>0?'up':'dn'}">${bt.avg>=0?'+':''}${(bt.avg*100).toFixed(3)}%/回</b>`:'テスト結果なし';
 }
