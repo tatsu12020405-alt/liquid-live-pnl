@@ -313,6 +313,25 @@ h1,.top h1,.hd h2{letter-spacing:-.01em}
 .pb i{background:linear-gradient(90deg,#b8904f,#f1dcae,#b8904f)!important}
 input,select{border-color:var(--gline)!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* phones: scrollable page, nothing squeezed — chart gets real height and the signal panel sits under it */
+@media (max-width:639px){
+  .wrap{height:auto;min-height:100dvh;overflow:visible;padding-bottom:max(28px,env(safe-area-inset-bottom))}
+  #dash:not(.hide){flex:none;min-height:0}
+  .mainc{flex:none;min-height:0}.mainc>.eq,.mainc>*{flex:none}
+  .card{margin-top:12px;padding:12px 14px}
+  .hd{margin-bottom:6px}.hd h2{font-size:16px}
+  .sub,.pnlrow{font-size:13px}.eqx{font-size:12px}
+  .ag{padding:6px 0}.ag b,.ag .m{font-size:13px}
+  .feed li{padding:5px 0;font-size:13px}
+  .flc{display:block!important}.flow{height:150px}
+  .wr{min-height:58px;padding:9px 2px}.wr b{font-size:15px}.wr .ws{font-size:13px}.wr .wa{font-size:12px}
+  body:not(.full) .eq{height:auto;display:flex;flex-direction:column;margin-top:10px}
+  body:not(.full) .eq svg{position:relative;inset:auto;height:220px;flex:none}
+  body:not(.full) .eq canvas{position:relative;inset:auto;height:min(60vh,440px);flex:none}
+  body:not(.full) .eq .csig{position:relative;left:auto;right:auto;bottom:auto;margin:8px 12px 0;padding:10px 12px}
+  body:not(.full) .csig .s1{font-size:19px}body:not(.full) .csig .s2{font-size:14px}body:not(.full) .csig .s3{font-size:13px}body:not(.full) .csig .s4{font-size:11.5px}
+}
 </style>
 </head>
 <body>
