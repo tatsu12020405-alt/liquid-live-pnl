@@ -1072,12 +1072,14 @@ function drawChart(){
   const FUT=Z.off<1?8:0,GH=[];
   if(FUT){fcModel(S.view,S.iv);
     let q=0,m=0,ab=0;const Lb=C.slice(-60);for(let i=1;i<Lb.length;i++){const r=Math.log(Lb[i].c/Lb[i-1].c);q+=r*r;ab+=Math.abs(r);m++}const sg=Math.sqrt(q/Math.max(1,m))||.0012,typ=ab/Math.max(1,m)||sg*.8;
-    const FMx=FM[S.view+'|'+S.iv],M=FMx&&FMx.R&&FMx.p!=null?FMx:null,conf=M&&Math.abs(M.p-.5)>=.03&&M.nC>=150,acc=M?(conf?M.accC:M.acc):.5,nn=M?(conf?M.nC:M.n):0,edge=!!(M&&nn>=150&&acc>.5+1/Math.sqrt(nn/4)),pu=edge?M.p:.5;
-    S.fcInfo=M?{acc,edge,n:nn}:null;
+    const FMx=FM[S.view+'|'+S.iv],M=FMx&&FMx.R&&FMx.p!=null?FMx:null,conf=M&&Math.abs(M.p-.5)>=.03&&M.nC>=150,acc=M?(conf?M.accC:M.acc):.5,nn=M?(conf?M.nC:M.n):0,edge=!!(M&&nn>=150&&acc>.5+1/Math.sqrt(nn/4));
+    /* always show the model's lean (its calibrated probability); before it finishes, lean on the recent 20-bar slope */
+    let pu;if(M)pu=M.p;else{const L2=C.slice(-21);const sl=L2.length>20?Math.log(L2[20].c/L2[0].c)/(sg*Math.sqrt(20)||1):0;pu=.5+Math.max(-.08,Math.min(.08,sl*.05))}
+    S.fcInfo=M?{acc,edge,n:nn}:null;if(!M){g.font='600 9px JetBrains Mono'}
     let o=lastK.c,pj=pu;
-    for(let j=1;j<=FUT;j++){const lean=pj-.5,dir=Math.abs(lean)<.01?(j%2?1:-1):(j%3===0?-Math.sign(lean):Math.sign(lean)),body=typ*(j%3===0?.35:.5+Math.min(1.2,Math.abs(lean)*8)),c=o*Math.exp(dir*body);
+    for(let j=1;j<=FUT;j++){const lean=pj-.5,dir=Math.abs(lean)<.002?(j%2?1:-1):(j%3===0?-Math.sign(lean):Math.sign(lean)),body=typ*(j%3===0?.35:.5+Math.min(1.2,Math.abs(lean)*8)),c=o*Math.exp(dir*body);
       const h=Math.max(o,c)*Math.exp(sg*.35),l=Math.min(o,c)*Math.exp(-sg*.35);
-      GH.push({o,c,h,l,sd:sg*Math.sqrt(j),p:j===1&&edge?pu:null});o=c;pj=.5+(pj-.5)*.75}}
+      GH.push({o,c,h,l,sd:sg*Math.sqrt(j),p:j===1?pu:null});o=c;pj=.5+(pj-.5)*.75}}
   let lo=Math.min(...C.map(c=>c.l),...GH.map(g=>Math.min(g.l,g.c*Math.exp(-g.sd)))),hi=Math.max(...C.map(c=>c.h),...GH.map(g=>Math.max(g.h,g.c*Math.exp(g.sd))));const span=hi-lo||k.c*.002;
   if(Z.off<1)for(const v of [pos?+pos.entryPx:0,...ords.map(o=>+o.triggerPx)])if(v&&v>lo-span*.8&&v<hi+span*.8){lo=Math.min(lo,v);hi=Math.max(hi,v)}
   const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
@@ -1125,7 +1127,7 @@ function drawChart(){
     g.fillStyle='rgba(176,141,87,.07)';g.fillRect(xN+cw/2,4,W-R-xN-cw/2,PH);
     g.strokeStyle='#ffffff40';g.setLineDash([2,4]);g.beginPath();g.moveTo(xN+cw/2,4);g.lineTo(xN+cw/2,PH+4);g.stroke();g.setLineDash([]);
     g.fillStyle='#e6cf9f';g.font='600 9.5px JetBrains Mono';g.fillText('予測',xN+cw/2+4,14);
-    const fi=S.fcInfo;if(fi){g.fillStyle='#bdb4a4';g.font='600 9px JetBrains Mono';g.fillText(fi.edge?`的中${Math.round(fi.acc*100)}%`:'五分五分',xN+cw/2+4,26)}
+    const fi=S.fcInfo;if(fi){g.fillStyle='#bdb4a4';g.font='600 9px JetBrains Mono';g.fillText(`的中${Math.round(fi.acc*100)}%`+(fi.edge?'':'（弱）'),xN+cw/2+4,26)}
     /* answer check: each past forecast (made without seeing what came next) gets ✓ or ✗ under its candle */
     {const F=FM[S.view+'|'+S.iv];if(F&&(F.chk||F.log)){let n=0,hit=0;const tIdx=new Map(all.map((k,i)=>[k.t,i]));
       const cI=new Map(C.map((k,i)=>[k.t,i]));
