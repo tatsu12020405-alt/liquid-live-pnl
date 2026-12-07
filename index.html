@@ -1128,11 +1128,12 @@ function drawChart(){
     const fi=S.fcInfo;if(fi){g.fillStyle='#bdb4a4';g.font='600 9px JetBrains Mono';g.fillText(fi.edge?`的中${Math.round(fi.acc*100)}%`:'五分五分',xN+cw/2+4,26)}
     /* answer check: each past forecast (made without seeing what came next) gets ✓ or ✗ under its candle */
     {const F=FM[S.view+'|'+S.iv];if(F&&(F.chk||F.log)){let n=0,hit=0;const tIdx=new Map(all.map((k,i)=>[k.t,i]));
-      const mark=(t,ok,p)=>{const i=C.findIndex(k=>k.t===t);n++;if(ok)hit++;if(i<0)return;const x=x0+i*cw+cw/2,yy=Math.min(PH-2,y(C[i].l)+11);
-        g.font='800 10px Inter';g.fillStyle=ok?'#e6c98f':'#6b6258';const tx=(p>=.5?'▲':'▼');g.fillText(tx,x-g.measureText(tx).width/2,yy);g.font='800 8px Inter';g.fillText(ok?'✓':'✗',x-3,yy+9)};
+      const cI=new Map(C.map((k,i)=>[k.t,i]));
+      const mark=(t,ok,p)=>{const i=cI.get(t);n++;if(ok)hit++;if(i==null)return;const x=x0+i*cw+cw/2;
+        g.fillStyle=ok?'#e6c98f':'#4a443c';g.beginPath();g.arc(x,PH-2,Math.max(1.6,Math.min(3,cw*.3)),0,7);g.fill()};
       if(F.chk)for(const [t,v] of F.chk)if(Math.abs(v.p-.5)>=.03)mark(t,v.ok,v.p);
       if(F.log)for(const e of F.log){if(F.chk&&F.chk.has(e.t)||Math.abs(e.p-.5)<.03)continue;const i=tIdx.get(e.t);if(i==null||i+4>=all.length)continue;const r=all[i+4].c-all[i].c;if(r)mark(e.t,(e.p>=.5)===(r>0),e.p)}
-      if(n){g.fillStyle='#bdb4a4';g.font='600 9px JetBrains Mono';g.fillText(`答え合わせ ${hit}/${n}`,xN+cw/2+4,38);g.fillText(`=${Math.round(hit/n*100)}%`,xN+cw/2+4,50)}}}
+      if(n){g.fillStyle='#bdb4a4';g.font='600 9px JetBrains Mono';g.fillText('答え合わせ',xN+cw/2+4,38);g.fillText(`${Math.round(hit/n*100)}%`,xN+cw/2+4,50);g.fillStyle='#8d8576';g.font='600 9px Inter';g.fillText('下の点：金=予測当たり 灰=外れ',x0+4,PH-8)}}}
     GH.forEach((q,j)=>{const x=xN+(j+1)*cw,u=q.c>=q.o,col=u?'#e6c98f':'#b48ab8';
       g.globalAlpha=Math.max(.45,1-j*.07);g.strokeStyle=g.fillStyle=col;g.beginPath();g.moveTo(x,y(q.h));g.lineTo(x,y(q.l));g.stroke();
       const t=Math.min(y(q.o),y(q.c)),hh=Math.max(1,Math.abs(y(q.o)-y(q.c)));if(g.roundRect&&bw>4){g.beginPath();g.roundRect(x-bw/2,t,bw,hh,1.5);g.fill()}else g.fillRect(x-bw/2,t,bw,hh);g.globalAlpha=1;
