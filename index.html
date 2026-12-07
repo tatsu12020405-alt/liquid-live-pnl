@@ -215,6 +215,7 @@ body.full .eq canvas{position:absolute;inset:0 4px max(8px,env(safe-area-inset-b
 .wr.long{background:rgba(69,201,154,.16);border-color:#45c99a}.wr.long .ws{color:#7ff0c4;font-size:13px}
 .wr.short{background:rgba(224,122,134,.16);border-color:#e07a86}.wr.short .ws{color:#ffadb7;font-size:13px}
 .wr.long .wa,.wr.short .wa{color:var(--ink)}
+.wr.hl{border-color:rgba(69,201,154,.5)}.wr.hl .ws{color:#7ff0c4}.wr.hs{border-color:rgba(224,122,134,.5)}.wr.hs .ws{color:#ffadb7}.wr.hl .wa,.wr.hs .wa{color:var(--ink)}
 .wr.mk .wa{font-weight:800;color:#1a140a;background:linear-gradient(160deg,#f6e3b8,#c9a465);border-radius:6px;padding:0 5px}
 .wr.long,.wr.short{animation:wlpulse 1.6s ease-in-out infinite}@keyframes wlpulse{50%{filter:brightness(1.2)}}
 .ag .m.excut{color:#e07a86;font-weight:700}.ag .m.exwarn{color:#e6c98f}
@@ -416,7 +417,6 @@ input,select{border-color:var(--gline)!important}
 </div>
 
 <script src="predict/core.js"></script>
-<script src="predict/strat.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -725,90 +725,71 @@ function beInfo(p){
 }
 function agentList(){
   const ps=positions();
-  if(ps.length)return ps.slice(0,4).map(p=>{const b=beInfo(p),sz=+p.szi,ex=exitAdvice(p),w=ex&&ex.level!=='ok'?(ex.level==='cut'?'⚠損切りライン越え · ':'△流れ逆・損切り'+px(ex.stop)+' · '):'';return {c:p.coin,m:`${w}${sz>0?'LONG':'SHORT'} ${p.leverage.value}x · 分岐 ${px(b.bePx)}`,tg:usd(b.net,1),k:b.net,live:1,ex:ex&&ex.level}});
+  if(ps.length)return ps.slice(0,4).map(p=>{const b=beInfo(p),sz=+p.szi,ex=exitAdvice(p),w=ex&&ex.level!=='ok'?(ex.level==='cut'?'⚠'+ex.why[0]+' · ':'△トレンドなし · '):'';return {c:p.coin,m:`${w}${sz>0?'LONG':'SHORT'} ${p.leverage.value}x · 分岐 ${px(b.bePx)}`,tg:usd(b.net,1),k:b.net,live:1,ex:ex&&ex.level}});
   const seen=[];for(const f of S.fills){if(!seen.find(x=>x.coin===f.coin))seen.push(f);if(seen.length>=4)break}
   return seen.map(f=>({c:f.coin,m:`last ${f.side==='B'?'BUY':'SELL'} · ${hm(f.time)}`,tg:'$'+px(S.mids[f.coin]||f.px),k:0,live:0}));
 }
-/* ---------- strategy v2: Granville / RSI / MACD on 15m in the 1h trend, walk-forward tested with fees ---------- */
+/* ---------- 数日トレンド型: hold the direction of the last 30 days, switch only when the 30-day move passes ±3%.
+   Checked once a day on the daily close (09:00 JST). Tested on ~5 years of real data, fees + funding included. ---------- */
 const WL=()=>{try{const v=JSON.parse(store.get('lq_watch')||'null');if(Array.isArray(v)&&v.length)return v}catch(e){}return ['BTC','HYPE','ETH','SOL']};
-const ST={};window.__ST=ST;
-const rowsK=rows=>{const N=rows.length,K={};for(const k of ['t','o','h','l','c'])K[k]=new Float64Array(N);rows.forEach((r,i)=>{K.t[i]=r[0];K.o[i]=r[1];K.h[i]=r[2];K.l[i]=r[3];K.c[i]=r[4]});return K};
-async function hlK(c,iv,ms){const n=Date.now(),raw=await info({type:'candleSnapshot',req:{coin:c,interval:iv,startTime:n-5000*ms,endTime:n}});
-  return rowsK(raw.filter(k=>k.t+ms<=n).map(k=>[k.t,+k.o,+k.h,+k.l,+k.c]))}
-/* longer history (about 200 days of 15m) from Binance when the coin trades there — used only to choose and test settings */
-async function binK(c){if(!/^[A-Z0-9]{2,10}$/.test(c))return null;const sym=c+'USDT',n=Date.now(),B=1000,P=20,st0=n-P*B*9e5;
-  const get=k=>fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${sym}&interval=15m&limit=${B}&startTime=${st0+k*B*9e5}`).then(r=>r.ok?r.json():[]).catch(()=>[]);
-  let out=[];for(let k=0;k<P;k+=5){const a=await Promise.all([0,1,2,3,4].map(d=>get(k+d)));for(const x of a)out=out.concat(x);if(!out.length)return null}
-  const seen=new Set(),rows=out.filter(r=>r[0]+9e5<=n&&!seen.has(r[0])&&seen.add(r[0])).sort((a,b)=>a[0]-b[0]).map(r=>[r[0],+r[1],+r[2],+r[3],+r[4]]);
-  return rows.length>2000?rowsK(rows):null}
-function aggH(K){const rows=[];for(let i=0;i<K.t.length;i++){const h=Math.floor(K.t[i]/36e5)*36e5,L=rows[rows.length-1];
-  if(L&&L[0]===h){L[2]=Math.max(L[2],K.h[i]);L[3]=Math.min(L[3],K.l[i]);L[4]=K.c[i]}else rows.push([h,K.o[i],K.h[i],K.l[i],K.c[i]])}
-  if(rows.length&&rows[rows.length-1][0]+36e5>K.t[K.t.length-1]+9e5)rows.pop();return rowsK(rows)}
-const plans=(()=>{try{return JSON.parse(store.get('lq_plans')||'{}')}catch(e){return {}}})();
-const savePlans=()=>store.set('lq_plans',JSON.stringify(plans));
-async function stLoad(c,force){
-  const X=ST[c]||(ST[c]={});if(X.busy||(!force&&X.at&&Date.now()-X.at<6e4))return;X.busy=true;dirty();
-  try{
-    const [K,H]=await Promise.all([hlK(c,'15m',9e5),hlK(c,'1h',36e5)]);if(K.c.length<400||H.c.length<60)throw new Error('データ不足');
-    let fit=null;try{fit=JSON.parse(store.get('lq_st_'+c)||'null')}catch(e){}
-    if(!fit||fit.v!==2||Date.now()-fit.at>12*36e5){
-      const LK=await binK(c).catch(()=>null),useB=LK&&LK.c.length>K.c.length*1.5,FK=useB?LK:K,FH=useB?aggH(LK):H;
-      await new Promise(r=>setTimeout(r,0));const F=STRAT.fit(FK,FH);
-      fit={v:2,at:Date.now(),src:useB?'Binance':'Hyperliquid',days:Math.round((FK.t[FK.t.length-1]-FK.t[0])/864e5),P:F.P||null,ok:!!F.ok,why:F.why||'',val:F.val,folds:F.folds};
-      store.set('lq_st_'+c,JSON.stringify(fit))}
-    const I=STRAT.prep(K,H),L=STRAT.live({I,P:fit.P,ok:fit.ok&&!!fit.P,why:fit.why});
-    Object.assign(X,{K,I,fit,L,trades:fit.P?STRAT.sim(I,fit.P,40,I.N):[],at:Date.now(),err:null});
-    const pl=plans[c];if(L.sig&&(!pl||pl.t<L.sig.t)){plans[c]=Object.assign({},L.sig,{done:null});savePlans()}
-    planBars(c);
-  }catch(e){X.err=e.message;X.at=Date.now()}finally{X.busy=false;dirty()}
+const TRL=30,TRB=.03,TRFEE=.0011,TRFUND=.10;
+const TR={};window.__TR=TR;
+const rowsD=rows=>{const N=rows.length,K={t:new Float64Array(N),c:new Float64Array(N)};rows.forEach((r,i)=>{K.t[i]=r[0];K.c[i]=r[1]});return K};
+async function dailyK(c){const n=Date.now(),D=864e5;
+  if(/^[A-Z0-9]{2,10}$/.test(c)){try{let out=[];for(const st of [n-2000*D,n-1000*D]){const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${c}USDT&interval=1d&limit=1000&startTime=${st}`);if(r.ok)out=out.concat(await r.json())}
+    const seen=new Set(),rows=out.filter(r=>r[0]+D<=n&&!seen.has(r[0])&&seen.add(r[0])).sort((a,b)=>a[0]-b[0]).map(r=>[r[0],+r[4]]);if(rows.length>400)return {K:rowsD(rows),src:'Binance'}}catch(e){}}
+  const raw=await info({type:'candleSnapshot',req:{coin:c,interval:'1d',startTime:n-2000*D,endTime:n}});
+  return {K:rowsD(raw.filter(k=>k.t+D<=n).map(k=>[k.t,+k.c])),src:'Hyperliquid'}}
+/* run the rule over history: position per day, flips, and a fee+funding-inclusive equity curve */
+function trendRun(K){const N=K.c.length,pos=new Int8Array(N),flips=[];let p=0,eq=1,pk=1,dd=0;const Y={};
+  for(let i=TRL;i<N;i++){const m=K.c[i]/K.c[i-TRL]-1;let s=p;if(m>TRB)s=1;else if(m<-TRB)s=-1;
+    if(s!==p){flips.push({i,t:K.t[i],s,px:K.c[i]});if(i+1<N)eq*=1-Math.abs(s-p)*TRFEE}p=s;pos[i]=s;
+    if(i+1<N){const r=s*(K.c[i+1]-K.c[i])/K.c[i]-(s>0?TRFUND:s<0?-TRFUND*.5:0)/365;eq*=1+r;pk=Math.max(pk,eq);dd=Math.max(dd,1-eq/pk);const y=new Date(K.t[i+1]).getUTCFullYear();Y[y]=(Y[y]||1)*(1+r)}}
+  return {pos,flips,eq,dd,years:Y,days:N-TRL}}
+async function trLoad(c,force){const X=TR[c]||(TR[c]={});if(X.busy||(!force&&X.at&&Date.now()-X.at<30*6e4))return;X.busy=true;dirty();
+  try{const {K,src}=await dailyK(c);if(K.c.length<TRL+60)throw new Error('日足が少なすぎる');const R=trendRun(K);
+    Object.assign(X,{K,src,R,at:Date.now(),err:null})}catch(e){X.err=e.message;X.at=Date.now()}finally{X.busy=false;dirty();if(S.view===c&&typeof drawChart==='function')drawChart()}}
+/* today's read: current position, when it started, the price that would flip it at the next daily close */
+function trState(c){
+  const X=TR[c];if(!X||(!X.R&&!X.err))return {k:'load',s:'読込中',a:'…',t:'5年分の日足で検証中…'};
+  if(!X.R)return {k:'load',s:'失敗',a:'再試行中',t:'日足が取れない：'+X.err};
+  const K=X.K,N=K.c.length,s=X.R.pos[N-1],f=X.R.flips[X.R.flips.length-1],ref=K.c[N-TRL],m=+S.mids[c]||K.c[N-1];
+  const days=f?Math.round((Date.now()-f.t-864e5)/864e5):0,gain=f?s*(m-f.px)/f.px:0,bt=X.R,good=bt.eq>1;
+  const upPx=ref*(1+TRB),dnPx=ref*(1-TRB),fresh=f&&Date.now()-(f.t+864e5)<864e5;
+  const flipPx=s>0?dnPx:s<0?upPx:null,willFlip=s>0?m<dnPx:s<0?m>upPx:(m>upPx||m<dnPx);
+  const base={pos:s,flip:f,days,gain,ref,upPx,dnPx,flipPx,willFlip,m30:K.c[N-1]/K.c[N-1-TRL]-1,good,bt};
+  if(!s)return Object.assign(base,{k:'wait',s:'ノーポジ',a:'流れ待ち',t:'30日の値動きが±3%以内 → 何も持たない'});
+  if(!good)return Object.assign(base,{k:'off',s:'見送り',a:'5年で負け',t:'この銘柄はこの方法で過去5年負けてる → 使わない'});
+  const sd=s>0?'LONG':'SHORT';
+  if(fresh)return Object.assign(base,{k:s>0?'long':'short',m:1,s:sd,a:'⚡今日から',t:`▶ 今日から${sd}（9時の判定で転換）`});
+  return Object.assign(base,{k:s>0?'hl':'hs',s:sd+'中',a:`${days}日目 ${gain>=0?'+':''}${(gain*100).toFixed(1)}%`,t:`${sd}で持つ（${days}日目）`});
 }
-/* settle a plan against closed bars (stop checked first, like the backtest) */
-function planBars(c){const pl=plans[c],X=ST[c];if(!pl||pl.done||!X||!X.K)return;const K=X.K,s=pl.side;
-  for(let j=0;j<K.t.length;j++){if(K.t[j]<=pl.t)continue;
-    if(s>0?K.l[j]<=pl.sl:K.h[j]>=pl.sl){pl.done='sl';pl.at=K.t[j]+9e5;break}
-    if(s>0?K.h[j]>=pl.tp:K.l[j]<=pl.tp){pl.done='tp';pl.at=K.t[j]+9e5;break}}
-  if(!pl.done&&Date.now()>pl.t+9e5*(STRAT.HOLD+1)){pl.done='time';pl.at=pl.t+9e5*(STRAT.HOLD+1)}savePlans()}
-/* settle against the live price too */
-function planLive(c){const pl=plans[c],m=+S.mids[c];if(!pl||pl.done||!m)return;const s=pl.side;
-  if(s*(m-pl.sl)<=0){pl.done='sl';pl.at=Date.now();savePlans()}else if(s*(m-pl.tp)>=0){pl.done='tp';pl.at=Date.now();savePlans()}
-  else if(Date.now()>pl.t+9e5*(STRAT.HOLD+1)){pl.done='time';pl.at=Date.now();savePlans()}}
-/* what to do right now for coin c */
-function stState(c){
-  const X=ST[c];if(!X||(!X.L&&!X.err))return {k:'load',s:'読込中',a:'…',t:'過去データで検証中…'};
-  if(!X.L)return {k:'load',s:'失敗',a:'再試行中',t:'データ取得失敗：'+X.err};
-  planLive(c);const pl=plans[c],m=+S.mids[c]||X.K.c[X.K.c.length-1],now=Date.now();
-  if(pl&&!pl.done){const L=pl.side>0,sd=L?'LONG':'SHORT',fresh=now<pl.t+9e5*2&&pl.side*(m-pl.entry)<.3*pl.atr;
-    if(fresh)return {k:L?'long':'short',m:1,s:sd,a:'⚡今すぐ成行',t:`▶ ${sd} 成行 · 損切り ${px(pl.sl)} · 利確 ${px(pl.tp)}`,pl};
-    return {k:'run',s:sd+' 中',a:'新規は見送り',t:`${sd} プラン進行中 · 損切り ${px(pl.sl)} · 利確 ${px(pl.tp)}`,pl}}
-  if(pl&&pl.done&&now-pl.at<30*6e4){const r=pl.done==='tp'?'利確':pl.done==='sl'?'損切り':'時間切れ';return {k:pl.done==='tp'?'tp':'sl',s:r+'済',a:'次を待つ',t:`前のプラン：${r}で終了`,pl}}
-  if(!X.fit.ok)return {k:'off',s:'見送り',a:'勝ててない',t:'見送り：'+(X.fit.why||'検証で負け')};
-  const tr=X.L.trend;return {k:'wait',s:'待機',a:tr>0?'↑押し目待ち':tr<0?'↓戻り待ち':'流れなし',t:X.L.wait};
-}
-let stQ=false;async function stTick(force){if(stQ)return;stQ=true;try{const cs=new Set(WL());positions().forEach(p=>cs.add(p.coin));if(S.view)cs.add(S.view);for(const c of cs)await stLoad(c,force)}finally{stQ=false}}
-setTimeout(()=>stTick(),2500);
-/* re-read right after every 15-minute bar closes */
-setTimeout(()=>{stTick(true);setInterval(()=>stTick(true),9e5)},9e5-Date.now()%9e5+6e3);
-setInterval(()=>stTick(),6e4);
+let trQ=false;async function trTick(force){if(trQ)return;trQ=true;try{const cs=new Set(WL());positions().forEach(p=>cs.add(p.coin));if(S.view)cs.add(S.view);for(const c of cs)await trLoad(c,force)}finally{trQ=false}}
+setTimeout(()=>trTick(),2000);
+/* re-read just after each daily close (09:00 JST) and every 30 minutes */
+setTimeout(()=>{trTick(true);setInterval(()=>trTick(true),864e5)},864e5-Date.now()%864e5+3e4);
+setInterval(()=>trTick(),30*6e4);
 S.wlPrev={};
 function renderWatch(){
   const el=$('wl');if(!el)return;const list=WL();let fired=[];
-  const html=list.map(c=>{const st=stState(c);if((st.k==='long'||st.k==='short')&&S.wlPrev[c]!==st.k)fired.push(cname(c)+' '+st.k.toUpperCase());S.wlPrev[c]=st.k;
+  const html=list.map(c=>{const st=trState(c);if((st.k==='long'||st.k==='short')&&S.wlPrev[c]!==st.k)fired.push(cname(c)+' '+st.k.toUpperCase());S.wlPrev[c]=st.k;
     return `<button type="button" class="wr ${st.k}${st.m?' mk':''}" data-c="${esc(c)}" aria-label="${esc(cname(c)+' '+st.t)}"><b>${esc(cname(c))}</b><span class="ws">${esc(st.s)}</span><span class="wa">${esc(st.a||'')}</span></button>`}).join('');
   if(el.innerHTML!==html)el.innerHTML=html;
-  const on=list.filter(c=>{const k=S.wlPrev[c];return k==='long'||k==='short'}).length;$('wlst').textContent=on?`${on}件 入りどき`:'15分足 · 待機中';
+  const on=list.filter(c=>{const k=S.wlPrev[c];return k==='long'||k==='short'}).length;$('wlst').textContent=on?`${on}件 今日転換`:'日足・毎朝9時に判定';
   if(fired.length){document.title='▶ '+fired.join(' / ');clearTimeout(S.wlT);S.wlT=setTimeout(()=>document.title='Liquid Bot Live',60000)}
 }
 $('wl').addEventListener('click',e=>{const b=e.target.closest('.wr[data-c]');if(b)openChart(b.dataset.c)});
-$('wled').addEventListener('click',()=>{const v=prompt('監視する銘柄をカンマ区切りで（例：BTC,HYPE,ETH,SOL,xyz:ANT）',WL().join(','));if(v==null)return;
+$('wled').addEventListener('click',()=>{const v=prompt('監視する銘柄をカンマ区切りで（例：BTC,HYPE,ETH,SOL）',WL().join(','));if(v==null)return;
   const L=v.split(/[,\s、]+/).map(x=>x.trim()).filter(Boolean).map(x=>x.includes(':')?x:x.toUpperCase()).slice(0,8);if(!L.length)return;
-  store.set('lq_watch',JSON.stringify(L));syncSubs();stTick();renderWatch()});
-/* exit advice for a real position: cut only when the stop is crossed or liquidation is close — no flip-flopping */
+  store.set('lq_watch',JSON.stringify(L));syncSubs();trTick();renderWatch()});
+/* advice for a real position: compare it with the coin's trend */
 function exitAdvice(p){
-  const X=ST[p.coin];if(!X||!X.L)return null;const s=+p.szi>0?1:-1,entry=+p.entryPx,cur=+S.mids[p.coin]||X.K.c[X.K.c.length-1],atr=X.L.atr;
-  const pl=plans[p.coin]&&!plans[p.coin].done&&plans[p.coin].side===s?plans[p.coin]:null,stop=pl?pl.sl:entry-s*2*atr,tp=pl?pl.tp:entry+s*3*atr;
-  const liq=+p.liquidationPx,liqA=liq?Math.abs(cur-liq)/atr:99,crossed=s*(cur-stop)<=0,against=X.L.trend===-s,why=[];
-  if(crossed)why.push('損切りラインを越えた');if(liqA<1.5)why.push('清算が近い');if(against&&!crossed)why.push('1hの流れが逆向き');
-  return {level:crossed||liqA<1.5?'cut':against?'warn':'ok',why,stop,tp};
+  const st=trState(p.coin);if(st.k==='load')return null;const s=+p.szi>0?1:-1,entry=+p.entryPx,cur=+S.mids[p.coin]||entry;
+  const liq=+p.liquidationPx,why=[],near=liq&&Math.abs(cur-liq)/cur<.03;if(near)why.push('清算まで3%以内');
+  const against=st.pos===-s;if(against)why.push('日足トレンドと逆向き');
+  /* the price where the trend would turn against this position at the next 09:00 check */
+  const stop=s>0?st.dnPx:st.upPx;
+  return {level:near||against?'cut':st.pos===s?'ok':'warn',why,stop,tp:null};
 }
 function renderAgents(){
   renderWatch();
@@ -980,7 +961,7 @@ async function openChart(c){
   if(S.view===c){closeChart();return}
   csub(false,S.view,S.iv);S.view=c;Object.assign(Z,{n:60,off:0,ys:1,yo:0});
   $('eq').classList.add('hide');$('cv').classList.remove('hide');$('cbadge').classList.remove('hide');$('csig').classList.remove('hide');$('chd').classList.remove('hide');$('eqx').classList.add('hide');
-  $('ccoin').textContent=cname(c)+'-PERP';markSel();stLoad(c);
+  $('ccoin').textContent=cname(c)+'-PERP';markSel();trLoad(c);
   await loadCandles();csub(true,c,S.iv);syncSubs();loadOrders().then(drawChart);
 }
 function closeChart(){csub(false,S.view,S.iv);S.view=null;document.body.classList.remove('full');
@@ -1023,24 +1004,23 @@ function onCandle(d){if(d.s!==S.view||d.i!==S.iv)return;const k=mapK(d),L=S.cand
 
 function sigBanner(){
   const el=$('csig');if(!el)return;el.classList.remove('fire','gon','wait','cutting');
-  const c=S.view,X=ST[c];if(!c)return;
-  const st=stState(c),pct=v=>(v>=0?'+':'')+(v*100).toFixed(1)+'%';
-  let h='';
-  if(st.k==='long'||st.k==='short'){const L=st.k==='long',pl=st.pl;el.classList.add('fire','gon');
-    h=`<div class="s1 ${L?'up':'dn'}">▶ 今：${L?'LONG（買い）':'SHORT（売り）'}で入る</div>
-      <div class="s2"><b class="mk">⚡ 成行で今すぐ</b> <span class="dim">（このあと15分まで有効）</span></div>
-      <div class="s3">損切り <b class="dn">${px(pl.sl)}</b> ・ 利確 <b class="up">${px(pl.tp)}</b> ・ 最長8時間</div>
-      <div class="s4">理由：${esc(pl.why)}</div>`}
-  else if(st.k==='run'){const pl=st.pl;el.classList.add('wait');
-    h=`<div class="s1">● ${pl.side>0?'LONG':'SHORT'}プラン進行中（新しく入らない）</div><div class="s3">損切り <b class="dn">${px(pl.sl)}</b> ・ 利確 <b class="up">${px(pl.tp)}</b>　どちらかに届くまで触らない</div>`}
-  else{el.classList.add('wait');h=`<div class="s1">■ 今：入らない</div><div class="s2 dim">${esc(st.t)}</div>`}
-  {const pos=positions().find(p=>p.coin===c),ex=pos&&exitAdvice(pos);if(ex){const L=+pos.szi>0?'LONG':'SHORT';
-    const t=ex.level==='cut'?`<div class="ex cut">⚠ あなたの${L}：損切りライン ${px(ex.stop)} を越えた → 逃げる<small>${esc(ex.why.join('・'))}</small></div>`
-      :ex.level==='warn'?`<div class="ex warn">△ あなたの${L}：流れは逆。でも損切りは ${px(ex.stop)} のまま（越えるまでは慌てない）</div>`
-      :`<div class="ex ok">○ あなたの${L}：持ったままでOK · 損切り ${px(ex.stop)} · 利確 ${px(ex.tp)}</div>`;
-    h=t+h;if(ex.level==='cut')el.classList.add('cutting')}}
-  if(X&&X.fit){const f=X.fit,v=f.val||{n:0};
-    h+=`<div class="s4 dim">検証（設定を決めた後の見てない期間・手数料込み）：${v.n}回・勝率${v.n?Math.round(v.w/v.n*100):0}%・合計 ${pct(v.sum||0)} · ${esc(f.src)} ${f.days}日分</div>`}
+  const c=S.view;if(!c)return;const st=trState(c),pct=v=>(v>=0?'+':'')+(v*100).toFixed(1)+'%';let h='';
+  if(st.k==='load'){el.classList.add('wait');el.innerHTML=`<div class="s1">数日トレンド</div><div class="s2 dim">${esc(st.t)}</div>`;return}
+  const L=st.pos>0,sd=L?'LONG（買い）':'SHORT（売り）';
+  if(st.k==='long'||st.k==='short'){el.classList.add('fire','gon');
+    h=`<div class="s1 ${L?'up':'dn'}">▶ 今日から：${sd}で持つ</div><div class="s2"><b class="mk">⚡ 成行でOK</b> <span class="dim">数日〜数週間持つ前提</span></div>`}
+  else if(st.k==='hl'||st.k==='hs'){el.classList.add('wait');
+    h=`<div class="s1 ${L?'up':'dn'}">● ${sd}が続いてる（${st.days}日目 ${pct(st.gain)}）</div><div class="s2 dim">今から乗るのもOK。転換日の値段 ${px(st.flip.px)}</div>`}
+  else if(st.k==='off'){el.classList.add('wait');h=`<div class="s1">■ この銘柄は使わない</div><div class="s2 dim">${esc(st.t)}</div>`}
+  else{el.classList.add('wait');h=`<div class="s1">■ 今：何も持たない</div><div class="s2 dim">${esc(st.t)}</div>`}
+  if(st.pos)h+=`<div class="s3">明日9時に <b class="${L?'dn':'up'}">${px(st.flipPx)}</b> より${L?'下':'上'}なら ${L?'SHORT':'LONG'}へ転換${st.willFlip?' <b class="dn">← 今その位置</b>':''}</div>`;
+  else h+=`<div class="s3">明日9時に ${px(st.upPx)} より上→LONG / ${px(st.dnPx)} より下→SHORT</div>`;
+  {const pos=positions().find(p=>p.coin===c),ex=pos&&exitAdvice(pos);if(ex){const P=+pos.szi>0?'LONG':'SHORT';
+    const t=ex.level==='cut'?`<div class="ex cut">⚠ あなたの${P}：${esc(ex.why.join('・'))} → 手じまい推奨</div>`
+      :ex.level==='warn'?`<div class="ex warn">△ あなたの${P}：今はトレンドなし。持つなら小さく</div>`
+      :`<div class="ex ok">○ あなたの${P}：トレンドと同じ向き。転換ライン ${px(ex.stop)}</div>`;h=t+h;if(ex.level==='cut')el.classList.add('cutting')}}
+  const X=TR[c];if(X&&X.R){const R=X.R,yrs=Object.entries(R.years).map(([y,v])=>`${y.slice(2)}年${v>=1?'+':''}${Math.round((v-1)*100)}%`).join(' ');
+    h+=`<div class="s4 dim">過去${Math.round(R.days/365*10)/10}年（この銘柄・レバ1倍・手数料と資金料込み）：${R.eq.toFixed(2)}倍・最大−${Math.round(R.dd*100)}% · ${yrs} · ${esc(X.src)}</div><div class="s4 dim">おすすめ：レバ1〜2倍、資金を銘柄数で割る。5分足の上下は気にしない</div>`}
   el.innerHTML=h;
 }
 /* forecast candles: a model trained on THIS coin and THIS interval (up to 5000 bars), 4-bar direction,
@@ -1055,9 +1035,9 @@ async function fcModel(c,iv){const ivm=IV[iv];if(!ivm||!window.CORE)return;const
     if(rows.length<CORE.WARM+500)throw new Error('データ不足');const K=toKc(rows),X=FM[key];
     if(!old){await new Promise(r=>setTimeout(r,0));X.R=await CORE.run(K,{h:4,lite:true,fee:0},()=>{});X.trained=Date.now();
       const T=X.R.testRows;let a=0,b=0,ac=0,bc=0,abs=0;T.p.forEach((p,j)=>{const r=T.ret[j];if(!r)return;const ok=(p>=.5)===(r>0);a++;if(ok)b++;abs+=Math.abs(r);if(Math.abs(p-.5)>=.03){ac++;if(ok)bc++}});
-      Object.assign(X,{n:a,acc:a?b/a:.5,nC:ac,accC:ac?bc/ac:.5,abs:a?abs/a:0})}
+      Object.assign(X,{n:a,acc:a?b/a:.5,nC:ac,accC:ac?bc/ac:.5,abs:a?abs/a:0});X.chk=new Map();T.idx.forEach((ix,j)=>{const k=CORE.WARM+ix;if(K.t[k]!=null&&T.ret[j])X.chk.set(K.t[k],{p:T.p[j],ok:(T.p[j]>=.5)===(T.ret[j]>0)})})}
     const sub={};const st=Math.max(0,K.t.length-1500);for(const k in K)sub[k]=K[k].slice(st);
-    const fe=CORE.features(sub,sub.t.length-1);X.p=X.R.live.predict(fe.X,0);X.lastT=K.t[K.t.length-1];
+    const fe=CORE.features(sub,sub.t.length-1);X.p=X.R.live.predict(fe.X,0);X.lastT=K.t[K.t.length-1];X.log=X.log||[];if(!X.log.some(e=>e.t===X.lastT))X.log.push({t:X.lastT,p:X.p,c:K.c[K.c.length-1]});if(X.log.length>300)X.log.shift();
     /* typical candle shape on this interval */
     const bo=[],rg=[];for(let i=Math.max(0,K.t.length-300);i<K.t.length;i++){bo.push(Math.abs(Math.log(K.c[i]/K.o[i])));rg.push(Math.log(K.h[i]/K.l[i]))}
     const med=a=>a.sort((x,y)=>x-y)[a.length>>1];X.body=med(bo);X.range=med(rg);X.err=null;
@@ -1125,7 +1105,7 @@ function drawChart(){
     g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=left?8:W-R-futW-tw-4;g.fillStyle='#0a0907';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
   if(pos){const e=+pos.entryPx,L=+pos.szi>0,cur=lastK.c,good=L?cur>=e:cur<=e;
     if(Z.off<1){g.fillStyle=good?'#45c99a1c':'#e07a861c';const xs=Math.max(0,x0+(C.length-14)*cw);g.fillRect(xs,Math.min(y(e),y(cur)),W-R-xs,Math.abs(y(e)-y(cur)))}
-    hline(e,'#9aa0a9','ENTRY '+px(e));{const ex=exitAdvice(pos);if(ex&&!ords.some(o=>!/take profit/i.test(o.orderType||'')))hline(ex.stop,'#e07a86','逃げ '+px(ex.stop),1)}{const b=beInfo(pos);hline(b.bePx,'#d9b26f','分岐 '+px(b.bePx),1)}if(pos.liquidationPx)hline(+pos.liquidationPx,'#e07a86','LIQ '+px(pos.liquidationPx))}
+    hline(e,'#9aa0a9','ENTRY '+px(e));{const ex=exitAdvice(pos);if(ex&&!ords.some(o=>!/take profit/i.test(o.orderType||'')))hline(ex.stop,'#e07a86','転換 '+px(ex.stop),1)}{const b=beInfo(pos);hline(b.bePx,'#d9b26f','分岐 '+px(b.bePx),1)}if(pos.liquidationPx)hline(+pos.liquidationPx,'#e07a86','LIQ '+px(pos.liquidationPx))}
   for(const o of ords){const tp=/take profit/i.test(o.orderType||'');hline(+o.triggerPx,tp?'#45c99a':'#d79b6b',(tp?'TP ':'SL ')+px(o.triggerPx))}
   const t0=C[0].t;
   S.fills.filter(f=>f.coin===S.view&&f.time>=t0&&f.time<k.t+ivm).forEach(f=>{const i=Math.floor((f.time-t0)/ivm);if(i<0||i>=C.length)return;
@@ -1133,14 +1113,12 @@ function drawChart(){
     const lab=/Open Short/.test(d)?'Short':/Close Short/.test(d)?'Cover':/Open Long/.test(d)?'Long':/Close Long/.test(d)?'Close':f.side==='B'?'Buy':'Sell';
     const col=f.side==='B'?'#8fb3d9':'#e07a86';g.font='700 9.5px Inter';const tw=g.measureText(lab).width+10,by=f.side==='B'?yy+7:yy-20;
     const bx=Math.min(x-tw/2,W-R-tw-2);g.fillStyle=col;g.fillRect(bx,by,tw,13);g.fillStyle='#0a0907';g.fillText(lab,bx+5,by+10);g.beginPath();g.arc(x,yy,2.5,0,7);g.fillStyle=col;g.fill()});
-  /* strategy trades on this coin (15m signals), placed on whatever interval is shown, with how each one ended */
-  {const X=ST[S.view];if(X&&X.trades&&C.length>1){const t0=C[0].t;
-    X.trades.forEach(tr=>{const te=tr.t+9e5,i=Math.floor((te-t0)/ivm);if(i<0||i>=C.length)return;const c=C[i];
-      const x=x0+i*cw+cw/2,L=tr.side>0,col=L?'#45c99a':'#e07a86';
+  /* trend switches (daily rule) placed on whatever interval is shown */
+  {const X=TR[S.view];if(X&&X.R&&C.length>1){const t0=C[0].t;
+    X.R.flips.forEach(f=>{const te=f.t+864e5,i=Math.floor((te-t0)/ivm);if(i<0||i>=C.length)return;const c=C[i],x=x0+i*cw+cw/2,L=f.s>0,col=L?'#45c99a':f.s<0?'#e07a86':'#8d8576';
       const base=L?y(c.l)+8:y(c.h)-8;g.fillStyle=col;g.beginPath();if(L){g.moveTo(x,base);g.lineTo(x-6,base+9);g.lineTo(x+6,base+9)}else{g.moveTo(x,base);g.lineTo(x-6,base-9);g.lineTo(x+6,base-9)}g.fill();
-      g.font='800 10px Inter';const t1=(L?'LONG ':'SHORT ')+(tr.ret>=0?'+':'')+(tr.ret*100).toFixed(1)+'%',w1=g.measureText(t1).width+10,yy=L?base+12:base-25;
-      g.fillStyle=tr.ret>=0?col:'#6b6258';g.fillRect(x-w1/2,yy,w1,15);g.fillStyle='#0a0907';g.fillText(t1,x-w1/2+5,yy+11)});
-    const pl=plans[S.view];if(pl&&!pl.done&&Z.off<1){hline(pl.tp,'#45c99a','利確 '+px(pl.tp),1);hline(pl.sl,'#e07a86','損切り '+px(pl.sl),1)}}}
+      g.font='800 10px Inter';const t1=L?'LONG転換':f.s<0?'SHORT転換':'手じまい',w1=g.measureText(t1).width+10,yy=L?base+12:base-25;g.fillStyle=col;g.fillRect(x-w1/2,yy,w1,15);g.fillStyle='#0a0907';g.fillText(t1,x-w1/2+5,yy+11)});
+    const st=trState(S.view);if(st.flipPx&&Z.off<1)hline(st.flipPx,'#d9b26f','転換ライン '+px(st.flipPx),1)}}
   sigBanner();
   /* predicted bars — same shape as real candles */
   if(GH.length){const xN=x0+(C.length-1)*cw+cw/2,bw=Math.max(1,cw*.68);
@@ -1148,6 +1126,13 @@ function drawChart(){
     g.strokeStyle='#ffffff40';g.setLineDash([2,4]);g.beginPath();g.moveTo(xN+cw/2,4);g.lineTo(xN+cw/2,PH+4);g.stroke();g.setLineDash([]);
     g.fillStyle='#e6cf9f';g.font='600 9.5px JetBrains Mono';g.fillText('予測',xN+cw/2+4,14);
     const fi=S.fcInfo;if(fi){g.fillStyle='#bdb4a4';g.font='600 9px JetBrains Mono';g.fillText(fi.edge?`的中${Math.round(fi.acc*100)}%`:'五分五分',xN+cw/2+4,26)}
+    /* answer check: each past forecast (made without seeing what came next) gets ✓ or ✗ under its candle */
+    {const F=FM[S.view+'|'+S.iv];if(F&&(F.chk||F.log)){let n=0,hit=0;const tIdx=new Map(all.map((k,i)=>[k.t,i]));
+      const mark=(t,ok,p)=>{const i=C.findIndex(k=>k.t===t);n++;if(ok)hit++;if(i<0)return;const x=x0+i*cw+cw/2,yy=Math.min(PH-2,y(C[i].l)+11);
+        g.font='800 10px Inter';g.fillStyle=ok?'#e6c98f':'#6b6258';const tx=(p>=.5?'▲':'▼');g.fillText(tx,x-g.measureText(tx).width/2,yy);g.font='800 8px Inter';g.fillText(ok?'✓':'✗',x-3,yy+9)};
+      if(F.chk)for(const [t,v] of F.chk)if(Math.abs(v.p-.5)>=.03)mark(t,v.ok,v.p);
+      if(F.log)for(const e of F.log){if(F.chk&&F.chk.has(e.t)||Math.abs(e.p-.5)<.03)continue;const i=tIdx.get(e.t);if(i==null||i+4>=all.length)continue;const r=all[i+4].c-all[i].c;if(r)mark(e.t,(e.p>=.5)===(r>0),e.p)}
+      if(n){g.fillStyle='#bdb4a4';g.font='600 9px JetBrains Mono';g.fillText(`答え合わせ ${hit}/${n}`,xN+cw/2+4,38);g.fillText(`=${Math.round(hit/n*100)}%`,xN+cw/2+4,50)}}}
     GH.forEach((q,j)=>{const x=xN+(j+1)*cw,u=q.c>=q.o,col=u?'#e6c98f':'#b48ab8';
       g.globalAlpha=Math.max(.45,1-j*.07);g.strokeStyle=g.fillStyle=col;g.beginPath();g.moveTo(x,y(q.h));g.lineTo(x,y(q.l));g.stroke();
       const t=Math.min(y(q.o),y(q.c)),hh=Math.max(1,Math.abs(y(q.o)-y(q.c)));if(g.roundRect&&bw>4){g.beginPath();g.roundRect(x-bw/2,t,bw,hh,1.5);g.fill()}else g.fillRect(x-bw/2,t,bw,hh);g.globalAlpha=1;
