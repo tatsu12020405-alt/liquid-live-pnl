@@ -60,13 +60,6 @@ h1{font-size:34px;font-weight:700;margin:0 0 14px;line-height:1.15;letter-spacin
 .search input{flex:1;border:0;background:transparent;font-size:17px;color:#fff;outline:0;height:100%;-webkit-user-select:text;user-select:text}
 .search input::placeholder{color:var(--sec)}
 .sec{font-size:22px;font-weight:800;margin:26px 0 12px}
-.recent{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px max(18px,env(safe-area-inset-left)) 10px;scroll-padding:0 18px;scrollbar-width:none}
-.recent::-webkit-scrollbar{display:none}
-.tile{flex:none;width:150px;scroll-snap-align:start;border-radius:20px;padding:8px;cursor:pointer;transition:transform .15s}
-.tile:active{transform:scale(.96)}
-.tile img{width:100%;aspect-ratio:1;border-radius:14px;object-fit:cover;display:block}
-.tile b{display:block;font-size:14px;font-weight:600;margin:8px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile small{display:block;font-size:12px;color:var(--sec);margin:0 4px 2px}
 .box{border-radius:22px;padding:4px 14px}
 #list{list-style:none;margin:0;padding:0}
 .row{display:grid;grid-template-columns:48px minmax(0,1fr) 40px;gap:12px;align-items:center;padding:8px 0;cursor:pointer;position:relative}
@@ -104,7 +97,6 @@ h1{font-size:34px;font-weight:700;margin:0 0 14px;line-height:1.15;letter-spacin
   </div>
   <label class="search glass"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg><input type="search" id="q" placeholder="ライブラリを検索" aria-label="ライブラリを検索"></label>
  </div>
- <div id="recentBox"><h2 class="sec px">最近追加した項目</h2><div class="recent" id="recent"></div></div>
  <div class="px">
   <h2 class="sec" id="songsH">曲</h2>
   <div class="box glass" id="listBox"><ul id="list"></ul></div>
@@ -428,9 +420,6 @@ function render(){
  const q=$('q').value.trim().toLowerCase(),vis=tracks.filter(t=>!q||t.name.toLowerCase().includes(q));
  $('list').innerHTML=vis.map(t=>`<li class="row${t.id===curId?' cur':''}" data-id="${esc(t.id)}"><span class="rw"><img src="${esc(t.art||'')}" alt=""></span><span><b><span>${esc(t.name)}</span></b><small>${t.dur?esc(fmt(t.dur))+' · ':''}${esc(size(t.size))}</small></span><button class="more" aria-label="${esc(t.name)}のメニュー"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></li>`).join('');
  $('listBox').style.display=vis.length?'block':'none';{const rw=document.querySelector('.row.cur .rw');if(rw)rw.appendChild(rowRing);else rowRing.remove()}
- const rec10=[...tracks].sort((a,b)=>(b.added||0)-(a.added||0)).slice(0,10);
- $('recentBox').style.display=tracks.length>=3&&!q?'block':'none';
- $('recent').innerHTML=rec10.map(t=>`<div class="tile glass" data-id="${esc(t.id)}" role="button" tabindex="0"><img src="${esc(t.art||'')}" alt=""><b>${esc(t.name)}</b><small>${t.dur?esc(fmt(t.dur)):''}</small></div>`).join('');
  $('empty').style.display=tracks.length?'none':'block';$('songsH').style.display=tracks.length?'block':'none';
  const tot=tracks.reduce((s,t)=>s+(t.dur||0),0);
  $('foot').textContent=tracks.length?`${tracks.length}曲、${tot>=3600?Math.floor(tot/3600)+'時間'+Math.round(tot%3600/60)+'分':Math.max(1,Math.round(tot/60))+'分'}、${size(tracks.reduce((s,t)=>s+t.size,0))}`:'';
@@ -499,7 +488,6 @@ async function remove(id){const t=tracks.find(x=>x.id===id);if(id===curId){au.pa
 function pick(id){if(id===curId){if(mode==='narrow')openNP();else toggle()}else{load(id,true);if(mode==='narrow')openNP()}}
 $('list').addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;const id=li.dataset.id,t=tracks.find(x=>x.id===id);
  if(e.target.closest('.more'))return sheet(t.name,[{label:'再生',fn:()=>load(id,true)},{label:'ライブラリから削除',cls:'danger',fn:()=>remove(id)},{label:'すべての曲を削除',cls:'danger',fn:clearAll}]);pick(id)});
-$('recent').addEventListener('click',e=>{const el=e.target.closest('.tile');if(el)pick(el.dataset.id)});
 $('ql').addEventListener('click',e=>{const li=e.target.closest('li');if(li)li.dataset.id===curId?toggle():load(li.dataset.id,true)});
 $('q').addEventListener('input',render);
 function clearAll(){sheet('すべての曲をライブラリから削除します。iPhone内の元ファイルは消えません。',[{label:'すべて削除',cls:'danger',fn:async()=>{au.pause();au.removeAttribute('src');au.load();tracks.forEach(t=>t.url&&URL.revokeObjectURL(t.url));tracks=[];curId=null;makeOrder();await op('readwrite',s=>{s.clear()});render();setNow();playState();closeNP()}}])}
