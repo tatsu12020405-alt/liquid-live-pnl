@@ -39,11 +39,6 @@ svg{display:block}
 .nav button{width:44px;height:44px;display:grid;place-items:center;color:var(--acc);border-radius:22px}
 .nav svg{width:24px;height:24px;fill:currentColor}
 h1{font-size:34px;font-weight:800;letter-spacing:.01em;margin:0 0 14px;line-height:1.15}
-.tip{display:grid;grid-template-columns:44px 1fr 32px;gap:12px;align-items:center;background:linear-gradient(120deg,#ff375f,#a33bff);color:#fff;border-radius:16px;padding:12px 10px 12px 12px;margin-bottom:16px;box-shadow:0 10px 24px -12px #a33bff}
-.tip img{width:44px;height:44px;border-radius:10px;box-shadow:0 2px 8px #0004}
-.tip b{display:block;font-size:15px}.tip span{font-size:13px;opacity:.9;line-height:1.4}
-.tip button{width:32px;height:32px;border-radius:16px;background:#ffffff33;display:grid;place-items:center}
-.tip svg{width:14px;height:14px;fill:#fff}
 .pills{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
 .pill{height:50px;border-radius:12px;background:var(--fill);color:var(--acc);font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s}
 .pill:active{transform:scale(.97)}
@@ -89,7 +84,6 @@ h1{font-size:34px;font-weight:800;letter-spacing:.01em;margin:0 0 14px;line-heig
  <div class="px">
   <div class="nav"><button id="bAdd" aria-label="曲を追加"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button></div>
   <h1>ライブラリ</h1>
-  <div class="tip" id="tip" hidden><img id="tipIcon" alt=""><div><b>ホーム画面に追加</b><span id="tipTxt"></span></div><button id="tipX" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button></div>
   <div class="pills">
    <button class="pill" id="pPlay"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>再生</button>
    <button class="pill" id="pShuf"><svg viewBox="0 0 24 24"><path d="M16 3h5v5l-1.8-1.8-3.6 3.6-1.4-1.4 3.6-3.6zM3 5.6 4.4 4.2l15.8 15.8-1.4 1.4zM21 16v5h-5l1.8-1.8-3.4-3.4 1.4-1.4 3.4 3.4zM9.6 14.4 11 15.8 4.4 22.4 3 21z"/></svg>シャッフル</button>
@@ -227,10 +221,10 @@ h1{font-size:34px;font-weight:800;letter-spacing:.01em;margin:0 0 14px;line-heig
 </section>
 
 <style>
-.m-wide #lib{width:min(44vw,460px);max-width:none;padding-bottom:40px;height:100%;overflow-y:auto}
+.m-wide #lib{width:50%;max-width:none;padding-right:20px;padding-bottom:40px;height:100%;overflow-y:auto}
 .m-wide .tile,.m-wide .tile img{width:132px}.m-wide .tile img{height:132px}
 .m-wide #mini{display:none}
-.m-wide #np{left:min(44vw,460px);transform:none;border-radius:0;transition:none;padding-left:4vw;padding-right:4vw;--as:min(100%,40vh,460px)}
+.m-wide #np{left:50%;transform:none;border-radius:0;transition:none;padding-left:max(32px,4vw);padding-right:max(32px,4vw,env(safe-area-inset-right));--as:min(100%,40vh,460px)}
 .m-wide .head{visibility:hidden}
 .m-v #np,.m-h #np{transform:none;border-radius:0;transition:none;display:grid;gap:0}
 .m-v #mini,.m-h #mini,.m-v #lib,.m-h #lib{display:none}
@@ -301,12 +295,8 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
  const r=x.createRadialGradient(90,70,0,90,70,260);r.addColorStop(0,'#ffffff55');r.addColorStop(1,'#fff0');x.fillStyle=r;x.fillRect(0,0,S,S);
  const H=[.38,.62,.92,.7,.5,.78,.44],w=26,gap=14,tot=H.length*w+(H.length-1)*gap;x.fillStyle='#fff';
  H.forEach((h,i)=>{const bh=h*170,bx=(S-tot)/2+i*(w+gap),by=S/2+85-bh;x.beginPath();x.roundRect?x.roundRect(bx,by,w,bh,13):x.rect(bx,by,w,bh);x.fill()});
- const u=c.toDataURL('image/png');if(!$('touchIcon').getAttribute('href')){$('touchIcon').href=u;$('favIcon').href=u}$('tipIcon').src=u}catch(e){}})();
+ const u=c.toDataURL('image/png');if(!$('touchIcon').getAttribute('href')){$('touchIcon').href=u;$('favIcon').href=u}}catch(e){}})();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-(()=>{const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;let framed=false;try{framed=window.top!==window}catch(e){framed=true}
- if(standalone||ls.get('pp-tip-off',false))return;
- $('tipTxt').textContent=framed?'このページをSafariで開き、共有ボタン →「ホーム画面に追加」でアプリとして使えます。':'共有ボタン →「ホーム画面に追加」で、アイコンから全画面で起動できます。';
- $('tip').hidden=false;$('tipX').onclick=()=>{$('tip').hidden=true;ls.set('pp-tip-off',true)}})();
 
 /* sheet */
 function sheet(title,items){const c=$('sheetCard');c.innerHTML=(title?`<p>${esc(title)}</p>`:'')+items.map((it,i)=>`<button data-i="${i}" class="${it.cls||''}">${esc(it.label)}</button>`).join('');
