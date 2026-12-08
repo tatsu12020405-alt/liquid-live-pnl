@@ -321,6 +321,16 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 
 /* Liquid Glass: 背景の光の玉と、触れた位置に光るハイライト */
 document.querySelectorAll('.bgl').forEach(b=>b.insertAdjacentHTML('beforeend','<i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>'));
+/* 自動アップデート: ホーム画面アプリが古いまま眠っていても、開いたときに新しい版があれば更新する */
+const APP_VER='2026-12-08b';
+async function checkUpdate(){if(!document.querySelector('link[rel=manifest]'))return;try{
+ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=/APP_VER='([^']+)'/.exec(await r.text());
+ if(m&&m[1]!==APP_VER){if(curId)ls.set('pp-last',{id:curId,t:au.currentTime||0});
+  if(au.paused){location.reload();return}
+  if(!$('updBar')){const b=document.createElement('button');b.id='updBar';b.className='glass';b.textContent='新しいバージョンがあります（タップで更新）';
+   b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);z-index:50;padding:12px 18px;border-radius:22px;font-size:14px;font-weight:600;color:#fff';
+   b.onclick=()=>{if(curId)ls.set('pp-last',{id:curId,t:au.currentTime||0});location.reload()};document.body.appendChild(b)}}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});addEventListener('pageshow',checkUpdate);setInterval(checkUpdate,30*60*1000);setTimeout(checkUpdate,3000);
 /* app icon */
 (()=>{try{if($('touchIcon').getAttribute('href'))return;const c=document.createElement('canvas'),S=360;c.width=c.height=S;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,S,S);g.addColorStop(0,'#ff375f');g.addColorStop(1,'#7b2bff');x.fillStyle=g;x.fillRect(0,0,S,S);
  const r=x.createRadialGradient(90,70,0,90,70,260);r.addColorStop(0,'#ffffff55');r.addColorStop(1,'#fff0');x.fillStyle=r;x.fillRect(0,0,S,S);
@@ -328,7 +338,7 @@ document.querySelectorAll('.bgl').forEach(b=>b.insertAdjacentHTML('beforeend','<
  H.forEach((h,i)=>{const bh=h*170,bx=(S-tot)/2+i*(w+gap),by=S/2+85-bh;x.beginPath();x.roundRect?x.roundRect(bx,by,w,bh,13):x.rect(bx,by,w,bh);x.fill()});
  const u=c.toDataURL('image/png');$('touchIcon').href=u;$('favIcon').href=u}catch(e){}})();
 
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 /* sheet */
 function sheet(title,items){const c=$('sheetCard');c.innerHTML=(title?`<p>${esc(title)}</p>`:'')+items.map((it,i)=>`<button data-i="${i}" class="${it.cls||''}">${esc(it.label)}</button>`).join('');
  c.onclick=e=>{const b=e.target.closest('button');if(!b)return;closeSheet();items[+b.dataset.i].fn()};$('sheet').classList.add('show')}
