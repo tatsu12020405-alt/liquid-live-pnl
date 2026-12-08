@@ -156,29 +156,22 @@ h1{font-size:34px;font-weight:700;margin:0 0 14px;line-height:1.15;letter-spacin
 .paneA{position:relative}
 .cf{z-index:1}
 .meta,.vmsg{position:relative;z-index:1}
-.aw{position:relative;aspect-ratio:1;display:grid;place-items:center;border-radius:30px;padding:9px;transition:border-radius .5s;
- background:linear-gradient(150deg,rgba(255,255,255,.20),rgba(255,255,255,.05) 42%,rgba(255,255,255,.03) 60%,rgba(255,255,255,.10));
- -webkit-backdrop-filter:blur(20px) saturate(1.25);backdrop-filter:blur(20px) saturate(1.25);
- box-shadow:inset 0 0 0 .6px rgba(255,255,255,.38),inset 0 1.5px 1px rgba(255,255,255,.4),inset 0 -2px 5px rgba(0,0,0,.18),0 34px 60px -26px rgba(0,0,0,.6)}
-.aw::after{content:"";position:absolute;inset:9px;border-radius:21px;pointer-events:none;z-index:2;transition:border-radius .5s,inset .5s;
- background:linear-gradient(122deg,rgba(255,255,255,.30) 0,rgba(255,255,255,.07) 26%,transparent 40%,transparent 68%,rgba(255,255,255,.06) 84%,rgba(255,255,255,.14) 100%),
- url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
- mix-blend-mode:soft-light;opacity:.9;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.25),inset 0 0 24px rgba(255,255,255,.08)}
-.card:not(.mid) .aw::after{opacity:.6}
-.aw img{width:100%;aspect-ratio:1;border-radius:21px;object-fit:cover;display:block;pointer-events:none;opacity:.94;box-shadow:0 6px 18px -8px rgba(0,0,0,.35);transition:width .5s cubic-bezier(.34,1.4,.64,1),border-radius .5s;animation:drift 24s linear infinite;animation-play-state:paused}
-.aw canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .4s}
-#np.rad .aw img{width:66%;border-radius:50%}
-.card.gen .aw img{opacity:.62}
-.playing .card.mid .aw img{opacity:.9}
-.playing .card.gen.mid .aw img{opacity:.7}
-#np.rad .aw{border-radius:50%}
-#np.rad .aw::after{inset:17%;border-radius:50%}
-#np.rad .aw canvas{opacity:1}
-#np:not(.rad) .aw img{animation:none}
-.playing #np.rad .card.mid .aw img{animation-play-state:running}
-.fav{position:absolute;right:18px;bottom:18px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;opacity:0;transition:opacity .3s,transform .45s cubic-bezier(.34,1.56,.64,1);z-index:3}
+.aw{position:relative;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;padding:7.5%;transition:transform .5s cubic-bezier(.34,1.3,.64,1);
+ background:conic-gradient(from 18deg,#eceef1,#9a9ea6 9%,#f7f8fa 17%,#7b7f87 27%,#dfe2e6 36%,#a2a6ae 46%,#f4f5f7 55%,#83878f 66%,#e4e6ea 76%,#989ca4 87%,#eceef1);
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),inset 0 2px 2px rgba(255,255,255,.8),inset 0 -3px 6px rgba(0,0,0,.35),0 22px 44px -18px rgba(0,0,0,.65),0 0 0 1px rgba(0,0,0,.18)}
+.aw::before{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+ background:radial-gradient(circle at 50% 3.6%,#4b4e55 0 1.1%,#c9ccd2 1.3% 1.9%,transparent 2.1%),radial-gradient(circle at 96.4% 50%,#4b4e55 0 1.1%,#c9ccd2 1.3% 1.9%,transparent 2.1%),radial-gradient(circle at 50% 96.4%,#4b4e55 0 1.1%,#c9ccd2 1.3% 1.9%,transparent 2.1%),radial-gradient(circle at 3.6% 50%,#4b4e55 0 1.1%,#c9ccd2 1.3% 1.9%,transparent 2.1%),
+ repeating-conic-gradient(rgba(255,255,255,.07) 0 .6deg,rgba(0,0,0,.05) .6deg 1.2deg)}
+.aw img{position:relative;z-index:1;width:100%;aspect-ratio:1;border-radius:50%;object-fit:cover;display:block;pointer-events:none;animation:drift 26s linear infinite;animation-play-state:paused}
+.playing .card.mid .aw img{animation-play-state:running}
+.aw::after{content:"";position:absolute;inset:7.5%;border-radius:50%;pointer-events:none;z-index:2;
+ box-shadow:inset 0 0 0 2px rgba(0,0,0,.35),inset 0 8px 16px rgba(0,0,0,.45),inset 0 -2px 6px rgba(255,255,255,.18);
+ background:linear-gradient(135deg,rgba(255,255,255,.22),transparent 38%,transparent 70%,rgba(255,255,255,.06))}
+.card .ringc{position:absolute;inset:-18%;width:136%;height:136%;pointer-events:none;opacity:0;transition:opacity .4s;z-index:3}
+#np.rad .card .aw{transform:scale(.8)}
+#np.rad .ringc{opacity:1}
+.fav{position:absolute;right:4%;bottom:4%;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;opacity:0;transition:opacity .3s,transform .45s cubic-bezier(.34,1.56,.64,1);z-index:3}
 .card.mid .fav{opacity:1}
-#np.rad .fav{right:4%;bottom:4%}
 .fav svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.8}
 .fav.on svg{fill:#ff4d6d;stroke:#ff4d6d}
 .meta{text-align:center;padding:6px 8px 0}
@@ -418,12 +411,12 @@ function sample(){const t=cur();
  else tgt.fill(0);
  for(let b=0;b<NB;b++){const g=tgt[b];disp[b]=g>disp[b]?disp[b]+(g-disp[b])*.55:disp[b]*.9+g*.1}}
 function rr(x,X,Y,W,H,R){if(H<=0)return;R=Math.min(R,H/2,W/2);x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.fill()}
-const ring=document.createElement('canvas'),rowRing=document.createElement('canvas'),slime=document.createElement('canvas');slime.className='slime';
+const ring=document.createElement('canvas'),_r0=(ring.className='ringc'),rowRing=document.createElement('canvas'),slime=document.createElement('canvas');slime.className='slime';
 let slCol='255,120,200',slT=0;const SP2=64,slR=new Float32Array(SP2),slV=new Float32Array(SP2);
 function colRGB(c){const m=/rgb\((\d+),\s*(\d+),\s*(\d+)/.exec(c||'');if(m)return[+m[1],+m[2],+m[3]];const h=/hsl\((\d+),\s*(\d+)%,\s*(\d+)%/.exec(c||'');if(!h)return[200,120,255];
  const H=+h[1]/360,S=+h[2]/100,L=+h[3]/100,q=L<.5?L*(1+S):L+S-L*S,p=2*L-q,f=t=>{t=(t%1+1)%1;return t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p};return[f(H+1/3),f(H),f(H-1/3)].map(v=>Math.round(v*255))}
 function setSlimeCol(c){let[r,g,b]=colRGB(c).map(v=>v/255);const mx=Math.max(r,g,b),mn=Math.min(r,g,b),dd=mx-mn;let h=0;if(dd){h=mx===r?((g-b)/dd)%6:mx===g?(b-r)/dd+2:(r-g)/dd+4;h=(h*60+360)%360}
- h=(h+28)%360;const S=1,L=.66,q=L+S-L*S,p2=2*L-q,f=t=>{t=(t%1+1)%1;return t<1/6?p2+(q-p2)*6*t:t<.5?q:t<2/3?p2+(q-p2)*(2/3-t)*6:p2},H=h/360;slCol=[f(H+1/3),f(H),f(H-1/3)].map(v=>Math.round(v*255)).join(',')}
+ const S=.7,L=.52,q=L+S-L*S,p2=2*L-q,f=t=>{t=(t%1+1)%1;return t<1/6?p2+(q-p2)*6*t:t<.5?q:t<2/3?p2+(q-p2)*(2/3-t)*6:p2},H=h/360;slCol=[f(H+1/3),f(H),f(H-1/3)].map(v=>Math.round(v*255)).join(',')}
 /* スライム: 音程に合わせてガラスの後ろでぷるぷる動く */
 document.querySelector('.paneA').prepend(slime);
 function placeSlime(){const m=cf.querySelector('.card.mid .aw');if(!m)return false;const pa=slime.parentNode.getBoundingClientRect(),r=m.getBoundingClientRect();if(!r.width)return false;
@@ -431,10 +424,10 @@ function placeSlime(){const m=cf.querySelector('.card.mid .aw');if(!m)return fal
  slime._cr=[r.left-pa.left-l,r.top-pa.top-t,r.width,r.height];
  if(slime._k!==sz+','+l+','+t){slime._k=sz+','+l+','+t;slime.style.width=sz+'px';slime.style.height=sz+'px';slime.style.transform=`translate(${l}px,${t}px)`}return true}
 function drawSlime(c,dt){const{w,h,d}=fitCanvas(c);const x=c.getContext('2d');x.clearRect(0,0,w,h);if(!w)return;slT+=dt*(au.paused?.4:1.4);
- const cx=w/2,cy=h/2,R0=w*.215,half=SP2/2;let bass=0;for(let b=0;b<6;b++)bass+=disp[b];bass/=6;
+ const rad=np.classList.contains('rad'),cx=w/2,cy=h/2,R0=w*(rad?.2:.248),half=SP2/2;let bass=0;for(let b=0;b<6;b++)bass+=disp[b];bass/=6;
  /* ハリ: ばね（よく弾んで素早く戻る）＋表面張力（形が丸く張る） */
  const tg=new Float32Array(SP2);for(let i=0;i<SP2;i++){const k=i<half?i:SP2-1-i,v=disp[Math.min(NB-1,Math.floor(k*NB/half))];
-  const wob=Math.sin(i/SP2*Math.PI*4+slT*1.3)*.012+Math.sin(i/SP2*Math.PI*6-slT*.9)*.008;tg[i]=Math.min(w*.4,R0*(1+v*.42+bass*.2+wob))}
+  const wob=Math.sin(i/SP2*Math.PI*4+slT*1.3)*.012+Math.sin(i/SP2*Math.PI*6-slT*.9)*.008;tg[i]=Math.min(w*.4,R0*(1+v*.5+bass*.22+wob))}
  for(let i=0;i<SP2;i++){const sm=(tg[(i+SP2-2)%SP2]+tg[(i+SP2-1)%SP2]*2+tg[i]*3+tg[(i+1)%SP2]*2+tg[(i+2)%SP2])/9;
   if(!slR[i])slR[i]=sm;const acc=260*(sm-slR[i])-14*slV[i];slV[i]+=acc*dt;slR[i]+=slV[i]*dt}
  for(let it=0;it<2;it++){const cp=slR.slice();for(let i=0;i<SP2;i++)slR[i]=cp[i]*.6+(cp[(i+SP2-1)%SP2]+cp[(i+1)%SP2])*.2}
@@ -443,7 +436,7 @@ function drawSlime(c,dt){const{w,h,d}=fitCanvas(c);const x=c.getContext('2d');x.
   for(let i=0;i<SP2;i++){const p=pts[i],q=pts[(i+1)%SP2];x.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2)}x.closePath()};
  const g=x.createRadialGradient(cx-R0*.3,cy-R0*.35,R0*.05,cx,cy,R0*1.35);g.addColorStop(0,`rgba(${slCol},1)`);g.addColorStop(.7,`rgba(${slCol},.95)`);g.addColorStop(1,`rgba(${slCol},.8)`);
  x.shadowColor=`rgba(${slCol},.7)`;x.shadowBlur=18*d;x.fillStyle=g;path();x.fill();x.shadowBlur=0;
- const cr=c._cr&&c._cr.map(v=>v*d),crR=cr?(np.classList.contains('rad')?Math.min(cr[2],cr[3])/2:26*d):0;
+ const cr=c._cr&&c._cr.map(v=>v*d),crR=cr?Math.min(cr[2],cr[3])/2:0;
  const card=()=>{x.beginPath();x.roundRect?x.roundRect(cr[0],cr[1],cr[2],cr[3],crR):x.rect(cr[0],cr[1],cr[2],cr[3])};
  const outside=()=>{if(!cr)return;x.beginPath();x.rect(0,0,w,h);x.roundRect?x.roundRect(cr[0],cr[1],cr[2],cr[3],crR):x.rect(cr[0],cr[1],cr[2],cr[3]);x.clip('evenodd')};
  if(cr){x.save();x.globalCompositeOperation='destination-out';x.fillStyle='rgba(0,0,0,.4)';card();x.fill();x.restore()}
@@ -462,7 +455,7 @@ let lastT=performance.now();
 function loop(){requestAnimationFrame(loop);const nowT=performance.now(),dt=Math.min(.05,(nowT-lastT)/1000);lastT=nowT;if(document.hidden)return;sample();
  const npVis=mode!=='narrow'||np.classList.contains('open');
  if(npVis&&curId&&!np.classList.contains('q')&&placeSlime())drawSlime(slime,dt);else if(slime.width&&!curId){slime.width=0}
- if(npVis&&ring.isConnected&&np.classList.contains('rad'))drawRing(ring,.355,.135,96,2);
+ if(npVis&&ring.isConnected&&np.classList.contains('rad'))drawRing(ring,.31,.12,96,2);
  if(!npVis&&$('mini').classList.contains('show'))drawRing($('mViz'),.37,.13,36,1.5);
  if(rowRing.isConnected&&mode!=='v'&&mode!=='h')drawRing(rowRing,.33,.16,32,1.5);$('mProg').style.width=(au.duration?au.currentTime/au.duration*100:0)+'%'}
 requestAnimationFrame(loop);
@@ -479,7 +472,7 @@ function centerCur(smooth){const el=cardOf(curId)||cf.children[0];if(!el||!el.da
  cf.scrollTo({left:el.offsetLeft+el.offsetWidth/2-cf.clientWidth/2,behavior:smooth?'smooth':'auto'});clearTimeout(centerCur.t);centerCur.t=setTimeout(()=>{cfLock=false;cfFx()},smooth?650:80)}
 function cfFx(){const c=cf.scrollLeft+cf.clientWidth/2;for(const el of cf.children){if(!el.dataset.id)continue;const d=(el.offsetLeft+el.offsetWidth/2-c)/el.offsetWidth,a=Math.min(Math.abs(d),3),s=Math.sign(d);
  el.style.transform=`perspective(1100px) translateX(${-s*Math.min(a,2)*16}%) rotateY(${-s*Math.min(a,1)*24}deg) scale(${1-Math.min(a,2.2)*.14})`;
- el.style.opacity=String(Math.max(0,1-a*.3));el.style.visibility=a>2.6?'hidden':'visible';el.style.zIndex=String(100-Math.round(a*10));el.classList.toggle('mid',a<.5);if(a<.5){const aw=el.querySelector('.aw');if(aw&&ring.parentNode!==aw)aw.insertBefore(ring,aw.firstChild);}}}
+ el.style.opacity=String(Math.max(0,1-a*.3));el.style.visibility=a>2.6?'hidden':'visible';el.style.zIndex=String(100-Math.round(a*10));el.classList.toggle('mid',a<.5);if(a<.5){if(ring.parentNode!==el)el.appendChild(ring)}}}
 cf.addEventListener('scroll',()=>{if(!cfRaf)cfRaf=requestAnimationFrame(()=>{cfRaf=0;cfFx()});clearTimeout(cfT);cfT=setTimeout(cfSettle,170)},{passive:true});
 function cfSettle(){if(cfLock||!cfUser)return;if(cf.matches(':active'))return;cfUser=false;const c=cf.scrollLeft+cf.clientWidth/2;let best=null,bd=1e9;for(const el of cf.children){if(!el.dataset.id)continue;const d=Math.abs(el.offsetLeft+el.offsetWidth/2-c);if(d<bd){bd=d;best=el}}
  if(best&&best.dataset.id!==curId)load(best.dataset.id,curId?!au.paused:true,0,true)}
