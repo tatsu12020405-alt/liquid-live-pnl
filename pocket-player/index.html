@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pocket">
-<meta name="theme-color" content="#141518">
+<meta name="theme-color" content="#1c1640">
 <link rel="apple-touch-icon" id="touchIcon" href="icon-180.png">
 <link rel="icon" id="favIcon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -21,7 +21,7 @@
    LAYOUT: 通常=ライブラリ+ミニ+ガラスのシート / 開いて平ら=中央で左右分割 / 折りたたみ90°=ヒンジで分割 */
 :root{color-scheme:dark;--ink:#f4f4f5;--sec:rgba(235,235,240,.56);--line:rgba(255,255,255,.16);--acc:#d9c49c;--hinge:0px}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html{background:#141518}html,body{margin:0;height:100%;color:var(--ink)}body{background:transparent}
+html{background:#1c1640}html,body{margin:0;height:100%;color:var(--ink)}body{background:transparent}
 body{font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Hiragino Kaku Gothic ProN",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}
 button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -44,19 +44,18 @@ button.glass:active,[role=button].glass:active,.pill:active,.bar button:active,.
 .orb.o3{width:40vmax;height:40vmax;left:10%;bottom:-20vmax;background:radial-gradient(circle,rgba(150,155,170,.12),transparent 62%);animation:orb1 44s ease-in-out infinite alternate-reverse}
 @keyframes orb1{to{transform:translate(25vmax,30vmax) scale(1.2)}}
 @keyframes orb2{to{transform:translate(-30vmax,-20vmax) scale(.85)}}
-.bgl{position:absolute;inset:0;overflow:hidden;background:radial-gradient(70% 45% at 18% 6%,#3b3c42 0,transparent 70%),radial-gradient(55% 40% at 96% 58%,#2e2f34 0,transparent 72%),radial-gradient(60% 35% at 30% 100%,#26272b 0,transparent 70%),linear-gradient(180deg,#1c1d21,#111214)}
-.bgl img{display:none}
-#np .bgl img{display:block;position:absolute;width:170%;height:170%;object-fit:cover;filter:blur(70px) saturate(1.6);left:-35%;top:-25%;opacity:.95;animation:drift 44s linear infinite;animation-play-state:paused}
-#np .bgl img+img{left:-10%;top:-45%;animation-duration:60s;animation-direction:reverse;mix-blend-mode:screen;opacity:.35}
-#np .bgl img[src=""]{display:none}
-.playing #np .bgl img{animation-play-state:running}
+.bgl{position:absolute;inset:0;overflow:hidden;background:radial-gradient(70% 45% at 18% 6%,#5a3f8f 0,transparent 70%),radial-gradient(55% 40% at 96% 58%,#9a4a8a 0,transparent 72%),radial-gradient(60% 35% at 30% 100%,#2a2466 0,transparent 70%),linear-gradient(180deg,#2b2160,#141030)}
+.bgl img{display:block;position:absolute;width:170%;height:170%;object-fit:cover;filter:blur(70px) saturate(1.6);left:-35%;top:-25%;opacity:.95;animation:drift 44s linear infinite;animation-play-state:paused}
+.bgl img+img{left:-10%;top:-45%;animation-duration:60s;animation-direction:reverse;mix-blend-mode:screen;opacity:.35}
+.bgl img[src=""]{display:none}
+.playing .bgl img{animation-play-state:running}
 .bgl::after{content:"";position:absolute;inset:0;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 @keyframes drift{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body class="m-narrow">
-<div class="bgl" id="appbg" style="position:fixed;z-index:-1"><img id="ab1" src="" alt=""><img id="ab2" src="" alt=""></div>
+<div class="bgl" id="appbg" style="position:fixed;z-index:-1"><span style="position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(10,8,20,.15),rgba(10,8,20,.45))"></span><img id="ab1" src="" alt=""><img id="ab2" src="" alt=""></div>
 
 <style>
 #lib{padding:calc(env(safe-area-inset-top) + 6px) 0 calc(112px + env(safe-area-inset-bottom));max-width:760px}
