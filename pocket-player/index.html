@@ -60,6 +60,8 @@ button.glass:active,[role=button].glass:active,.pill:active{background:rgba(255,
 .nav{display:flex;justify-content:flex-end;height:44px;align-items:center}
 .nav button{width:44px;height:44px;display:grid;place-items:center;border-radius:22px}
 .nav svg{width:22px;height:22px;fill:#fff}
+.syncInfo{margin:-8px 0 14px;font-size:13px;color:var(--sec)}
+.syncInfo:empty{display:none}
 h1{font-size:34px;font-weight:700;margin:0 0 14px;line-height:1.15;letter-spacing:.01em}
 .pills{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
 .pill{height:50px;border-radius:25px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s}
@@ -100,8 +102,9 @@ h1{font-size:34px;font-weight:700;margin:0 0 14px;line-height:1.15;letter-spacin
 </style>
 <main id="lib">
  <div class="px">
-  <div class="nav"><button id="bAdd" class="glass" aria-label="曲を追加"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button></div>
+  <div class="nav"><button id="bSync" class="glass" aria-label="フォルダを同期" style="margin-right:10px"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.4 5H17v2h6V5h-2v2.3A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8zm8 8a8 8 0 0 1-15.4 3H7v-2H1v6h2v-2.3A10 10 0 0 0 22 12h-2z"/></svg></button><button id="bAdd" class="glass" aria-label="曲を追加"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button></div>
   <h1>ライブラリ</h1>
+  <p class="syncInfo" id="syncInfo"></p>
   <div class="pills">
    <button class="pill glass" id="pPlay"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>再生</button>
    <button class="pill glass" id="pShuf"><svg viewBox="0 0 24 24"><path d="M16 3h5v5l-1.8-1.8-3.6 3.6-1.4-1.4 3.6-3.6zM3 5.6 4.4 4.2l15.8 15.8-1.4 1.4zM21 16v5h-5l1.8-1.8-3.4-3.4 1.4-1.4 3.4 3.4zM9.6 14.4 11 15.8 4.4 22.4 3 21z"/></svg>シャッフル</button>
@@ -111,7 +114,7 @@ h1{font-size:34px;font-weight:700;margin:0 0 14px;line-height:1.15;letter-spacin
  <div class="px">
   <h2 class="sec" id="songsH">曲</h2>
   <div class="box glass" id="listBox"><ul id="list"></ul></div>
-  <div class="empty glass" id="empty"><div class="bars"><i></i><i></i><i></i><i></i><i></i></div><b>音楽をはじめよう</b>ファイルアプリのmp4を追加すると、<br>ジャケットと音程バー付きで並びます。<br><button id="eAdd" class="glass">曲を追加</button></div>
+  <div class="empty glass" id="empty"><div class="bars"><i></i><i></i><i></i><i></i><i></i></div><b>音楽をはじめよう</b>右上の同期ボタンでフォルダを選ぶと、<br>中の曲がまとめて並びます。<br><button id="eAdd" class="glass">曲を追加</button></div>
   <div class="foot" id="foot"></div>
   <label class="keep glass">この端末に保存して次回も使う<input type="checkbox" class="sw" id="keep" checked></label>
  </div>
@@ -322,7 +325,7 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 /* Liquid Glass: 背景の光の玉と、触れた位置に光るハイライト */
 document.querySelectorAll('.bgl').forEach(b=>b.insertAdjacentHTML('beforeend','<i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>'));
 /* 自動アップデート: ホーム画面アプリが古いまま眠っていても、開いたときに新しい版があれば更新する */
-const APP_VER='2026-12-08e';
+const APP_VER='2026-12-08f';
 async function checkUpdate(){if(!document.querySelector('link[rel=manifest]'))return;try{
  const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=/APP_VER='([^']+)'/.exec(await r.text());
  if(m&&m[1]!==APP_VER){if(curId)ls.set('pp-last',{id:curId,t:au.currentTime||0});
@@ -548,20 +551,27 @@ async function recover(play){const t=cur();if(!t||recovering>1)return toast('こ
 function startAll(sh){if(!tracks.length)return addMenu();curId=null;setShuf(sh,true);load(order[0],true);if(mode==='narrow')openNP()}
 
 /* add */
-function addMenu(){sheet('mp4などの動画・音声ファイルを追加',[{label:'ファイルを選ぶ',fn:()=>$('fFiles').click()},{label:'フォルダごと選ぶ',fn:()=>$('fDir').click()}])}
-async function addFiles(list){
+function addMenu(){sheet('mp4などの動画・音声ファイルを追加',[{label:'フォルダを同期（新しい曲だけ追加）',fn:syncFolder},{label:'ファイルを選ぶ',fn:()=>$('fFiles').click()}])}
+let syncing=false;
+function syncFolder(){syncing=true;$('fDir').click()}
+function showSyncInfo(){const si=ls.get('pp-sync',null);$('syncInfo').textContent=si?`「${si.name}」と同期 ・ ${si.at}`:''}
+async function addFiles(list,quiet){
  const files=[...list].filter(f=>EXT.test(f.name)||/^(video|audio)\//.test(f.type));
  if(!files.length)return toast('再生できるファイルがありません');
- const keep=$('keep').checked;let added=0,failed=0;toast(`${files.length}曲を読み込み中…`);
+ const keep=$('keep').checked;let added=0,failed=0;const fresh=files.filter(f=>!tracks.some(t=>t.id===f.name+'|'+f.size));if(fresh.length)toast(`${fresh.length}曲を読み込み中…`);
  for(const f of files){const id=f.name+'|'+f.size;if(tracks.some(t=>t.id===id))continue;
   const t={id,name:nm(f.name),size:f.size,blob:f,added:Date.now()+added};
   if(keep&&db){try{t.blob=new Blob([await f.arrayBuffer()],{type:f.type||'video/mp4'})}catch(e){}}
   await enrich(t);tracks.push(t);added++;sorted();makeOrder();render();
   if(keep&&db&&!(await save(t)))failed++}
- setNow();toast(added?`${added}曲を追加しました`+(failed?`（${failed}曲は容量不足で今回のみ）`:''):'すでに追加済みです');analyzeQueue();
+ setNow();if(!quiet)toast(added?`${added}曲を追加しました`+(failed?`（${failed}曲は容量不足で今回のみ）`:''):'すでに追加済みです');else if(failed)toast(`${failed}曲は容量不足で今回のみ`);analyzeQueue();
 }
 $('fFiles').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
-$('fDir').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+$('fDir').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length){syncing=false;return}
+ const folder=(fs[0].webkitRelativePath||'').split('/')[0]||'フォルダ';const before=tracks.length;await addFiles(fs,true);
+ const n=tracks.length-before,d=new Date();ls.set('pp-sync',{name:folder,at:`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`});showSyncInfo();
+ toast(n?`「${folder}」から新しい曲を${n}曲追加しました`:`「${folder}」に新しい曲はありませんでした`);syncing=false});
+$('bSync').onclick=syncFolder;
 $('keep').addEventListener('change',e=>ls.set('pp-keep',e.target.checked));
 $('bAdd').onclick=addMenu;$('eAdd').onclick=addMenu;
 $('pPlay').onclick=()=>startAll(false);$('pShuf').onclick=()=>startAll(true);
@@ -645,7 +655,7 @@ function foldMenu(){const L={auto:'自動',v:'左右（本のように立てる�
 (async()=>{
  $('keep').checked=ls.get('pp-keep',true);foldPref=ls.get('pp-fold','auto');
  setShuf(ls.get('pp-shuf',false),true);setRep(ls.get('pp-rep','all'));setSpd(ls.get('pp-spd',1));setRad(ls.get('pp-rad',false));
- layout();render();setNow();playState();
+ layout();render();setNow();playState();showSyncInfo();
  db=await openDB();const rows=db?await op('readonly',s=>s.getAll()):null;
  if(Array.isArray(rows)&&rows.length){tracks=rows.map(r=>({...r}));sorted();
   for(const t of tracks){t.name=pretty(t.name);if(!t.art||t.gen||/^hsl/.test(t.col||'')){const g=genArt(t.name);t.art=g.art;t.col=g.col;t.gen=1}}
