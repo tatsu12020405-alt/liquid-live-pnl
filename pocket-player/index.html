@@ -322,7 +322,7 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 /* Liquid Glass: 背景の光の玉と、触れた位置に光るハイライト */
 document.querySelectorAll('.bgl').forEach(b=>b.insertAdjacentHTML('beforeend','<i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>'));
 /* 自動アップデート: ホーム画面アプリが古いまま眠っていても、開いたときに新しい版があれば更新する */
-const APP_VER='2026-12-08d';
+const APP_VER='2026-12-08e';
 async function checkUpdate(){if(!document.querySelector('link[rel=manifest]'))return;try{
  const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=/APP_VER='([^']+)'/.exec(await r.text());
  if(m&&m[1]!==APP_VER){if(curId)ls.set('pp-last',{id:curId,t:au.currentTime||0});
@@ -548,16 +548,7 @@ async function recover(play){const t=cur();if(!t||recovering>1)return toast('こ
 function startAll(sh){if(!tracks.length)return addMenu();curId=null;setShuf(sh,true);load(order[0],true);if(mode==='narrow')openNP()}
 
 /* add */
-function addMenu(){sheet('mp4などの動画・音声ファイルを追加',[{label:'YouTubeから追加',fn:ytAdd},{label:'ファイルを選ぶ',fn:()=>$('fFiles').click()},{label:'フォルダごと選ぶ',fn:()=>$('fDir').click()}])}
-/* YouTubeから追加: iPhoneのショートカット「SW-DLT」（a-Shell + yt-dlp）で保存し、戻ってきたらファイルとして追加 */
-const YT=/^https:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//i;let ytWait=false;
-function runSWDLT(){ytWait=true;location.href='shortcuts://run-shortcut?name='+encodeURIComponent('SW-DLT')}
-async function ytAdd(){let u='';try{u=(await navigator.clipboard.readText()).trim()}catch(e){}
- const m=/https?:\/\/\S+/.exec(u);u=m?m[0]:'';
- if(YT.test(u))sheet('コピーしたYouTube動画を保存します',[{label:'SW-DLTで保存する',fn:runSWDLT}]);
- else sheet('YouTubeアプリで「共有」→「リンクをコピー」してから、もう一度押してください',[{label:'SW-DLTをそのまま開く',fn:runSWDLT}])}
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!ytWait)return;ytWait=false;
- setTimeout(()=>sheet('保存できたら、ファイルアプリに保存したmp4を選んでください',[{label:'保存したファイルを選ぶ',fn:()=>$('fFiles').click()}]),400)});
+function addMenu(){sheet('mp4などの動画・音声ファイルを追加',[{label:'ファイルを選ぶ',fn:()=>$('fFiles').click()},{label:'フォルダごと選ぶ',fn:()=>$('fDir').click()}])}
 async function addFiles(list){
  const files=[...list].filter(f=>EXT.test(f.name)||/^(video|audio)\//.test(f.type));
  if(!files.length)return toast('再生できるファイルがありません');
