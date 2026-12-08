@@ -152,14 +152,25 @@ h1{font-size:34px;font-weight:700;margin:0 0 14px;line-height:1.15;letter-spacin
 .cf{position:relative;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:14px calc(50% - var(--cw)/2) 18px;margin:0 -20px;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex:none}
 .cf::-webkit-scrollbar{display:none}
 .card{flex:none;width:var(--cw);scroll-snap-align:center;cursor:pointer;will-change:transform;transform-origin:50% 55%;position:relative}
-.aw{position:relative;aspect-ratio:1;display:grid;place-items:center}
-.aw img{width:100%;aspect-ratio:1;border-radius:22px;object-fit:cover;display:block;pointer-events:none;box-shadow:0 24px 48px -20px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.18);transition:width .5s cubic-bezier(.34,1.4,.64,1),border-radius .5s;animation:drift 24s linear infinite;animation-play-state:paused}
+.aw{position:relative;aspect-ratio:1;display:grid;place-items:center;border-radius:30px;padding:9px;transition:border-radius .5s;
+ background:linear-gradient(150deg,rgba(255,255,255,.20),rgba(255,255,255,.05) 42%,rgba(255,255,255,.03) 60%,rgba(255,255,255,.10));
+ -webkit-backdrop-filter:blur(20px) saturate(1.25);backdrop-filter:blur(20px) saturate(1.25);
+ box-shadow:inset 0 0 0 .6px rgba(255,255,255,.38),inset 0 1.5px 1px rgba(255,255,255,.4),inset 0 -2px 5px rgba(0,0,0,.18),0 34px 60px -26px rgba(0,0,0,.6)}
+.aw::after{content:"";position:absolute;inset:9px;border-radius:21px;pointer-events:none;z-index:2;transition:border-radius .5s,inset .5s;
+ background:linear-gradient(122deg,rgba(255,255,255,.30) 0,rgba(255,255,255,.07) 26%,transparent 40%,transparent 68%,rgba(255,255,255,.06) 84%,rgba(255,255,255,.14) 100%),
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+ mix-blend-mode:soft-light;opacity:.9;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.25),inset 0 0 24px rgba(255,255,255,.08)}
+.card:not(.mid) .aw::after{opacity:.6}
+.aw img{width:100%;aspect-ratio:1;border-radius:21px;object-fit:cover;display:block;pointer-events:none;opacity:.94;box-shadow:0 6px 18px -8px rgba(0,0,0,.35);transition:width .5s cubic-bezier(.34,1.4,.64,1),border-radius .5s;animation:drift 24s linear infinite;animation-play-state:paused}
 .aw canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .4s}
 #np.rad .aw img{width:66%;border-radius:50%}
+.card.gen .aw img{opacity:.62}
+#np.rad .aw{border-radius:50%}
+#np.rad .aw::after{inset:17%;border-radius:50%}
 #np.rad .aw canvas{opacity:1}
 #np:not(.rad) .aw img{animation:none}
 .playing #np.rad .card.mid .aw img{animation-play-state:running}
-.fav{position:absolute;right:12px;bottom:12px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;opacity:0;transition:opacity .3s,transform .45s cubic-bezier(.34,1.56,.64,1);z-index:3}
+.fav{position:absolute;right:18px;bottom:18px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;opacity:0;transition:opacity .3s,transform .45s cubic-bezier(.34,1.56,.64,1);z-index:3}
 .card.mid .fav{opacity:1}
 #np.rad .fav{right:4%;bottom:4%}
 .fav svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.8}
@@ -419,7 +430,7 @@ let cfLock=false,cfT=0,cfRaf=0,cfUser=false;
 ['touchstart','pointerdown','wheel'].forEach(ev=>cf.addEventListener(ev,()=>{cfUser=true},{passive:true}));
 function renderCF(){cfDirty=false;
  if(!tracks.length){cf.innerHTML='<div class="empty-cf" style="width:var(--cw)">曲がありません</div>';return}
- cf.innerHTML=order.map(id=>{const t=tracks.find(x=>x.id===id);return t?`<div class="card" data-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.name)}"><div class="aw"><img src="${esc(t.art||'')}" alt="" draggable="false"><button class="fav glass${t.fav?' on':''}" aria-label="お気に入り"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.6 0 5.8 3.5 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg></button></div></div>`:''}).join('');
+ cf.innerHTML=order.map(id=>{const t=tracks.find(x=>x.id===id);return t?`<div class="card${t.gen?' gen':''}" data-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.name)}"><div class="aw"><img src="${esc(t.art||'')}" alt="" draggable="false"><button class="fav glass${t.fav?' on':''}" aria-label="お気に入り"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.6 0 5.8 3.5 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg></button></div></div>`:''}).join('');
  requestAnimationFrame(()=>{centerCur(false);cfFx()})}
 function cardOf(id){for(const el of cf.children)if(el.dataset.id===id)return el;return null}
 function centerCur(smooth){const el=cardOf(curId)||cf.children[0];if(!el||!el.dataset||!el.dataset.id)return;cfLock=true;
