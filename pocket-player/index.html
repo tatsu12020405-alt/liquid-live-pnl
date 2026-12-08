@@ -301,7 +301,7 @@ h1{font-size:34px;font-weight:700;margin:0 0 14px;line-height:1.15;letter-spacin
 </style>
 <style>
 /* 90度モード: 上=レコード本棚 / 下=ターンテーブルと水面（折り目に合わせて回転） */
-#turn{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;z-index:12;display:none;background:#020305;overflow:hidden;touch-action:none}
+#turn{position:absolute;left:0;top:0;width:100vw;height:100vh;height:100lvh;z-index:12;display:none;background:#020305;overflow:hidden;touch-action:none}
 .m-h #turn{display:block}.m-h #np{display:none}
 #tbox{position:absolute;left:0;top:0;transform-origin:50% 50%}
 #tbox canvas{position:absolute;left:0;display:block}
@@ -353,7 +353,7 @@ function toast(m,imp){if(!imp)return;const t=$('toast');t.textContent=m;t.classL
 /* Liquid Glass: 背景の光の玉と、触れた位置に光るハイライト */
 document.querySelectorAll('.bgl').forEach(b=>b.insertAdjacentHTML('beforeend','<i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>'));
 /* 自動アップデート: ホーム画面アプリが古いまま眠っていても、開いたときに新しい版があれば更新する */
-const APP_VER='2026-12-08j';
+const APP_VER='2026-12-08k';
 async function checkUpdate(){if(!document.querySelector('link[rel=manifest]'))return;try{
  const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=/APP_VER='([^']+)'/.exec(await r.text());
  if(m&&m[1]!==APP_VER){if(curId)ls.set('pp-last',{id:curId,t:au.currentTime||0});
@@ -674,10 +674,10 @@ const rgbOf=t=>colRGB(t&&t.col);
 function makeNoise(a){const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d'),d=x.createImageData(160,160);for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=a}x.putImageData(d,0,0);return c}
 function fit2(c){const d=Math.min(2,devicePixelRatio||1),w=Math.round(c.offsetWidth*d),h=Math.round(c.offsetHeight*d);if(c.width!==w||c.height!==h){c.width=w;c.height=h}return{w,h,d}}
 /* 折り目に合わせた配置: 縦長なら上下で分割、横長（Duoを開いた向き）なら折り目は縦なので90°回して表示 */
-function turnLayout(){const rr=$('turn').getBoundingClientRect(),vw=Math.max(rr.width,innerWidth),vh=Math.max(rr.height,innerHeight,document.documentElement.clientHeight),
- s1=Math.min(screen.width,screen.height),s2=Math.max(screen.width,screen.height),portrait=vh>=vw,
- W=portrait?Math.max(vw,Math.abs(s1-vw)<40?s1:vw):Math.max(vw,Math.abs(s2-vw)<40?s2:vw),H=portrait?Math.max(vh,Math.abs(s1-vw)<40?s2:vh):Math.max(vh,Math.abs(s2-vw)<40?s1:vh);
- $('turn').style.height=H+'px';$('turn').style.width=W+'px';
+function turnLayout(){const de=document.documentElement,vw=Math.max(de.clientWidth||0,innerWidth),vh=Math.max(innerHeight,de.clientHeight||0),
+ s1=Math.min(screen.width,screen.height),s2=Math.max(screen.width,screen.height),portrait=vh>=vw,full=portrait?s2:s1,
+ W=vw,H=(full>vh&&full-vh<160)?full:vh;
+ Object.assign($('turn').style,{width:W+'px',height:H+'px'});de.style.overflow='hidden';document.body.style.overflow='hidden';document.body.style.height=H+'px';de.style.height=H+'px';scrollTo(0,0);
  const hg=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hinge'))||0,land=W>H;
  BW=land?H:W;BH=land?W:H;TH=Math.round((BH-hg)/2);WH=BH-TH-hg;
  Object.assign(tbox.style,{width:BW+'px',height:BH+'px',left:(W-BW)/2+'px',top:(H-BH)/2+'px',transform:land?`rotate(${tRot}deg)`:'none'});
@@ -811,7 +811,7 @@ function layout(){
  if(foldPref==='off')m='flat';else if(foldPref==='v'||foldPref==='h')m=foldPref;
  if(m==='flat')m=innerWidth>=760&&innerHeight>=420?'wide':'narrow';
  document.documentElement.style.setProperty('--hinge',Math.max(0,hinge)+'px');
- if(m!==mode){B.classList.remove('m-'+mode);B.classList.add('m-'+m);if(m!=='narrow')np.classList.remove('open');mode=m;if(m==='h'){turnLayout();$('tHint').style.opacity='1';setTimeout(hideHint,7000);$('tShuf').classList.toggle('on',shuffle)}requestAnimationFrame(()=>{centerCur(false);cfFx()})}
+ if(m!==mode){if(mode==='h'&&m!=='h'){const de=document.documentElement;de.style.overflow='';de.style.height='';document.body.style.overflow='';document.body.style.height=''}B.classList.remove('m-'+mode);B.classList.add('m-'+m);if(m!=='narrow')np.classList.remove('open');mode=m;if(m==='h'){turnLayout();$('tHint').style.opacity='1';setTimeout(hideHint,7000);$('tShuf').classList.toggle('on',shuffle)}requestAnimationFrame(()=>{centerCur(false);cfFx()})}
 }
 addEventListener('resize',layout);addEventListener('orientationchange',()=>setTimeout(layout,200));
 try{navigator.devicePosture&&navigator.devicePosture.addEventListener('change',layout)}catch(e){}
