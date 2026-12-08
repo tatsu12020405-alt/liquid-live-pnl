@@ -46,11 +46,13 @@ button.glass:active,[role=button].glass:active,.pill:active{background:rgba(255,
 .playing .bgl img{animation-play-state:running}
 .bgl::after{content:"";position:absolute;inset:0;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 @keyframes drift{to{transform:rotate(360deg)}}
+.lay{position:absolute;inset:0;opacity:0;transition:opacity 1.4s cubic-bezier(.4,0,.2,1)}
+.lay.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body class="m-narrow">
-<div class="bgl" id="appbg" style="position:fixed;z-index:-1"><span style="position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(10,8,20,.15),rgba(10,8,20,.45))"></span><img id="ab1" src="" alt=""><img id="ab2" src="" alt=""></div>
+<div class="bgl" id="appbg" style="position:fixed;z-index:-1"><span style="position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(10,8,20,.15),rgba(10,8,20,.45))"></span><div class="lay"><img src="" alt=""><img src="" alt=""></div><div class="lay"><img src="" alt=""><img src="" alt=""></div></div>
 
 <style>
 #lib{padding:calc(env(safe-area-inset-top) + 6px) 0 calc(112px + env(safe-area-inset-bottom));max-width:760px}
@@ -206,7 +208,7 @@ h1{font-size:34px;font-weight:700;margin:0 0 14px;line-height:1.15;letter-spacin
 @media (max-height:720px){#np{--cw:min(64vw,38vh)}.ctl{padding:6px 4px 8px}.meta h2{font-size:21px}}
 </style>
 <section id="np" aria-label="再生中">
- <div class="bgl"><img id="bg1" src="" alt=""><img id="bg2" src="" alt=""></div>
+ <div class="bgl"><div class="lay"><img src="" alt=""><img src="" alt=""></div><div class="lay"><img src="" alt=""><img src="" alt=""></div></div>
  <div class="panel" id="panel">
   <div class="head">
    <button id="bClose" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M5.6 8.6 12 15l6.4-6.4L17 7.2l-5 5-5-5z"/></svg></button>
@@ -448,9 +450,16 @@ function renderQ(){
  $('ql').innerHTML=ids.map(id=>{const t=tracks.find(x=>x.id===id);return t?`<li data-id="${esc(t.id)}" class="${t.id===curId?'cur':''}"><img src="${esc(t.art||'')}" alt=""><span><b>${esc(t.name)}</b><small>${t.dur?esc(fmt(t.dur)):''}</small></span></li>`:''}).join('');
  $('qn').textContent=tracks.length+'曲';
 }
+/* 背景をなめらかに切り替え（クロスフェード） */
+let bgNow=null;
+function setBg(a){if(a===bgNow)return;bgNow=a;
+ document.querySelectorAll('.bgl').forEach(b=>{const ls2=b.querySelectorAll('.lay');if(ls2.length<2)return;const on=b.querySelector('.lay.on'),nx=on===ls2[0]?ls2[1]:ls2[0];
+  const ims=nx.querySelectorAll('img');ims.forEach(im=>im.src=a);
+  const go=()=>{if(bgNow!==a)return;nx.classList.add('on');if(on)on.classList.remove('on')};
+  if(!a)return go();const d=ims[0].decode?ims[0].decode().catch(()=>{}):Promise.resolve();d.then(()=>requestAnimationFrame(go))})}
 function setNow(){
  const t=cur(),a=t&&t.art||'';
- for(const id of ['bg1','bg2','ab1','ab2'])$(id).src=a;
+ setBg(a);
  $('ttl').textContent=t?t.name:'曲が選ばれていません';$('sub').textContent=t?`${order.indexOf(t.id)+1} / ${tracks.length} 曲目${t.dur?' · '+fmt(t.dur):''}`:'ライブラリから曲を選んでください';
  $('mArt').src=a;$('mTtl').textContent=t?t.name:'';$('mSub').textContent=t&&t.dur?fmt(t.dur):'';$('mini').classList.toggle('show',!!t);vizMsg();
  for(const el of cf.children)if(el.dataset.id){const tt=tracks.find(x=>x.id===el.dataset.id);if(tt){const im=el.querySelector('img');if(im.getAttribute('src')!==tt.art)im.src=tt.art}}
