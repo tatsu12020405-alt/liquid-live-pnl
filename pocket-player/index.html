@@ -430,10 +430,10 @@ function placeSlime(){const m=cf.querySelector('.card.mid .aw');if(!m)return fal
  const sz=Math.round(r.width*2.2),l=Math.round(r.left-pa.left+r.width/2-sz/2),t=Math.round(r.top-pa.top+r.height/2-sz/2);
  if(slime._k!==sz+','+l+','+t){slime._k=sz+','+l+','+t;slime.style.width=sz+'px';slime.style.height=sz+'px';slime.style.transform=`translate(${l}px,${t}px)`}return true}
 function drawSlime(c,dt){const{w,h,d}=fitCanvas(c);const x=c.getContext('2d');x.clearRect(0,0,w,h);if(!w)return;slT+=dt*(au.paused?.4:1.4);
- const cx=w/2,cy=h/2,R0=w*.255,half=SP2/2;let bass=0;for(let b=0;b<6;b++)bass+=disp[b];bass/=6;
+ const cx=w/2,cy=h/2,R0=w*.215,half=SP2/2;let bass=0;for(let b=0;b<6;b++)bass+=disp[b];bass/=6;
  for(let i=0;i<SP2;i++){const k=i<half?i:SP2-1-i,v=disp[Math.min(NB-1,Math.floor(k*NB/half))];
   const wob=Math.sin(i/SP2*Math.PI*6+slT*1.7)*.025+Math.sin(i/SP2*Math.PI*4-slT*1.1)*.03;
-  const target=Math.min(w*.47,R0*(1+v*.7+bass*.22+wob));slR[i]+=(target-slR[i])*(target>slR[i]?.35:.12)}
+  const target=Math.min(w*.4,R0*(1+v*.5+bass*.16+wob));slR[i]+=(target-slR[i])*(target>slR[i]?.35:.12)}
  const pts=[];for(let i=0;i<SP2;i++){const a=-Math.PI/2+i/SP2*Math.PI*2,r=(slR[(i+SP2-1)%SP2]+slR[i]*2+slR[(i+1)%SP2])/4;pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r])}
  const path=()=>{x.beginPath();const m0=[(pts[SP2-1][0]+pts[0][0])/2,(pts[SP2-1][1]+pts[0][1])/2];x.moveTo(m0[0],m0[1]);
   for(let i=0;i<SP2;i++){const p=pts[i],q=pts[(i+1)%SP2];x.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2)}x.closePath()};
