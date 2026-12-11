@@ -345,6 +345,49 @@ input,select{border-color:var(--gline)!important}
   body:not(.full) .eq .csig{position:relative;left:auto;right:auto;bottom:auto;margin:8px 12px 0;padding:10px 12px}
   body:not(.full) .csig .s1{font-size:19px}body:not(.full) .csig .s2{font-size:14px}body:not(.full) .csig .s3{font-size:13px}body:not(.full) .csig .s4{font-size:11.5px}
 }
+
+/* signal panel lives outside the chart card */
+.csig.out{position:relative!important;left:auto!important;right:auto!important;bottom:auto!important;margin:12px 0 0;padding:12px 14px;border-radius:24px}
+body.full .csig.out{display:none}
+
+/* ===== Liquid Glass: clear, refractive glass over slowly moving colour ===== */
+html{background:#04050b!important}
+body::before{inset:-30%!important;height:auto!important;filter:blur(40px) saturate(140%)!important;opacity:.9;
+  background:radial-gradient(28% 24% at 20% 20%,rgba(124,92,255,.55),transparent 70%),radial-gradient(26% 22% at 80% 18%,rgba(34,211,238,.45),transparent 70%),
+  radial-gradient(30% 26% at 70% 80%,rgba(46,230,166,.30),transparent 70%),radial-gradient(24% 22% at 22% 82%,rgba(244,114,182,.35),transparent 70%)!important;
+  animation:liquid 28s ease-in-out infinite alternate}
+@keyframes liquid{0%{transform:translate(0,0) rotate(0deg) scale(1)}33%{transform:translate(4%,-3%) rotate(8deg) scale(1.08)}66%{transform:translate(-3%,4%) rotate(-6deg) scale(.96)}100%{transform:translate(2%,2%) rotate(4deg) scale(1.05)}}
+.card,.glass,.mainc,.panel,.sheet .panel{
+  background:linear-gradient(135deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,.04) 38%,rgba(255,255,255,.02) 62%,rgba(255,255,255,.08) 100%)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(190%) brightness(1.08)!important;backdrop-filter:blur(22px) saturate(190%) brightness(1.08)!important;
+  border:1px solid rgba(255,255,255,.18)!important;border-radius:28px!important;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.12),inset 1px 0 0 rgba(255,255,255,.14),inset -1px 0 0 rgba(255,255,255,.06),
+    inset 0 0 22px rgba(255,255,255,.05),0 20px 50px -22px rgba(0,0,0,.85),0 2px 8px -2px rgba(0,0,0,.4)!important}
+/* specular highlight + edge refraction */
+.card::before,.mainc::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;
+  background:radial-gradient(120% 60% at 15% -10%,rgba(255,255,255,.28),transparent 45%),radial-gradient(80% 50% at 110% 120%,rgba(94,231,255,.14),transparent 55%),
+  linear-gradient(115deg,transparent 40%,rgba(255,255,255,.07) 48%,transparent 56%)!important;mix-blend-mode:screen}
+.card::after,.mainc::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;
+  background:linear-gradient(140deg,rgba(255,255,255,.7),rgba(255,255,255,.05) 30%,rgba(255,255,255,0) 60%,rgba(94,231,255,.35));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.mainc{position:relative}.mainc>*{position:relative;z-index:1}
+/* liquid capsules */
+.pill,.live,.chip,.dp,.ag .tg,.tg,.seg,.ivs,.chd button,.x,.note button,.rk,.ord,.fcb.off,.wled{
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04))!important;border:1px solid rgba(255,255,255,.2)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -1px 2px rgba(0,0,0,.25),0 4px 12px -6px rgba(0,0,0,.6)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%)}
+.ivs button.on,.seg button.on,.pills .b,.fcb:not(.off),.btn.pri,.go{
+  background:linear-gradient(180deg,rgba(150,130,255,.95),rgba(80,190,255,.85))!important;color:#fff!important;border:1px solid rgba(255,255,255,.45)!important;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.7),inset 0 -2px 4px rgba(20,10,80,.35),0 6px 18px -6px rgba(110,140,255,.8)!important;text-shadow:0 1px 1px rgba(0,0,0,.25)}
+.wr,.mc{background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.03))!important;border:1px solid rgba(255,255,255,.14)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28)!important}
+.mc{border-radius:12px!important}.wr{border-radius:18px!important}
+.mc.up{background:linear-gradient(160deg,rgba(46,230,166,.32),rgba(46,230,166,.08))!important}.mc.dn{background:linear-gradient(160deg,rgba(255,77,109,.32),rgba(255,77,109,.08))!important}
+.mc.soon{background:linear-gradient(160deg,rgba(124,92,255,.36),rgba(34,211,238,.1))!important}
+.logo{border-radius:16px!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.7),0 8px 24px -8px rgba(124,92,255,.8)!important}
+.bal{text-shadow:0 0 30px rgba(94,231,255,.25)}
+.card.taxbar::after{padding:0!important;-webkit-mask:none!important;mask:none!important;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.08) 50%,transparent 70%)!important}
+@media(prefers-reduced-motion:reduce){body::before{animation:none!important}}
 </style>
 </head>
 <body>
@@ -384,11 +427,12 @@ input,select{border-color:var(--gline)!important}
 
   <div class="chd hide" id="chd"><div class="r1"><button type="button" id="back" aria-label="資産グラフに戻る">‹ 資産</button><b id="ccoin"></b><span class="lv"><i></i><span id="lvl">5m LIVE</span></span><span id="ohlc"></span></div>
     <div class="r2"><span class="ivs" id="ivs"><button type="button" data-iv="1m">1m</button><button type="button" data-iv="5m" class="on">5m</button><button type="button" data-iv="15m">15m</button><button type="button" data-iv="1h">1h</button><button type="button" data-iv="4h">4h</button></span><button type="button" class="fcb" id="fcb" aria-pressed="true">予測</button><button type="button" id="live" class="hide">最新へ ›</button><button type="button" id="full">⤢ 拡大</button></div></div>
-  <div class="eq"><svg id="eq"></svg><canvas id="cv" class="hide" aria-label="チャート：ドラッグで移動、ピンチで拡大縮小、右端の価格目盛りを上下ドラッグで縦に伸縮、ダブルタップで元に戻す"></canvas><div class="cbadge hide" id="cbadge"></div><div class="csig hide" id="csig"></div></div>
+  <div class="eq"><svg id="eq"></svg><canvas id="cv" class="hide" aria-label="チャート：ドラッグで移動、ピンチで拡大縮小、右端の価格目盛りを上下ドラッグで縦に伸縮、ダブルタップで元に戻す"></canvas><div class="cbadge hide" id="cbadge"></div></div>
   <div class="eqx" id="eqx"><span id="x0">--:--</span><span><em>—</em> value &nbsp; <em>--</em> put in · 水色=予測</span><span id="x1">--:--</span></div>
 
   <div id="note" class="card note hide"></div>
  </div>
+ <div class="card csig out hide" id="csig" aria-live="polite"></div>
  <div class="side">
 
   <button class="card taxbar" id="taxbar" type="button"><span class="tc"><small id="trl">今年の利益（確定）</small><b id="tr">—</b></span><span class="tc"><small>税金の目安 <span id="ty"></span></small><b id="tt" class="tax">—</b></span><span class="tc"><small>手元に残る</small><b id="tk">—</b></span><span class="arr">詳細<br>›</span></button>
@@ -1110,7 +1154,7 @@ function drawChart(){
   if(Z.off<1)for(const v of [pos?+pos.entryPx:0,...ords.map(o=>+o.triggerPx)])if(v&&v>lo-span*.8&&v<hi+span*.8){lo=Math.min(lo,v);hi=Math.max(hi,v)}
   const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
   {const mid=(hi+lo)/2+Z.yo,half=(hi-lo)/2/Z.ys;lo=mid-half;hi=mid+half}
-  const R=W<480?56:68,VH=H*.13,PH=H-VH-16,MH=PH*.3,cw=(W-R-6)/(n+FUT),futW=FUT*cw,fcw=cw,x0=6+(n-C.length)*cw,y=v=>(hi-v)/(hi-lo)*PH+4;
+  const R=W<480?56:68,VH=H*.13,PH=H-VH-16,MH=PH*.9,cw=(W-R-6)/(n+FUT),futW=FUT*cw,fcw=cw,x0=6+(n-C.length)*cw,y=v=>(hi-v)/(hi-lo)*PH+4;
   S.geo={cw,R,PH,lo,hi,W};
   /* backdrop */
   const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'rgba(255,255,255,.04)');bg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=bg;g.fillRect(0,0,W,H);
@@ -1135,15 +1179,14 @@ function drawChart(){
     const off=all.length-Math.round(Z.off)-C.length,idx=[];for(let i=0;i<C.length;i++)idx.push([off+i,x0+i*cw+cw/2,0]);
     if(GH.length){const xN=x0+(C.length-1)*cw+cw/2;GH.forEach((q,j)=>idx.push([all.length+j,xN+(j+1)*cw,1]))}
     let mx=1e-12;for(const [i] of idx){mx=Math.max(mx,Math.abs(m[i]),Math.abs(sg[i]),Math.abs(hs[i]))}
-    const top=PH-MH-10,mid=top+MH/2,yy=v=>mid-v/mx*(MH/2-3);
-    g.fillStyle='rgba(7,8,13,.35)';g.fillRect(0,top,W-R,MH);g.strokeStyle='rgba(255,255,255,.14)';g.setLineDash([2,3]);g.beginPath();g.moveTo(0,mid);g.lineTo(W-R,mid);g.stroke();g.setLineDash([]);
-    const bw=Math.max(1,cw*.6);for(const [i,x,f_] of idx){const v=hs[i];g.globalAlpha=f_?.25:.5;g.fillStyle=v>=0?(v>=hs[i-1]?'#2ee6a6':'#1d8f6c'):(v<=hs[i-1]?'#ff4d6d':'#a8344d');const a=yy(Math.max(v,0)),b=yy(Math.min(v,0));g.fillRect(x-bw/2,a,bw,Math.max(1,b-a))}g.globalAlpha=1;
-    const line=(arr,col,from,to)=>{g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();for(let k=from;k<to;k++){const [i,x]=idx[k];k===from?g.moveTo(x,yy(arr[i])):g.lineTo(x,yy(arr[i]))}g.stroke();g.lineWidth=1};
+    const top=4+PH*.05,mid=top+MH/2,yy=v=>mid-v/mx*(MH/2-3);
+    g.strokeStyle='rgba(94,231,255,.18)';g.setLineDash([2,4]);g.beginPath();g.moveTo(0,mid);g.lineTo(W-R,mid);g.stroke();g.setLineDash([]);
+    const bw=Math.max(1,cw*.6);for(const [i,x,f_] of idx){const v=hs[i];g.globalAlpha=f_?.12:.22;g.fillStyle=v>=0?(v>=hs[i-1]?'#2ee6a6':'#1d8f6c'):(v<=hs[i-1]?'#ff4d6d':'#a8344d');const a=yy(Math.max(v,0)),b=yy(Math.min(v,0));g.fillRect(x-bw/2,a,bw,Math.max(1,b-a))}g.globalAlpha=1;
+    const line=(arr,col,from,to)=>{g.strokeStyle=col;g.lineWidth=1.8;g.globalAlpha=.85;g.beginPath();for(let k=from;k<to;k++){const [i,x]=idx[k];k===from?g.moveTo(x,yy(arr[i])):g.lineTo(x,yy(arr[i]))}g.stroke();g.lineWidth=1;g.globalAlpha=1};
     const nr=C.length;line(m,'#5ee7ff',0,nr);line(sg,'#c084fc',0,nr);if(GH.length){g.setLineDash([3,3]);g.globalAlpha=.6;line(m,'#5ee7ff',nr-1,idx.length);line(sg,'#c084fc',nr-1,idx.length);g.setLineDash([]);g.globalAlpha=1}
     /* golden / dead crosses */
     g.font='800 8.5px Inter';for(let k=1;k<nr;k++){const [i,x]=idx[k],a=m[i]-sg[i],b=m[i-1]-sg[i-1];if(a>0&&b<=0||a<0&&b>=0){const up=a>0;g.fillStyle=up?'#2ee6a6':'#ff4d6d';g.beginPath();g.arc(x,yy(m[i]),2.6,0,7);g.fill()}}
-    const L=idx[nr-1][0];g.font='700 9.5px JetBrains Mono';g.fillStyle='rgba(7,8,13,.82)';g.fillRect(2,top+1,214,14);g.fillStyle='#a3acc2';g.fillText('MACD 12,26,9',6,top+11);
-    g.fillStyle='#5ee7ff';g.fillText('━ MACD',96,top+11);g.fillStyle='#c084fc';g.fillText('━ シグナル',150,top+11);
+    const L=idx[nr-1][0];{const ly=PH-10;g.font='700 9.5px JetBrains Mono';g.fillStyle='rgba(7,8,13,.6)';g.fillRect(2,ly-11,214,14);g.fillStyle='#a3acc2';g.fillText('MACD 12,26,9',6,ly);g.fillStyle='#5ee7ff';g.fillText('━ MACD',96,ly);g.fillStyle='#c084fc';g.fillText('━ シグナル',150,ly)}
     }
   const hline=(v,col,txt,left)=>{const yy=y(v);if(yy<2||yy>PH+4)return;g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
     g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=left?8:W-R-futW-tw-4;g.fillStyle='#07080d';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
@@ -1171,7 +1214,7 @@ function drawChart(){
         g.fillStyle=ok?'#5ee7ff':'#2b3042';g.beginPath();g.arc(x,PH-2,Math.max(1.6,Math.min(3,cw*.3)),0,7);g.fill()};
       if(F.chk)for(const [t,v] of F.chk)if(Math.abs(v.p-.5)>=.03)mark(t,v.ok,v.p);
       if(F.log)for(const e of F.log){if(F.chk&&F.chk.has(e.t)||Math.abs(e.p-.5)<.03)continue;const i=tIdx.get(e.t);if(i==null||i+4>=all.length)continue;const r=all[i+4].c-all[i].c;if(r)mark(e.t,(e.p>=.5)===(r>0),e.p)}
-      if(n){g.fillStyle='#a3acc2';g.font='600 9px JetBrains Mono';g.fillText('答え合わせ',xN+cw/2+4,38);g.fillText(`${Math.round(hit/n*100)}%`,xN+cw/2+4,50);g.fillStyle='#6b7389';g.font='600 9px Inter';g.fillText('下の点：水色=予測当たり 灰=外れ',x0+4,PH-8)}}}
+      if(n){g.fillStyle='#a3acc2';g.font='600 9px JetBrains Mono';g.fillText('答え合わせ',xN+cw/2+4,38);g.fillText(`${Math.round(hit/n*100)}%`,xN+cw/2+4,50);g.fillStyle='#6b7389';g.font='600 9px Inter';g.fillText('下の点：水色=予測当たり 灰=外れ',x0+4,PH-28)}}}
     GH.forEach((q,j)=>{const x=xN+(j+1)*cw,u=q.c>=q.o,col=u?'#5ee7ff':'#c084fc';
       g.globalAlpha=Math.max(.45,1-j*.07);g.strokeStyle=g.fillStyle=col;g.beginPath();g.moveTo(x,y(q.h));g.lineTo(x,y(q.l));g.stroke();
       const t=Math.min(y(q.o),y(q.c)),hh=Math.max(1,Math.abs(y(q.o)-y(q.c)));if(g.roundRect&&bw>4){g.beginPath();g.roundRect(x-bw/2,t,bw,hh,1.5);g.fill()}else g.fillRect(x-bw/2,t,bw,hh);g.globalAlpha=1;
