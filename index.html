@@ -351,10 +351,10 @@ input,select{border-color:var(--gline)!important}
 body.full .csig.out{display:none}
 
 /* ===== Liquid Glass: clear, refractive glass over slowly moving colour ===== */
-html{background:#04050b!important}
-body::before{inset:-30%!important;height:auto!important;filter:blur(40px) saturate(140%)!important;opacity:.9;
-  background:radial-gradient(28% 24% at 20% 20%,rgba(124,92,255,.55),transparent 70%),radial-gradient(26% 22% at 80% 18%,rgba(34,211,238,.45),transparent 70%),
-  radial-gradient(30% 26% at 70% 80%,rgba(46,230,166,.30),transparent 70%),radial-gradient(24% 22% at 22% 82%,rgba(244,114,182,.35),transparent 70%)!important;
+html{background:linear-gradient(180deg,#0d0f13,#08090c)!important}
+body::before{inset:-30%!important;height:auto!important;filter:blur(60px) saturate(70%)!important;opacity:1;
+  background:radial-gradient(34% 28% at 22% 18%,rgba(120,138,170,.32),transparent 70%),radial-gradient(30% 26% at 82% 22%,rgba(170,180,196,.16),transparent 70%),
+  radial-gradient(36% 30% at 70% 82%,rgba(60,92,104,.30),transparent 70%),radial-gradient(28% 24% at 18% 84%,rgba(110,98,112,.20),transparent 70%)!important;
   animation:liquid 28s ease-in-out infinite alternate}
 @keyframes liquid{0%{transform:translate(0,0) rotate(0deg) scale(1)}33%{transform:translate(4%,-3%) rotate(8deg) scale(1.08)}66%{transform:translate(-3%,4%) rotate(-6deg) scale(.96)}100%{transform:translate(2%,2%) rotate(4deg) scale(1.05)}}
 .card,.glass,.mainc,.panel,.sheet .panel{
