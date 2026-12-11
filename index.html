@@ -314,6 +314,17 @@ h1,.top h1,.hd h2{letter-spacing:-.01em}
 .pb i{background:linear-gradient(90deg,#6d5dfc,#c4b5fd,#6d5dfc)!important}
 input,select{border-color:var(--gline)!important}
 .fcb{font:700 12px Inter;color:#fff;background:linear-gradient(160deg,#7c5cff,#22d3ee);border:0;border-radius:99px;padding:5px 11px;margin-left:6px;cursor:pointer}.fcb.off{background:rgba(255,255,255,.06);color:var(--mute);border:1px solid var(--gline)}
+
+#wl:has(.mxr){grid-template-columns:1fr;gap:6px}
+.wr.mxr{display:grid;grid-template-columns:56px 1fr 1fr;align-items:center;gap:8px;padding:8px 10px;min-height:0;text-align:left}
+.wr.mxr b{font-size:15px}
+.mc{display:flex;flex-direction:column;gap:1px;min-width:0;padding:4px 7px;border-radius:9px;background:rgba(255,255,255,.04)}
+.mc i{font:700 10px Inter;font-style:normal;color:var(--mute)}.mc em{font:800 13px Inter;font-style:normal;white-space:nowrap}.mc small{font:600 11px Inter;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc.up{background:rgba(46,230,166,.16)}.mc.up em{color:#7dffd0}.mc.dn{background:rgba(255,77,109,.16)}.mc.dn em{color:#ff9aac}
+.mc.soon{background:rgba(124,92,255,.18)}.mc.soon small{color:#c4b5fd;font-weight:800}
+.mxl{display:grid;grid-template-columns:52px 1fr;gap:8px;padding:7px 0;border-top:1px solid rgba(255,255,255,.08)}.mxl>b{font:800 13px Inter;color:var(--mute);padding-top:2px}
+.mxl .m1{font:700 14px Inter}.mxl .m2{font:600 12.5px Inter;color:var(--ink);margin-top:2px}.mxl .m3{font:600 12.5px Inter;color:var(--mute);margin-top:2px}
+.mxl.up .m2{color:#7dffd0}.mxl.dn .m2{color:#ff9aac}.mxl.soon .m3 b{text-decoration:underline}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 
 /* phones: scrollable page, nothing squeezed — chart gets real height and the signal panel sits under it */
@@ -383,7 +394,7 @@ input,select{border-color:var(--gline)!important}
   <button class="card taxbar" id="taxbar" type="button"><span class="tc"><small id="trl">今年の利益（確定）</small><b id="tr">—</b></span><span class="tc"><small>税金の目安 <span id="ty"></span></small><b id="tt" class="tax">—</b></span><span class="tc"><small>手元に残る</small><b id="tk">—</b></span><span class="arr">詳細<br>›</span></button>
 
   <section class="card wlc" aria-live="polite">
-    <div class="hd"><h2>エントリー監視</h2><span class="r"><i></i><span id="wlst">5分足</span><button type="button" class="wled" id="wled" aria-label="監視する銘柄を編集">編集</button></span></div>
+    <div class="hd"><h2>MACD交差</h2><span class="r"><i></i><span id="wlst">5分足</span><button type="button" class="wled" id="wled" aria-label="監視する銘柄を編集">編集</button></span></div>
     <div id="wl"></div>
   </section>
   <section class="card agc">
@@ -766,32 +777,51 @@ function trState(c){
   return Object.assign(base,{k:s>0?'hl':'hs',s:sd+'中',a:`${days}日目 ${gain>=0?'+':''}${(gain*100).toFixed(1)}%`,t:`${sd}で持つ（${days}日目）`});
 }
 let trQ=false;async function trTick(force){if(trQ)return;trQ=true;try{const cs=new Set(WL());positions().forEach(p=>cs.add(p.coin));if(S.view)cs.add(S.view);for(const c of cs)await trLoad(c,force)}finally{trQ=false}}
-setTimeout(()=>trTick(),2000);
 /* re-read just after each daily close (09:00 JST) and every 30 minutes */
-setTimeout(()=>{trTick(true);setInterval(()=>trTick(true),864e5)},864e5-Date.now()%864e5+3e4);
-setInterval(()=>trTick(),30*6e4);
+/* ---------- MACD cross watch: 1m and 5m, for the watchlist and the open chart ---------- */
+const MX={};window.__MX=MX;
+function macdArr(cl){const e=(a,n)=>{const o=new Float64Array(a.length),k=2/(n+1);let v=a[0];for(let i=0;i<a.length;i++){v=i?a[i]*k+v*(1-k):a[i];o[i]=v}return o};
+  const f=e(cl,12),s=e(cl,26),m=new Float64Array(cl.length);for(let i=0;i<cl.length;i++)m[i]=f[i]-s[i];const g=e(m,9),h=new Float64Array(cl.length);for(let i=0;i<cl.length;i++)h[i]=m[i]-g[i];return {m,g,h}}
+/* last cross and, if the gap is closing, roughly how many bars until the next one */
+function crossInfo(t,cl,ivm){const N=cl.length;if(N<60)return null;const {m,g,h}=macdArr(cl);
+  let li=-1;for(let i=N-1;i>0;i--){if((h[i]>0)!==(h[i-1]>0)){li=i;break}}
+  const last=li<0?null:{up:h[li]>0,t:t[li],ago:Math.max(0,Math.round((Date.now()-t[li])/6e4)),bars:N-1-li,above:m[li]>0};
+  const sl=(h[N-1]-h[N-4])/3,closing=h[N-1]*sl<0;let next=null;
+  if(closing){const bars=Math.abs(h[N-1]/sl);if(bars<=12)next={up:h[N-1]<0,bars,mins:Math.max(1,Math.round(bars*ivm/6e4))}}
+  const sc=Math.max(1e-12,...Array.from(h.slice(-60),Math.abs));
+  return {state:h[N-1]>0?1:-1,above:m[N-1]>0,last,next,str:Math.min(1,Math.abs(h[N-1])/sc)}}
+async function mxLoad(c){const X=MX[c]||(MX[c]={});if(X.busy)return;X.busy=true;
+  try{const n=Date.now();for(const [iv,ms] of [['1m',6e4],['5m',3e5]]){const raw=await info({type:'candleSnapshot',req:{coin:c,interval:iv,startTime:n-400*ms,endTime:n}});
+      X[iv]={t:raw.map(k=>k.t),c:raw.map(k=>+k.c),ms}}X.at=Date.now();X.err=null}catch(e){X.err=e.message}finally{X.busy=false;dirty()}}
+/* recompute with the live price as the close of the bar that is still forming */
+function mxState(c){const X=MX[c];if(!X||!X['1m'])return null;const out={},mid=+S.mids[c];
+  for(const iv of ['1m','5m']){const d=X[iv];if(!d||d.c.length<60){out[iv]=null;continue}const cl=d.c.slice(),t=d.t.slice(),cur=Math.floor(Date.now()/d.ms)*d.ms;
+    if(mid){if(t[t.length-1]===cur)cl[cl.length-1]=mid;else if(t[t.length-1]<cur){t.push(cur);cl.push(mid)}}out[iv]=crossInfo(t,cl,d.ms)}
+  return out}
+let mxQ=false;async function mxTick(){if(mxQ)return;mxQ=true;try{const cs=new Set(WL());if(S.view)cs.add(S.view);for(const c of cs){const X=MX[c];if(!X||Date.now()-(X.at||0)>(c===S.view?2e4:6e4))await mxLoad(c)}}finally{mxQ=false}}
+setTimeout(mxTick,1500);setInterval(mxTick,1e4);
+const crTxt=(ci,short)=>{if(!ci)return {a:'—',b:'',k:''};const L=ci.last;
+  const a=L?`${L.up?'▲GC':'▼DC'} ${L.ago<1?'今':L.ago<60?L.ago+'分前':Math.round(L.ago/60)+'時間前'}`:'交差なし';
+  const b=ci.next?`${ci.next.up?'▲GC':'▼DC'}まで約${ci.next.mins}分`:(ci.state>0?'上向き継続':'下向き継続');
+  return {a,b,k:L&&L.ago<=(short?2:6)?(L.up?'up':'dn'):ci.next&&ci.next.mins<=(short?3:10)?'soon':''}};
 S.wlPrev={};
 function renderWatch(){
   const el=$('wl');if(!el)return;const list=WL();let fired=[];
-  const html=list.map(c=>{const st=trState(c);if((st.k==='long'||st.k==='short')&&S.wlPrev[c]!==st.k)fired.push(cname(c)+' '+st.k.toUpperCase());S.wlPrev[c]=st.k;
-    return `<button type="button" class="wr ${st.k}${st.m?' mk':''}" data-c="${esc(c)}" aria-label="${esc(cname(c)+' '+st.t)}"><b>${esc(cname(c))}</b><span class="ws">${esc(st.s)}</span><span class="wa">${esc(st.a||'')}</span></button>`}).join('');
+  const html=list.map(c=>{const st=mxState(c);if(!st)return `<button type="button" class="wr load" data-c="${esc(c)}"><b>${esc(cname(c))}</b><span class="wa">読込中…</span></button>`;
+    const a=crTxt(st['1m'],1),b=crTxt(st['5m'],0),key=(st['1m']&&st['1m'].last&&st['1m'].last.t)+'|'+(st['5m']&&st['5m'].last&&st['5m'].last.t);
+    if(S.wlPrev[c]&&S.wlPrev[c]!==key&&(a.k==='up'||a.k==='dn'||b.k==='up'||b.k==='dn'))fired.push(cname(c)+' MACD交差');S.wlPrev[c]=key;
+    const cell=(lab,x)=>`<span class="mc ${x.k}"><i>${lab}</i><em>${esc(x.a)}</em><small>${esc(x.b)}</small></span>`;
+    return `<button type="button" class="wr mxr" data-c="${esc(c)}" aria-label="${esc(cname(c)+' 1分 '+a.a+' '+a.b+' 5分 '+b.a+' '+b.b)}"><b>${esc(cname(c))}</b>${cell('1分',a)}${cell('5分',b)}</button>`}).join('');
   if(el.innerHTML!==html)el.innerHTML=html;
-  const on=list.filter(c=>{const k=S.wlPrev[c];return k==='long'||k==='short'}).length;$('wlst').textContent=on?`${on}件 今日転換`:'日足・毎朝9時に判定';
-  if(fired.length){document.title='▶ '+fired.join(' / ');clearTimeout(S.wlT);S.wlT=setTimeout(()=>document.title='Liquid Bot Live',60000)}
+  $('wlst').textContent='GC=上抜け DC=下抜け';
+  if(fired.length){document.title='⚡ '+fired.join(' / ');clearTimeout(S.wlT);S.wlT=setTimeout(()=>document.title='Liquid Bot Live',60000)}
 }
 $('wl').addEventListener('click',e=>{const b=e.target.closest('.wr[data-c]');if(b)openChart(b.dataset.c)});
 $('wled').addEventListener('click',()=>{const v=prompt('監視する銘柄をカンマ区切りで（例：BTC,HYPE,ETH,SOL）',WL().join(','));if(v==null)return;
   const L=v.split(/[,\s、]+/).map(x=>x.trim()).filter(Boolean).map(x=>x.includes(':')?x:x.toUpperCase()).slice(0,8);if(!L.length)return;
-  store.set('lq_watch',JSON.stringify(L));syncSubs();trTick();renderWatch()});
-/* advice for a real position: compare it with the coin's trend */
-function exitAdvice(p){
-  const st=trState(p.coin);if(st.k==='load')return null;const s=+p.szi>0?1:-1,entry=+p.entryPx,cur=+S.mids[p.coin]||entry;
-  const liq=+p.liquidationPx,why=[],near=liq&&Math.abs(cur-liq)/cur<.03;if(near)why.push('清算まで3%以内');
-  const against=st.pos===-s;if(against)why.push('日足トレンドと逆向き');
-  /* the price where the trend would turn against this position at the next 09:00 check */
-  const stop=s>0?st.dnPx:st.upPx;
-  return {level:near||against?'cut':st.pos===s?'ok':'warn',why,stop,tp:null};
-}
+  store.set('lq_watch',JSON.stringify(L));syncSubs();mxTick();renderWatch()});
+/* buy/sell advice removed on request */
+function exitAdvice(p){return null}
 function renderAgents(){
   renderWatch();
   const A=agentList(),live=A.filter(a=>a.live).length;
@@ -962,7 +992,7 @@ async function openChart(c){
   if(S.view===c){closeChart();return}
   csub(false,S.view,S.iv);S.view=c;Object.assign(Z,{n:60,off:0,ys:1,yo:0});
   $('eq').classList.add('hide');$('cv').classList.remove('hide');$('cbadge').classList.remove('hide');$('csig').classList.remove('hide');$('chd').classList.remove('hide');$('eqx').classList.add('hide');
-  $('ccoin').textContent=cname(c)+'-PERP';markSel();trLoad(c);
+  $('ccoin').textContent=cname(c)+'-PERP';markSel();mxLoad(c);
   await loadCandles();csub(true,c,S.iv);syncSubs();loadOrders().then(drawChart);
 }
 function closeChart(){csub(false,S.view,S.iv);S.view=null;document.body.classList.remove('full');
@@ -1004,25 +1034,18 @@ function onCandle(d){if(d.s!==S.view||d.i!==S.iv)return;const k=mapK(d),L=S.cand
 }
 
 function sigBanner(){
-  const el=$('csig');if(!el)return;el.classList.remove('fire','gon','wait','cutting');
-  const c=S.view;if(!c)return;const st=trState(c),pct=v=>(v>=0?'+':'')+(v*100).toFixed(1)+'%';let h='';
-  if(st.k==='load'){el.classList.add('wait');el.innerHTML=`<div class="s1">数日トレンド</div><div class="s2 dim">${esc(st.t)}</div>`;return}
-  const L=st.pos>0,sd=L?'LONG（買い）':'SHORT（売り）';
-  if(st.k==='long'||st.k==='short'){el.classList.add('fire','gon');
-    h=`<div class="s1 ${L?'up':'dn'}">▶ 今日から：${sd}で持つ</div><div class="s2"><b class="mk">⚡ 成行でOK</b> <span class="dim">数日〜数週間持つ前提</span></div>`}
-  else if(st.k==='hl'||st.k==='hs'){el.classList.add('wait');
-    h=`<div class="s1 ${L?'up':'dn'}">● ${sd}が続いてる（${st.days}日目 ${pct(st.gain)}）</div><div class="s2 dim">今から乗るのもOK。転換日の値段 ${px(st.flip.px)}</div>`}
-  else if(st.k==='off'){el.classList.add('wait');h=`<div class="s1">■ この銘柄は使わない</div><div class="s2 dim">${esc(st.t)}</div>`}
-  else{el.classList.add('wait');h=`<div class="s1">■ 今：何も持たない</div><div class="s2 dim">${esc(st.t)}</div>`}
-  if(st.pos)h+=`<div class="s3">明日9時に <b class="${L?'dn':'up'}">${px(st.flipPx)}</b> より${L?'下':'上'}なら ${L?'SHORT':'LONG'}へ転換${st.willFlip?' <b class="dn">← 今その位置</b>':''}</div>`;
-  else h+=`<div class="s3">明日9時に ${px(st.upPx)} より上→LONG / ${px(st.dnPx)} より下→SHORT</div>`;
-  {const pos=positions().find(p=>p.coin===c),ex=pos&&exitAdvice(pos);if(ex){const P=+pos.szi>0?'LONG':'SHORT';
-    const t=ex.level==='cut'?`<div class="ex cut">⚠ あなたの${P}：${esc(ex.why.join('・'))} → 手じまい推奨</div>`
-      :ex.level==='warn'?`<div class="ex warn">△ あなたの${P}：今はトレンドなし。持つなら小さく</div>`
-      :`<div class="ex ok">○ あなたの${P}：トレンドと同じ向き。転換ライン ${px(ex.stop)}</div>`;h=t+h;if(ex.level==='cut')el.classList.add('cutting')}}
-  const X=TR[c];if(X&&X.R){const R=X.R,yrs=Object.entries(R.years).map(([y,v])=>`${y.slice(2)}年${v>=1?'+':''}${Math.round((v-1)*100)}%`).join(' ');
-    h+=`<div class="s4 dim">過去${Math.round(R.days/365*10)/10}年（この銘柄・レバ1倍・手数料と資金料込み）：${R.eq.toFixed(2)}倍・最大−${Math.round(R.dd*100)}% · ${yrs} · ${esc(X.src)}</div><div class="s4 dim">おすすめ：レバ1〜2倍、資金を銘柄数で割る。5分足の上下は気にしない</div>`}
-  el.innerHTML=h;
+  const el=$('csig');if(!el)return;el.classList.remove('fire','gon','wait','cutting');const c=S.view;if(!c)return;
+  const st=mxState(c);if(!st){el.classList.add('wait');el.innerHTML='<div class="s1">MACD交差</div><div class="s2 dim">1分足・5分足を読込中…</div>';return}
+  const row=(lab,ci,short)=>{if(!ci)return `<div class="mxl"><b>${lab}</b><span class="dim">データ不足</span></div>`;const x=crTxt(ci,short);
+    const now=ci.state>0?'<span class="up">MACDがシグナルより上（上向き）</span>':'<span class="dn">MACDがシグナルより下（下向き）</span>';
+    const zone=ci.above?'0より上':'0より下';
+    return `<div class="mxl ${x.k}"><b>${lab}</b><div><div class="m1">${now}<span class="dim"> · ${zone}</span></div>
+      <div class="m2">前回：${esc(x.a)}${ci.last?`（${ci.last.above?'0より上で':'0より下で'}）`:''}</div>
+      <div class="m3">${ci.next?`次：<b class="${ci.next.up?'up':'dn'}">${ci.next.up?'▲ゴールデンクロス':'▼デッドクロス'}まで 約${ci.next.mins}分</b>（今の勢いが続けば）`:'次：交差の気配なし（差が開いてる）'}</div></div></div>`};
+  const a=crTxt(st['1m'],1),b=crTxt(st['5m'],0);if([a.k,b.k].some(k=>k==='up'||k==='dn'))el.classList.add('fire');else el.classList.add('wait');
+  const both=st['1m']&&st['5m']&&st['1m'].state===st['5m'].state;
+  el.innerHTML=`<div class="s1">MACD交差（${esc(cname(c))}）</div>${row('1分足',st['1m'],1)}${row('5分足',st['5m'],0)}
+    <div class="s4 dim">${both?`1分と5分が同じ向き（${st['1m'].state>0?'上':'下'}）`:'1分と5分で向きが違う'} · 交差までの時間は今の勢いから計算した目安</div>`;
 }
 /* forecast candles: a model trained on THIS coin and THIS interval (up to 5000 bars), 4-bar direction,
    scored on bars it never saw. If it can't beat a coin flip there, the candles go sideways instead of guessing. */
@@ -1087,7 +1110,7 @@ function drawChart(){
   if(Z.off<1)for(const v of [pos?+pos.entryPx:0,...ords.map(o=>+o.triggerPx)])if(v&&v>lo-span*.8&&v<hi+span*.8){lo=Math.min(lo,v);hi=Math.max(hi,v)}
   const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
   {const mid=(hi+lo)/2+Z.yo,half=(hi-lo)/2/Z.ys;lo=mid-half;hi=mid+half}
-  const R=W<480?56:68,VH=H*.1,MH=H*.2,PH=H-VH-MH-24,cw=(W-R-6)/(n+FUT),futW=FUT*cw,fcw=cw,x0=6+(n-C.length)*cw,y=v=>(hi-v)/(hi-lo)*PH+4;
+  const R=W<480?56:68,VH=H*.13,PH=H-VH-16,MH=PH*.3,cw=(W-R-6)/(n+FUT),futW=FUT*cw,fcw=cw,x0=6+(n-C.length)*cw,y=v=>(hi-v)/(hi-lo)*PH+4;
   S.geo={cw,R,PH,lo,hi,W};
   /* backdrop */
   const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'rgba(255,255,255,.04)');bg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=bg;g.fillRect(0,0,W,H);
@@ -1106,22 +1129,22 @@ function drawChart(){
     const top=Math.min(y(c.o),y(c.c)),hh=Math.max(1,Math.abs(y(c.o)-y(c.c)));
     if(g.roundRect&&bw>4){g.beginPath();g.roundRect(x-bw/2,top,bw,hh,1.5);g.fill()}else g.fillRect(x-bw/2,top,bw,hh);
     g.globalAlpha=.18;const vh=c.v/vmax*VH;g.fillRect(x-bw/2,H-14-vh,bw,vh);g.globalAlpha=1});
-  /* MACD (12,26,9) under the price; it also runs on through the forecast candles, faded */
+  /* MACD (12,26,9) drawn inside the price chart (lower part); it also runs on through the forecast candles, faded */
   {const cl=all.map(k=>k.c).concat(GH.map(q=>q.c)),e=(a,n)=>{const o=[],k=2/(n+1);let v=a[0];for(let i=0;i<a.length;i++){v=i?a[i]*k+v*(1-k):a[i];o.push(v)}return o};
     const f=e(cl,12),sl=e(cl,26),m=f.map((v,i)=>v-sl[i]),sg=e(m,9),hs=m.map((v,i)=>v-sg[i]);
     const off=all.length-Math.round(Z.off)-C.length,idx=[];for(let i=0;i<C.length;i++)idx.push([off+i,x0+i*cw+cw/2,0]);
     if(GH.length){const xN=x0+(C.length-1)*cw+cw/2;GH.forEach((q,j)=>idx.push([all.length+j,xN+(j+1)*cw,1]))}
     let mx=1e-12;for(const [i] of idx){mx=Math.max(mx,Math.abs(m[i]),Math.abs(sg[i]),Math.abs(hs[i]))}
-    const top=PH+14,mid=top+MH/2,yy=v=>mid-v/mx*(MH/2-3);
-    g.fillStyle='rgba(255,255,255,.025)';g.fillRect(0,top,W-R,MH);g.strokeStyle='rgba(255,255,255,.12)';g.beginPath();g.moveTo(0,mid);g.lineTo(W-R,mid);g.stroke();
-    const bw=Math.max(1,cw*.6);for(const [i,x,f_] of idx){const v=hs[i];g.globalAlpha=f_?.35:.75;g.fillStyle=v>=0?(v>=hs[i-1]?'#2ee6a6':'#1d8f6c'):(v<=hs[i-1]?'#ff4d6d':'#a8344d');const a=yy(Math.max(v,0)),b=yy(Math.min(v,0));g.fillRect(x-bw/2,a,bw,Math.max(1,b-a))}g.globalAlpha=1;
+    const top=PH-MH-10,mid=top+MH/2,yy=v=>mid-v/mx*(MH/2-3);
+    g.fillStyle='rgba(7,8,13,.35)';g.fillRect(0,top,W-R,MH);g.strokeStyle='rgba(255,255,255,.14)';g.setLineDash([2,3]);g.beginPath();g.moveTo(0,mid);g.lineTo(W-R,mid);g.stroke();g.setLineDash([]);
+    const bw=Math.max(1,cw*.6);for(const [i,x,f_] of idx){const v=hs[i];g.globalAlpha=f_?.25:.5;g.fillStyle=v>=0?(v>=hs[i-1]?'#2ee6a6':'#1d8f6c'):(v<=hs[i-1]?'#ff4d6d':'#a8344d');const a=yy(Math.max(v,0)),b=yy(Math.min(v,0));g.fillRect(x-bw/2,a,bw,Math.max(1,b-a))}g.globalAlpha=1;
     const line=(arr,col,from,to)=>{g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();for(let k=from;k<to;k++){const [i,x]=idx[k];k===from?g.moveTo(x,yy(arr[i])):g.lineTo(x,yy(arr[i]))}g.stroke();g.lineWidth=1};
     const nr=C.length;line(m,'#5ee7ff',0,nr);line(sg,'#c084fc',0,nr);if(GH.length){g.setLineDash([3,3]);g.globalAlpha=.6;line(m,'#5ee7ff',nr-1,idx.length);line(sg,'#c084fc',nr-1,idx.length);g.setLineDash([]);g.globalAlpha=1}
     /* golden / dead crosses */
     g.font='800 8.5px Inter';for(let k=1;k<nr;k++){const [i,x]=idx[k],a=m[i]-sg[i],b=m[i-1]-sg[i-1];if(a>0&&b<=0||a<0&&b>=0){const up=a>0;g.fillStyle=up?'#2ee6a6':'#ff4d6d';g.beginPath();g.arc(x,yy(m[i]),2.6,0,7);g.fill()}}
     const L=idx[nr-1][0];g.font='700 9.5px JetBrains Mono';g.fillStyle='rgba(7,8,13,.82)';g.fillRect(2,top+1,214,14);g.fillStyle='#a3acc2';g.fillText('MACD 12,26,9',6,top+11);
     g.fillStyle='#5ee7ff';g.fillText('━ MACD',96,top+11);g.fillStyle='#c084fc';g.fillText('━ シグナル',150,top+11);
-    g.fillStyle='rgba(7,8,13,.82)';g.fillRect(2,top+MH-15,170,14);g.fillStyle=hs[L]>=0?'#2ee6a6':'#ff4d6d';g.fillText(m[L]>sg[L]?'MACD>シグナル（上向き）':'MACD<シグナル（下向き）',6,top+MH-4)}
+    }
   const hline=(v,col,txt,left)=>{const yy=y(v);if(yy<2||yy>PH+4)return;g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
     g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=left?8:W-R-futW-tw-4;g.fillStyle='#07080d';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
   if(pos){const e=+pos.entryPx,L=+pos.szi>0,cur=lastK.c,good=L?cur>=e:cur<=e;
@@ -1134,12 +1157,6 @@ function drawChart(){
     const lab=/Open Short/.test(d)?'Short':/Close Short/.test(d)?'Cover':/Open Long/.test(d)?'Long':/Close Long/.test(d)?'Close':f.side==='B'?'Buy':'Sell';
     const col=f.side==='B'?'#8fb3d9':'#ff4d6d';g.font='700 9.5px Inter';const tw=g.measureText(lab).width+10,by=f.side==='B'?yy+7:yy-20;
     const bx=Math.min(x-tw/2,W-R-tw-2);g.fillStyle=col;g.fillRect(bx,by,tw,13);g.fillStyle='#07080d';g.fillText(lab,bx+5,by+10);g.beginPath();g.arc(x,yy,2.5,0,7);g.fillStyle=col;g.fill()});
-  /* trend switches (daily rule) placed on whatever interval is shown */
-  {const X=TR[S.view];if(X&&X.R&&C.length>1){const t0=C[0].t;
-    X.R.flips.forEach(f=>{const te=f.t+864e5,i=Math.floor((te-t0)/ivm);if(i<0||i>=C.length)return;const c=C[i],x=x0+i*cw+cw/2,L=f.s>0,col=L?'#2ee6a6':f.s<0?'#ff4d6d':'#6b7389';
-      const base=L?y(c.l)+8:y(c.h)-8;g.fillStyle=col;g.beginPath();if(L){g.moveTo(x,base);g.lineTo(x-6,base+9);g.lineTo(x+6,base+9)}else{g.moveTo(x,base);g.lineTo(x-6,base-9);g.lineTo(x+6,base-9)}g.fill();
-      g.font='800 10px Inter';const t1=L?'LONG転換':f.s<0?'SHORT転換':'手じまい',w1=g.measureText(t1).width+10,yy=L?base+12:base-25;g.fillStyle=col;g.fillRect(x-w1/2,yy,w1,15);g.fillStyle='#07080d';g.fillText(t1,x-w1/2+5,yy+11)});
-    const st=trState(S.view);if(st.flipPx&&Z.off<1)hline(st.flipPx,'#8b7bff','転換ライン '+px(st.flipPx),1)}}
   sigBanner();
   /* predicted bars — same shape as real candles */
   if(GH.length){const xN=x0+(C.length-1)*cw+cw/2,bw=Math.max(1,cw*.68);
