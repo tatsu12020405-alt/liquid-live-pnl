@@ -1246,7 +1246,10 @@ function drawChart(){
     const nr=C.length;line(m,'#86bcd8',0,nr);line(sg,'#b3a3dc',0,nr);if(GH.length){g.setLineDash([3,3]);g.globalAlpha=.6;line(m,'#86bcd8',nr-1,idx.length);line(sg,'#b3a3dc',nr-1,idx.length);g.setLineDash([]);g.globalAlpha=1}
     /* golden / dead crosses */
     g.font='800 8.5px Inter';for(let k=1;k<nr;k++){const [i,x]=idx[k],a=m[i]-sg[i],b=m[i-1]-sg[i-1];if(a>0&&b<=0||a<0&&b>=0){const up=a>0;g.fillStyle=up?'#4cc3a5':'#e06c84';g.beginPath();g.arc(x,yy(m[i]),2.6,0,7);g.fill()}}
-    const L=idx[nr-1][0];{const ly=PH-10;g.font='700 9.5px JetBrains Mono';g.fillStyle='rgba(7,8,13,.6)';g.fillRect(2,ly-11,214,14);g.fillStyle='#a3acc2';g.fillText('MACD 12,26,9',6,ly);g.fillStyle='#86bcd8';g.fillText('━ MACD',96,ly);g.fillStyle='#b3a3dc';g.fillText('━ シグナル',150,ly)}
+    const L=idx[nr-1][0];{const ly=PH-10;g.font='700 9.5px JetBrains Mono';const fv=v=>{const a=Math.abs(v);return (v<0?'-':'')+(a>=100?a.toFixed(0):a>=1?a.toFixed(1):a.toPrecision(2))};const t1='MACD(12,26,9)',t2=' MACD '+fv(m[L]),t3=' シグナル '+fv(sg[L]),t4=' ヒスト '+fv(hs[L]);
+      const w1=g.measureText(t1).width,w2=g.measureText(t2).width,w3=g.measureText(t3).width,w4=g.measureText(t4).width;g.fillStyle='rgba(7,8,13,.7)';g.fillRect(2,ly-11,w1+w2+w3+w4+10,14);
+      let xx=6;g.fillStyle='#a3acc2';g.fillText(t1,xx,ly);xx+=w1;g.fillStyle='#86bcd8';g.fillText(t2,xx,ly);xx+=w2;g.fillStyle='#b3a3dc';g.fillText(t3,xx,ly);xx+=w3;g.fillStyle=hs[L]>=0?'#4cc3a5':'#e06c84';g.fillText(t4,xx,ly);
+      g.fillStyle='rgba(134,188,216,.6)';g.fillText('MACD 0',6,mid-3)}
     }
   const hline=(v,col,txt,left)=>{const yy=y(v);if(yy<2||yy>PH+4)return;g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
     g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=left?8:W-R-futW-tw-4;g.fillStyle='#07080d';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
