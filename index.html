@@ -431,6 +431,23 @@ body.full .eq{position:relative!important;inset:auto!important;top:auto!importan
 body.full .eq canvas{position:relative!important;inset:auto!important;height:calc(100dvh - 130px)!important;width:100%}
 body.full .csig.out{display:block!important}
 #cv{touch-action:pan-y!important}
+
+/* wide (unfolded) screens: page scrolls, chart column stays put and keeps its height */
+@media (min-width:640px){
+  .wrap{height:auto!important;min-height:100dvh;overflow:visible!important}
+  #dash:not(.hide){align-items:start}
+  .mainc{height:calc(100dvh - 32px);position:sticky;top:16px}
+  .side{overflow:visible!important}
+  .side>.csig.out{margin-top:0}
+}
+@media (min-width:640px) and (max-aspect-ratio:1/1){
+  .mainc{height:72dvh;position:relative;top:auto}
+}
+/* expanded chart on any width: chart takes the full screen height, everything else follows below */
+body.full .wrap{height:auto!important;overflow:visible!important}
+body.full #dash:not(.hide){display:flex!important;flex-direction:column!important}
+body.full .mainc{height:auto!important;position:relative!important;top:auto!important;flex:none!important}
+body.full .side{overflow:visible!important}
 </style>
 </head>
 <body>
@@ -475,8 +492,8 @@ body.full .csig.out{display:block!important}
 
   <div id="note" class="card note hide"></div>
  </div>
- <div class="card csig out hide" id="csig" aria-live="polite"></div>
  <div class="side">
+  <div class="card csig out hide" id="csig" aria-live="polite"></div>
 
   <button class="card taxbar" id="taxbar" type="button"><span class="tc"><small id="trl">今年の利益（確定）</small><b id="tr">—</b></span><span class="tc"><small>税金の目安 <span id="ty"></span></small><b id="tt" class="tax">—</b></span><span class="tc"><small>手元に残る</small><b id="tk">—</b></span><span class="arr">詳細<br>›</span></button>
 
