@@ -313,6 +313,7 @@ h1,.top h1,.hd h2{letter-spacing:-.01em}
 .bar .u{background:linear-gradient(90deg,#12b886,#2ee6a6)!important}.bar .d{background:linear-gradient(90deg,#ff4d6d,#e0365a)!important}
 .pb i{background:linear-gradient(90deg,#6d5dfc,#c4b5fd,#6d5dfc)!important}
 input,select{border-color:var(--gline)!important}
+.fcb{font:700 12px Inter;color:#fff;background:linear-gradient(160deg,#7c5cff,#22d3ee);border:0;border-radius:99px;padding:5px 11px;margin-left:6px;cursor:pointer}.fcb.off{background:rgba(255,255,255,.06);color:var(--mute);border:1px solid var(--gline)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 
 /* phones: scrollable page, nothing squeezed — chart gets real height and the signal panel sits under it */
@@ -329,7 +330,7 @@ input,select{border-color:var(--gline)!important}
   .wr{min-height:58px;padding:9px 2px}.wr b{font-size:15px}.wr .ws{font-size:13px}.wr .wa{font-size:12px}
   body:not(.full) .eq{height:auto;display:flex;flex-direction:column;margin-top:10px}
   body:not(.full) .eq svg{position:relative;inset:auto;height:220px;flex:none}
-  body:not(.full) .eq canvas{position:relative;inset:auto;height:min(60vh,440px);flex:none}
+  body:not(.full) .eq canvas{position:relative;inset:auto;height:min(70vh,540px);flex:none}
   body:not(.full) .eq .csig{position:relative;left:auto;right:auto;bottom:auto;margin:8px 12px 0;padding:10px 12px}
   body:not(.full) .csig .s1{font-size:19px}body:not(.full) .csig .s2{font-size:14px}body:not(.full) .csig .s3{font-size:13px}body:not(.full) .csig .s4{font-size:11.5px}
 }
@@ -371,7 +372,7 @@ input,select{border-color:var(--gline)!important}
   <div class="feerow" id="feerow"><span class="fk">今回の手数料</span><b id="fee">—</b><span class="fs" id="feeb"></span><span class="fk" id="bek">トントンまで</span><b id="fund">—</b></div>
 
   <div class="chd hide" id="chd"><div class="r1"><button type="button" id="back" aria-label="資産グラフに戻る">‹ 資産</button><b id="ccoin"></b><span class="lv"><i></i><span id="lvl">5m LIVE</span></span><span id="ohlc"></span></div>
-    <div class="r2"><span class="ivs" id="ivs"><button type="button" data-iv="1m">1m</button><button type="button" data-iv="5m" class="on">5m</button><button type="button" data-iv="15m">15m</button><button type="button" data-iv="1h">1h</button><button type="button" data-iv="4h">4h</button></span><button type="button" id="live" class="hide">最新へ ›</button><button type="button" id="full">⤢ 拡大</button></div></div>
+    <div class="r2"><span class="ivs" id="ivs"><button type="button" data-iv="1m">1m</button><button type="button" data-iv="5m" class="on">5m</button><button type="button" data-iv="15m">15m</button><button type="button" data-iv="1h">1h</button><button type="button" data-iv="4h">4h</button></span><button type="button" class="fcb" id="fcb" aria-pressed="true">予測</button><button type="button" id="live" class="hide">最新へ ›</button><button type="button" id="full">⤢ 拡大</button></div></div>
   <div class="eq"><svg id="eq"></svg><canvas id="cv" class="hide" aria-label="チャート：ドラッグで移動、ピンチで拡大縮小、右端の価格目盛りを上下ドラッグで縦に伸縮、ダブルタップで元に戻す"></canvas><div class="cbadge hide" id="cbadge"></div><div class="csig hide" id="csig"></div></div>
   <div class="eqx" id="eqx"><span id="x0">--:--</span><span><em>—</em> value &nbsp; <em>--</em> put in · 水色=予測</span><span id="x1">--:--</span></div>
 
@@ -1051,6 +1052,8 @@ function fcBand(all,ivm){const key=S.view+ivm+all.length;if(FBC.k===key)return F
   const T=Math.min(300,Math.floor(M/3)),q=[];for(let k=1;k<=8;k++)q.push(qs(win(M-1500,M,k),PS));
   const qOld=qs(win(M-T-1500,M-T,4),PS);let hit=0,n=0;for(let i=M-T;i+4<M;i++){const r=Math.log(all[i+4].c/all[i].c);n++;if(r>=qOld[0]&&r<=qOld[4])hit++}
   const v={q,hit:n?Math.round(hit/n*100):0};FBC.k=key;FBC.v=v;return v}
+document.addEventListener('click',e=>{if(e.target.id!=='fcb')return;const on=store.get('lq_fc')==='0';store.set('lq_fc',on?'1':'0');e.target.classList.toggle('off',!on);e.target.setAttribute('aria-pressed',on);drawChart()});
+setTimeout(()=>{const b=$('fcb');if(b&&store.get('lq_fc')==='0'){b.classList.add('off');b.setAttribute('aria-pressed','false')}},0);
 function drawChart(){
   const cv=$('cv');if(!S.view||!cv)return;const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
   const dpr=devicePixelRatio||1;if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
@@ -1069,7 +1072,7 @@ function drawChart(){
   /* future: no made-up candles. A range taken from this interval's own history, with its measured hit rate */
   /* forecast candles (same look as before): direction from the model trained on this coin + this interval,
      used only when it beat a coin flip on bars it never saw; otherwise the path just chops sideways */
-  const FUT=Z.off<1?8:0,GH=[];
+  const FUT=Z.off<1&&store.get('lq_fc')!=='0'?8:0,GH=[];
   if(FUT){fcModel(S.view,S.iv);
     let q=0,m=0,ab=0;const Lb=C.slice(-60);for(let i=1;i<Lb.length;i++){const r=Math.log(Lb[i].c/Lb[i-1].c);q+=r*r;ab+=Math.abs(r);m++}const sg=Math.sqrt(q/Math.max(1,m))||.0012,typ=ab/Math.max(1,m)||sg*.8;
     const FMx=FM[S.view+'|'+S.iv],M=FMx&&FMx.R&&FMx.p!=null?FMx:null,conf=M&&Math.abs(M.p-.5)>=.03&&M.nC>=150,acc=M?(conf?M.accC:M.acc):.5,nn=M?(conf?M.nC:M.n):0,edge=!!(M&&nn>=150&&acc>.5+1/Math.sqrt(nn/4));
@@ -1084,7 +1087,7 @@ function drawChart(){
   if(Z.off<1)for(const v of [pos?+pos.entryPx:0,...ords.map(o=>+o.triggerPx)])if(v&&v>lo-span*.8&&v<hi+span*.8){lo=Math.min(lo,v);hi=Math.max(hi,v)}
   const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
   {const mid=(hi+lo)/2+Z.yo,half=(hi-lo)/2/Z.ys;lo=mid-half;hi=mid+half}
-  const R=W<480?56:68,VH=H*.13,PH=H-VH-16,cw=(W-R-6)/(n+FUT),futW=FUT*cw,fcw=cw,x0=6+(n-C.length)*cw,y=v=>(hi-v)/(hi-lo)*PH+4;
+  const R=W<480?56:68,VH=H*.1,MH=H*.2,PH=H-VH-MH-24,cw=(W-R-6)/(n+FUT),futW=FUT*cw,fcw=cw,x0=6+(n-C.length)*cw,y=v=>(hi-v)/(hi-lo)*PH+4;
   S.geo={cw,R,PH,lo,hi,W};
   /* backdrop */
   const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'rgba(255,255,255,.04)');bg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=bg;g.fillRect(0,0,W,H);
@@ -1103,6 +1106,22 @@ function drawChart(){
     const top=Math.min(y(c.o),y(c.c)),hh=Math.max(1,Math.abs(y(c.o)-y(c.c)));
     if(g.roundRect&&bw>4){g.beginPath();g.roundRect(x-bw/2,top,bw,hh,1.5);g.fill()}else g.fillRect(x-bw/2,top,bw,hh);
     g.globalAlpha=.18;const vh=c.v/vmax*VH;g.fillRect(x-bw/2,H-14-vh,bw,vh);g.globalAlpha=1});
+  /* MACD (12,26,9) under the price; it also runs on through the forecast candles, faded */
+  {const cl=all.map(k=>k.c).concat(GH.map(q=>q.c)),e=(a,n)=>{const o=[],k=2/(n+1);let v=a[0];for(let i=0;i<a.length;i++){v=i?a[i]*k+v*(1-k):a[i];o.push(v)}return o};
+    const f=e(cl,12),sl=e(cl,26),m=f.map((v,i)=>v-sl[i]),sg=e(m,9),hs=m.map((v,i)=>v-sg[i]);
+    const off=all.length-Math.round(Z.off)-C.length,idx=[];for(let i=0;i<C.length;i++)idx.push([off+i,x0+i*cw+cw/2,0]);
+    if(GH.length){const xN=x0+(C.length-1)*cw+cw/2;GH.forEach((q,j)=>idx.push([all.length+j,xN+(j+1)*cw,1]))}
+    let mx=1e-12;for(const [i] of idx){mx=Math.max(mx,Math.abs(m[i]),Math.abs(sg[i]),Math.abs(hs[i]))}
+    const top=PH+14,mid=top+MH/2,yy=v=>mid-v/mx*(MH/2-3);
+    g.fillStyle='rgba(255,255,255,.025)';g.fillRect(0,top,W-R,MH);g.strokeStyle='rgba(255,255,255,.12)';g.beginPath();g.moveTo(0,mid);g.lineTo(W-R,mid);g.stroke();
+    const bw=Math.max(1,cw*.6);for(const [i,x,f_] of idx){const v=hs[i];g.globalAlpha=f_?.35:.75;g.fillStyle=v>=0?(v>=hs[i-1]?'#2ee6a6':'#1d8f6c'):(v<=hs[i-1]?'#ff4d6d':'#a8344d');const a=yy(Math.max(v,0)),b=yy(Math.min(v,0));g.fillRect(x-bw/2,a,bw,Math.max(1,b-a))}g.globalAlpha=1;
+    const line=(arr,col,from,to)=>{g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();for(let k=from;k<to;k++){const [i,x]=idx[k];k===from?g.moveTo(x,yy(arr[i])):g.lineTo(x,yy(arr[i]))}g.stroke();g.lineWidth=1};
+    const nr=C.length;line(m,'#5ee7ff',0,nr);line(sg,'#c084fc',0,nr);if(GH.length){g.setLineDash([3,3]);g.globalAlpha=.6;line(m,'#5ee7ff',nr-1,idx.length);line(sg,'#c084fc',nr-1,idx.length);g.setLineDash([]);g.globalAlpha=1}
+    /* golden / dead crosses */
+    g.font='800 8.5px Inter';for(let k=1;k<nr;k++){const [i,x]=idx[k],a=m[i]-sg[i],b=m[i-1]-sg[i-1];if(a>0&&b<=0||a<0&&b>=0){const up=a>0;g.fillStyle=up?'#2ee6a6':'#ff4d6d';g.beginPath();g.arc(x,yy(m[i]),2.6,0,7);g.fill()}}
+    const L=idx[nr-1][0];g.font='700 9.5px JetBrains Mono';g.fillStyle='rgba(7,8,13,.82)';g.fillRect(2,top+1,214,14);g.fillStyle='#a3acc2';g.fillText('MACD 12,26,9',6,top+11);
+    g.fillStyle='#5ee7ff';g.fillText('━ MACD',96,top+11);g.fillStyle='#c084fc';g.fillText('━ シグナル',150,top+11);
+    g.fillStyle='rgba(7,8,13,.82)';g.fillRect(2,top+MH-15,170,14);g.fillStyle=hs[L]>=0?'#2ee6a6':'#ff4d6d';g.fillText(m[L]>sg[L]?'MACD>シグナル（上向き）':'MACD<シグナル（下向き）',6,top+MH-4)}
   const hline=(v,col,txt,left)=>{const yy=y(v);if(yy<2||yy>PH+4)return;g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
     g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=left?8:W-R-futW-tw-4;g.fillStyle='#07080d';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
   if(pos){const e=+pos.entryPx,L=+pos.szi>0,cur=lastK.c,good=L?cur>=e:cur<=e;
