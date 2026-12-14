@@ -448,6 +448,9 @@ body.full .wrap{height:auto!important;overflow:visible!important}
 body.full #dash:not(.hide){display:flex!important;flex-direction:column!important}
 body.full .mainc{height:auto!important;position:relative!important;top:auto!important;flex:none!important}
 body.full .side{overflow:visible!important}
+.expb{width:100%;font:700 15px Inter;padding:12px;border-radius:16px;border:0;cursor:pointer;background:linear-gradient(180deg,#f1f2f4,#cfd2d7);color:#15161a;box-shadow:inset 0 1px 0 #fff,0 6px 14px -6px rgba(0,0,0,.7)}
+.expb:disabled{opacity:.6}#expt{width:100%;height:160px;margin-top:8px;font:11px "JetBrains Mono",monospace;background:rgba(0,0,0,.3);color:var(--ink);border:1px solid var(--gline);border-radius:12px;padding:8px}
+.expc .sub{margin-top:8px}
 </style>
 </head>
 <body>
@@ -500,6 +503,12 @@ body.full .side{overflow:visible!important}
   <section class="card wlc" aria-live="polite">
     <div class="hd"><h2>MACD交差</h2><span class="r"><i></i><span id="wlst">5分足</span><button type="button" class="wled" id="wled" aria-label="監視する銘柄を編集">編集</button></span></div>
     <div id="wl"></div>
+  </section>
+  <section class="card expc">
+    <div class="hd"><h2>今日の取引を分析</h2></div>
+    <button type="button" class="expb" id="expb">今日の取引をコピー</button>
+    <p class="sub" id="exps">コピーして、Claudeとのチャットに貼り付けてね。今日（日本時間0時から）の全約定が入る。</p>
+    <textarea id="expt" class="hide" readonly aria-label="コピー用のテキスト"></textarea>
   </section>
   <section class="card agc">
     <div class="hd"><h2>agents · working together</h2><span class="r"><i></i><span id="nrun">0 running</span></span></div>
@@ -926,6 +935,20 @@ $('wled').addEventListener('click',()=>{const v=prompt('監視する銘柄をカ
   store.set('lq_watch',JSON.stringify(L));syncSubs();mxTick();renderWatch()});
 /* buy/sell advice removed on request */
 function exitAdvice(p){return null}
+/* export today's fills (JST) as compact text for analysis */
+$('expb').addEventListener('click',async()=>{const b=$('expb'),st=$('exps');b.disabled=true;st.textContent='取得中…';
+  try{const now=Date.now(),jst=9*36e5,day0=Math.floor((now+jst)/864e5)*864e5-jst;
+    let fills=[],t0=day0;for(let k=0;k<5;k++){const a=await info({type:'userFillsByTime',user:S.addr,startTime:t0,endTime:now,aggregateByTime:true});if(!a||!a.length)break;fills=fills.concat(a);if(a.length<2000)break;t0=a[a.length-1].time+1}
+    fills.sort((a,b)=>a.time-b.time);
+    const hm_=t=>new Date(t+jst).toISOString().slice(11,19);let pnl=0,fee=0;
+    const rows=fills.map(f=>{pnl+=+f.closedPnl;fee+=+f.fee;return [hm_(f.time),f.coin,f.dir,f.px,f.sz,(+f.closedPnl).toFixed(2),(+f.fee).toFixed(3),f.crossed?'成行':'指値',f.liquidation?'清算':''].join(',')});
+    const pos=positions().map(p=>`${p.coin} ${+p.szi>0?'LONG':'SHORT'} ${Math.abs(+p.szi)} @${p.entryPx} lev${p.leverage&&p.leverage.value||''} uPnL${(+p.unrealizedPnl).toFixed(2)} liq${p.liquidationPx||'-'}`);
+    const txt=[`# Liquid 今日の約定 ${new Date(day0+jst).toISOString().slice(0,10)} (JST) 残高$${equity().toFixed(2)}`,`# 件数${fills.length} 確定損益合計$${pnl.toFixed(2)} 手数料合計$${fee.toFixed(2)}`,
+      '# 時刻,銘柄,方向,価格,数量,確定損益,手数料,注文,備考',...rows,'# 保有中',...(pos.length?pos:['なし'])].join('\n');
+    const ta=$('expt');ta.value=txt;
+    try{await navigator.clipboard.writeText(txt);st.textContent=`${fills.length}件コピーした。チャットに貼り付けてね。`;ta.classList.add('hide')}
+    catch(e){ta.classList.remove('hide');ta.focus();ta.select();st.textContent='自動コピーできなかったから、下の文字を全部選んでコピーしてね。'}
+  }catch(e){st.textContent='取得に失敗：'+e.message}finally{b.disabled=false}});
 function renderAgents(){
   renderWatch();
   const A=agentList(),live=A.filter(a=>a.live).length;
