@@ -706,8 +706,8 @@ function loop(t){
 requestAnimationFrame(loop);
 
 /* ---------- render ---------- */
-/* the big balance is shown at 10x (display only) */
-const BMUL=()=>10;
+/* the big balance is shown at 100x (display only) */
+const BMUL=()=>100;
 function setBal(v){
   const el=$('bal'),prev=S.dispBal;
   const draw=x=>{const [i,dd]=Math.abs(x).toFixed(2).split('.');el.innerHTML=(x<0?'-':'')+'$'+(+i).toLocaleString('en-US')+'<span class="dec">.'+dd+'</span>'};
