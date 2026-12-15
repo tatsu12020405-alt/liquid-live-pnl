@@ -477,6 +477,21 @@ body.full .side{overflow:visible!important}
 .rvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}.rvf{display:flex;flex-direction:column;gap:3px;font:600 11.5px Inter;color:var(--mute)}
 .rvf input,.rvf select{font:600 14px "JetBrains Mono",monospace;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--ink)}
 .rvrow{display:flex;flex-wrap:wrap}.rvt{display:grid;margin-top:4px;font:600 12px Inter}.rvt>span{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.07);text-align:center;line-height:1.45}.rvt>span b{font-size:14px}.rvt .th{font-weight:800;color:#b9bdc4}
+
+/* ===== bottom tab bar ===== */
+body[data-tab="home"] .tb-alert,body[data-tab="home"] .tb-ana,body[data-tab="alert"] .tb-home,body[data-tab="alert"] .tb-ana,body[data-tab="ana"] .tb-home,body[data-tab="ana"] .tb-alert{display:none!important}
+body[data-tab] #dash:not(.hide){display:flex!important;flex-direction:column!important}
+body[data-tab] .side{max-width:none}
+body[data-tab]:not([data-tab="home"]) .side>.card:first-child,body[data-tab]:not([data-tab="home"]) .side>.tb-alert:not(.hide),body[data-tab="ana"] .side>.tb-ana{margin-top:12px}
+.wrap{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));z-index:60;display:flex;gap:4px;padding:6px;border-radius:26px;
+  background:linear-gradient(160deg,rgba(40,42,48,.78),rgba(22,23,27,.72));-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);
+  border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 18px 40px -16px rgba(0,0,0,.9)}
+.tabbar.hide{display:none}
+.tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:86px;padding:7px 14px 6px;border:0;border-radius:20px;background:none;color:#8e939b;font:700 11px Inter;cursor:pointer}
+.tabbar button.on{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));color:#f1f2f4;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.tdot{position:absolute;top:6px;right:24px;width:8px;height:8px;border-radius:50%;background:#ef5a6f;box-shadow:0 0 0 2px #17181c;display:none}.tdot.on{display:block;animation:rvblink 1.2s steps(2,end) infinite}
+body.full .tabbar{opacity:.92}
 </style>
 </head>
 <body>
@@ -498,7 +513,7 @@ body.full .side{overflow:visible!important}
 </section>
 
 <main id="dash" class="hide">
- <div class="mainc">
+ <div class="mainc tb-home">
   <div class="top">
     <div class="logo"><svg width="28" height="28" viewBox="0 0 28 28"><rect x="1" y="1" width="26" height="26" rx="8" fill="#111"/><rect x="5" y="6" width="18" height="16" rx="7" fill="#eef2ff"/><path d="M11 10.5l1.6 6M16 10l1.4 5.5" stroke="#111" stroke-width="2.6" stroke-linecap="round"/></svg></div>
     <h1>Liquid Bot</h1>
@@ -522,27 +537,27 @@ body.full .side{overflow:visible!important}
   <div id="note" class="card note hide"></div>
  </div>
  <div class="side">
-  <section class="card rvc" id="rvc" aria-live="polite"><div class="hd"><h2>反転アラート</h2><span class="r"><button type="button" class="wled" data-act="bt">検証</button><button type="button" class="wled" data-act="settings">⚙ 設定</button></span></div><div id="rvb"><div class="dim">読み込み中…</div></div></section>
-  <div class="card csig out hide" id="csig" aria-live="polite"></div>
+  <section class="card rvc tb-alert" id="rvc" aria-live="polite"><div class="hd"><h2>反転アラート</h2><span class="r"><button type="button" class="wled" data-act="bt">検証</button><button type="button" class="wled" data-act="settings">⚙ 設定</button></span></div><div id="rvb"><div class="dim">読み込み中…</div></div></section>
+  <div class="card csig out hide tb-alert" id="csig" aria-live="polite"></div>
 
-  <button class="card taxbar" id="taxbar" type="button"><span class="tc"><small id="trl">今年の利益（確定）</small><b id="tr">—</b></span><span class="tc"><small>税金の目安 <span id="ty"></span></small><b id="tt" class="tax">—</b></span><span class="tc"><small>手元に残る</small><b id="tk">—</b></span><span class="arr">詳細<br>›</span></button>
+  <button class="card taxbar tb-home" id="taxbar" type="button"><span class="tc"><small id="trl">今年の利益（確定）</small><b id="tr">—</b></span><span class="tc"><small>税金の目安 <span id="ty"></span></small><b id="tt" class="tax">—</b></span><span class="tc"><small>手元に残る</small><b id="tk">—</b></span><span class="arr">詳細<br>›</span></button>
 
-  <section class="card wlc" aria-live="polite">
+  <section class="card wlc tb-alert" aria-live="polite">
     <div class="hd"><h2>MACD交差</h2><span class="r"><i></i><span id="wlst">5分足</span><button type="button" class="wled" id="wled" aria-label="監視する銘柄を編集">編集</button></span></div>
     <div id="wl"></div>
   </section>
-  <section class="card expc">
+  <section class="card expc tb-ana">
     <div class="hd"><h2>今日の取引を分析</h2></div>
     <button type="button" class="expb" id="expb">今日の取引をコピー</button>
     <p class="sub" id="exps">コピーして、Claudeとのチャットに貼り付けてね。今日（日本時間0時から）の全約定が入る。</p>
     <textarea id="expt" class="hide" readonly aria-label="コピー用のテキスト"></textarea>
   </section>
-  <section class="card agc">
+  <section class="card agc tb-ana">
     <div class="hd"><h2>agents · working together</h2><span class="r"><i></i><span id="nrun">0 running</span></span></div>
     <div id="agents"></div>
   </section>
 
-  <section class="card flc">
+  <section class="card flc tb-ana">
     <div class="hd"><h2 id="flowt">agents → liquid core</h2><span class="r" style="color:var(--up)" id="nsig">0 signals</span></div>
     <div class="flow"><svg id="flow" viewBox="0 0 360 230" preserveAspectRatio="xMidYMid meet"></svg></div>
   </section>
@@ -1410,6 +1425,22 @@ const ro=new ResizeObserver(()=>{drawEq(S.put||S.start||S.dep||(S.eqHist[0]?S.eq
 /* hand the reversal-alert module what it needs */
 window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty};
 }
+</script>
+<nav class="tabbar hide" id="tabbar" aria-label="ページ切り替え">
+  <button type="button" data-tab="home" aria-label="ホーム"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-5h6v5"/></svg><span>ホーム</span></button>
+  <button type="button" data-tab="alert" aria-label="アラート"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>アラート</span><i class="tdot"></i></button>
+  <button type="button" data-tab="ana" aria-label="分析"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V7"/><path d="M17 16v-8"/></svg><span>分析</span></button>
+</nav>
+<script>
+/* bottom tab bar: same link, three pages */
+(function(){const L=window.LQ,bar=document.getElementById('tabbar'),dash=document.getElementById('dash');
+  const set=t=>{document.body.dataset.tab=t;try{localStorage.setItem('lq_tab',t)}catch(e){}bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));window.scrollTo(0,0);requestAnimationFrame(()=>{try{L.drawChart();L.dirty()}catch(e){}window.dispatchEvent(new Event('resize'))})};
+  bar.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)set(b.dataset.tab)});
+  /* opening a coin's chart from another page jumps to ホーム */
+  document.addEventListener('click',e=>{if(e.target.closest('.wr[data-c]'))set('home')},true);window.setTab=set;
+  let t='home';try{t=localStorage.getItem('lq_tab')||'home'}catch(e){}set(t);
+  setInterval(()=>{bar.classList.toggle('hide',dash.classList.contains('hide'));const rv=document.getElementById('rvc');bar.querySelector('.tdot').classList.toggle('on',!!(rv&&rv.classList.contains('alarm'))||!!(L.S.rvFlash&&Date.now()-L.S.rvFlash.at<5*6e4))},1000);
+})();
 </script>
 <script src="rv/reversal.js"></script>
 <script src="rv/ui.js"></script>
