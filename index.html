@@ -451,6 +451,8 @@ body.full .side{overflow:visible!important}
 .expb{width:100%;font:700 15px Inter;padding:12px;border-radius:16px;border:0;cursor:pointer;background:linear-gradient(180deg,#f1f2f4,#cfd2d7);color:#15161a;box-shadow:inset 0 1px 0 #fff,0 6px 14px -6px rgba(0,0,0,.7)}
 .expb:disabled{opacity:.6}#expt{width:100%;height:160px;margin-top:8px;font:11px "JetBrains Mono",monospace;background:rgba(0,0,0,.3);color:var(--ink);border:1px solid var(--gline);border-radius:12px;padding:8px}
 .expc .sub{margin-top:8px}
+.mulb{vertical-align:top;margin-left:8px;font:800 12px Inter;padding:3px 8px;border-radius:99px;border:0;cursor:pointer;background:linear-gradient(180deg,#f1f2f4,#cfd2d7);color:#15161a;box-shadow:inset 0 1px 0 #fff,0 4px 10px -5px rgba(0,0,0,.7)}
+.mulb.off{background:rgba(255,255,255,.08);color:var(--mute);box-shadow:none;border:1px solid rgba(255,255,255,.1)}
 </style>
 </head>
 <body>
@@ -483,7 +485,7 @@ body.full .side{overflow:visible!important}
   <div class="tick"><div class="track" id="tick"></div></div>
 
   <div class="sub" id="sub">connecting…</div>
-  <div class="balrow"><div><span class="bal" id="bal">$0<span class="dec">.00</span></span><span class="arrow" id="arw"></span></div><div class="dp" id="dp">$0</div></div>
+  <div class="balrow"><div><span class="bal" id="bal">$0<span class="dec">.00</span></span><span class="arrow" id="arw"></span><button type="button" class="mulb" id="mulb" aria-label="残高の表示倍率を切り替え">×10</button></div><div class="dp" id="dp">$0</div></div>
   <div class="pills"><button type="button" class="a" id="pin" title="タップで損益を今から0にリセット">in $— · 0 trades</button><span class="b" id="mult">—</span></div>
   <div class="pnlrow"><span id="pnl"><span id="ptot">—</span> <span class="sm">= 確定 <span id="pre">—</span> + 含み <span id="pun">—</span></span></span><span id="clock">--:--</span></div>
   <div class="feerow" id="feerow"><span class="fk">今回の手数料</span><b id="fee">—</b><span class="fs" id="feeb"></span><span class="fk" id="bek">トントンまで</span><b id="fund">—</b></div>
@@ -704,6 +706,10 @@ function loop(t){
 requestAnimationFrame(loop);
 
 /* ---------- render ---------- */
+/* display-only multiplier for the big balance (motivation); tap the badge to switch ×10 / ×1 */
+const BMUL=()=>store.get('lq_mul')==='1'?1:10;
+$('mulb').addEventListener('click',()=>{store.set('lq_mul',BMUL()===10?'1':'10');$('mulb').textContent='×'+BMUL();$('mulb').classList.toggle('off',BMUL()===1);S.dispBal=null;dirty()});
+setTimeout(()=>{$('mulb').textContent='×'+BMUL();$('mulb').classList.toggle('off',BMUL()===1)},0);
 function setBal(v){
   const el=$('bal'),prev=S.dispBal;
   const draw=x=>{const [i,dd]=Math.abs(x).toFixed(2).split('.');el.innerHTML=(x<0?'-':'')+'$'+(+i).toLocaleString('en-US')+'<span class="dec">.'+dd+'</span>'};
@@ -716,7 +722,7 @@ function setBal(v){
 }
 function renderTop(){
   const eq=equity();if(eq==null)return;
-  setBal(eq);
+  setBal(eq*BMUL());
   const ps=positions(),t0=todayStart(),tf=S.fills.filter(f=>f.time>=t0);
   const closes=S.fills.filter(f=>+f.closedPnl!==0),w=closes.filter(f=>+f.closedPnl>0).length,l=closes.length-w;
   const coins=new Set(S.fills.slice(0,60).map(f=>f.coin));
