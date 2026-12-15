@@ -492,14 +492,6 @@ body[data-tab]:not([data-tab="home"]) .side>.card:first-child,body[data-tab]:not
 .tabbar button.on{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));color:#f1f2f4;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
 .tdot{position:absolute;top:6px;right:24px;width:8px;height:8px;border-radius:50%;background:#ef5a6f;box-shadow:0 0 0 2px #17181c;display:none}.tdot.on{display:block;animation:rvblink 1.2s steps(2,end) infinite}
 body.full .tabbar{opacity:.92}
-
-.rvp{margin-top:8px;padding:12px;border-radius:18px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)}
-.rvp.l1{border-color:rgba(232,198,90,.45);background:rgba(232,198,90,.07)}.rvp.l2{border-color:rgba(240,150,74,.55);background:rgba(240,150,74,.09)}.rvp.l3{border-color:rgba(239,90,111,.7);background:rgba(239,90,111,.11)}
-.rvhd{display:flex;gap:10px;align-items:flex-start}.rvico{font-size:30px;line-height:1}.rvtt{font:800 22px Inter;letter-spacing:.02em}.rvsub{font:600 13.5px Inter;color:#c9ccd2;margin-top:2px;line-height:1.45}
-.rvp.l1 .rvtt{color:#e8c65a}.rvp.l2 .rvtt{color:#f6b27a}.rvp.l3 .rvtt{color:#ff9aa9}.rvp.l0 .rvtt{color:#7fd8c0}
-.rvkv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.07);font:600 13px Inter;margin-top:6px}.rvkv span{color:var(--mute)}.rvkv b{text-align:right}
-.rvwhy{margin-top:8px;font:600 12px Inter;color:var(--mute);line-height:1.5}.rvsec{font:700 13px Inter;color:#b9bdc4;margin-bottom:2px}
-.rvm{grid-template-columns:90px 1fr 96px!important}.rvhelp{margin-top:10px;font:600 11.5px Inter;color:var(--mute);line-height:1.5}
 </style>
 </head>
 <body>
@@ -545,13 +537,13 @@ body.full .tabbar{opacity:.92}
   <div id="note" class="card note hide"></div>
  </div>
  <div class="side">
-  <section class="card rvc tb-alert" id="rvc" aria-live="polite"><div class="hd"><h2>危ないかチェック</h2><span class="r"><button type="button" class="wled" data-act="bt">当たるか確認</button><button type="button" class="wled" data-act="settings">⚙ 設定</button></span></div><div id="rvb"><div class="dim">読み込み中…</div></div></section>
+  <section class="card rvc tb-alert" id="rvc" aria-live="polite"><div class="hd"><h2>反転アラート</h2><span class="r"><button type="button" class="wled" data-act="bt">検証</button><button type="button" class="wled" data-act="settings">⚙ 設定</button></span></div><div id="rvb"><div class="dim">読み込み中…</div></div></section>
   <div class="card csig out hide tb-alert" id="csig" aria-live="polite"></div>
 
   <button class="card taxbar tb-home" id="taxbar" type="button"><span class="tc"><small id="trl">今年の利益（確定）</small><b id="tr">—</b></span><span class="tc"><small>税金の目安 <span id="ty"></span></small><b id="tt" class="tax">—</b></span><span class="tc"><small>手元に残る</small><b id="tk">—</b></span><span class="arr">詳細<br>›</span></button>
 
   <section class="card wlc tb-alert" aria-live="polite">
-    <div class="hd"><h2>勢いの向き（MACD）</h2><span class="r"><i></i><span id="wlst">5分足</span><button type="button" class="wled" id="wled" aria-label="監視する銘柄を編集">編集</button></span></div>
+    <div class="hd"><h2>MACD交差</h2><span class="r"><i></i><span id="wlst">5分足</span><button type="button" class="wled" id="wled" aria-label="監視する銘柄を編集">編集</button></span></div>
     <div id="wl"></div>
   </section>
   <section class="card expc tb-ana">
@@ -966,8 +958,8 @@ function mxState(c){const X=MX[c];if(!X||!X['1m'])return null;const out={},mid=+
 let mxQ=false;async function mxTick(){if(mxQ)return;mxQ=true;try{const cs=new Set(WL());if(S.view)cs.add(S.view);for(const c of cs){const X=MX[c];if(!X||Date.now()-(X.at||0)>(c===S.view?2e4:6e4))await mxLoad(c)}}finally{mxQ=false}}
 setTimeout(mxTick,1500);setInterval(mxTick,1e4);
 const crTxt=(ci,short)=>{if(!ci)return {a:'—',b:'',k:''};const L=ci.last;
-  const a=L?`${L.up?'⬆上向きに':'⬇下向きに'} ${L.ago<1?'今':L.ago<60?L.ago+'分前':Math.round(L.ago/60)+'時間前'}`:'変化なし';
-  const b=ci.next?`${ci.next.up?'⬆上向き':'⬇下向き'}に変わりそう 約${ci.next.mins}分`:(ci.state>0?'上向きが続いてる':'下向きが続いてる');
+  const a=L?`${L.up?'▲GC':'▼DC'} ${L.ago<1?'今':L.ago<60?L.ago+'分前':Math.round(L.ago/60)+'時間前'}`:'交差なし';
+  const b=ci.next?`${ci.next.up?'▲GC':'▼DC'}まで約${ci.next.mins}分`:(ci.state>0?'上向き継続':'下向き継続');
   return {a,b,k:L&&L.ago<=(short?2:6)?(L.up?'up':'dn'):ci.next&&ci.next.mins<=(short?3:10)?'soon':''}};
 S.wlPrev={};
 function renderWatch(){
@@ -978,7 +970,7 @@ function renderWatch(){
     const cell=(lab,x)=>`<span class="mc ${x.k}"><i>${lab}</i><em>${esc(x.a)}</em><small>${esc(x.b)}</small></span>`;
     return `<button type="button" class="wr mxr" data-c="${esc(c)}" aria-label="${esc(cname(c)+' 1分 '+a.a+' '+a.b+' 5分 '+b.a+' '+b.b)}"><b>${esc(cname(c))}</b>${cell('1分',a)}${cell('5分',b)}</button>`}).join('');
   if(el.innerHTML!==html)el.innerHTML=html;
-  $('wlst').textContent='勢いの向きが変わった時刻';
+  $('wlst').textContent='GC=上抜け DC=下抜け';
   if(fired.length){document.title='⚡ '+fired.join(' / ');clearTimeout(S.wlT);S.wlT=setTimeout(()=>document.title='Liquid Bot Live',60000)}
 }
 $('wl').addEventListener('click',e=>{const b=e.target.closest('.wr[data-c]');if(b)openChart(b.dataset.c)});

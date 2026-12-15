@@ -4,11 +4,6 @@
 'use strict';
 const {S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty}=window.LQ;
 const HTF={'1m':'5m','5m':'15m','15m':'1h','1h':'4h','4h':'1d'};const MS={'1m':6e4,'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
-const EASY={pivNear:'節目の値段のすぐ近く',pivReclaim:'一度割れた節目を取り戻した',candle:'流れが変わりやすいロウソクの形',candleVol:'取引量が急に増えた',devBounce:'平均から離れすぎて戻り始めた',
-  maCross:'平均線（20本）を超えた',histShrink:'今の流れの勢いが弱まってきた',macdCross:'勢いの線が交差した',macdDiv:'値段と勢いがずれている',rsiCross:'行きすぎから戻り始めた',
-  rsiDiv:'値段と強さがずれている',climax:'大量の投げのあと止まった',higherLow:'二番底・二番天井ができた',structBreak:'直前の山・谷を抜けた'};
-const easy=it=>(EASY[it.k]||it.label)+(it.label.includes('（')?it.label.slice(it.label.indexOf('（')):'');
-const LVW=['合図なし','弱い合図','強い合図','とても強い合図'],DIRW=d=>d>0?'上がりそう':'下がりそう',SIDEW=s=>s>0?'ロング（買い）':'ショート（売り）';
 const LV=['','黄','オレンジ','赤'],LVC=['#8e939b','#e8c65a','#f0964a','#ef5a6f'],LVT=['','反転の兆し','反転の可能性が高い','反転の危険'];
 /* ---------- settings ---------- */
 const U_DEF={alertIv:'5m',ivs:['1m','5m','15m','1h'],sound:true,notify:true,showPivots:true,showMA:true,showMarks:true,minMark:1};
@@ -47,34 +42,31 @@ async function tick(){if(busy||!S.state)return;busy=true;const C=cfg(),U=ucfg(),
     for(const coin of coins){const K=await rows(coin,iv,400);if(K.c.length<80)continue;let KH=null;try{KH=await rows(coin,h,400)}catch(e){}
       const N=K.c.length,res=RV.scan(K,C,ms,KH,MS[h],N-1).list.filter(x=>x.i===N-1);const pick=d=>res.find(x=>x.dir===d)||{score:0,level:0,items:[],t:K.t[N-1]};
       NOW[coin]={up:pick(1),dn:pick(-1),iv,t:K.t[N-1]};
-      for(const a of res){if(!a.level)continue;const e={k:coin+'|'+iv+'|'+a.t+'|'+a.dir,t:a.t,coin,iv,dir:a.dir,px:a.px,score:+a.score.toFixed(2),level:a.level,htf:a.htf,items:a.items.map(x=>easy(x))};
+      for(const a of res){if(!a.level)continue;const e={k:coin+'|'+iv+'|'+a.t+'|'+a.dir,t:a.t,coin,iv,dir:a.dir,px:a.px,score:+a.score.toFixed(2),level:a.level,htf:a.htf,items:a.items.map(x=>x.label+'+'+x.pts)};
         if(pushLog(e)&&Date.now()-(a.t+ms)<3*ms){const pos=allPos().find(p=>p.coin===coin),against=pos&&pos.side===-a.dir;
-          const msg=`${cname(coin)}（${iv}足）が${DIRW(a.dir)}：${LVW[a.level]}`+(against?` ・あなたの${SIDEW(pos.side)}に注意`:'');
+          const msg=`${cname(coin)} ${iv}：${a.dir>0?'上方向':'下方向'}の${LVT[a.level]}（${e.score}点）`+(against?` ・${pos.side>0?'ロング':'ショート'}に危険`:'');
           if(a.level>=2||against)beep(Math.max(a.level,against?3:0));if(a.level>=3||(against&&a.level>=2))notifyOS('反転アラート',msg);S.rvFlash={msg,lv:against?3:a.level,at:Date.now()}}}}
   }catch(e){S.rvErr=e.message}finally{busy=false;render()}}
 setTimeout(tick,4000);setInterval(tick,15000);
 /* ---------- side card: positions, meters, history ---------- */
-const DMAX=10;
-function bar(sc,lab){const v=Math.min(DMAX,sc.score||0),lv=sc.level||0;return `<div class="rvm"><span>${lab}</span><i><b style="width:${v/DMAX*100}%;background:${LVC[lv]}"></b></i><em style="color:${LVC[lv]}">${LVW[lv]}</em></div>`}
-function render(){const el=$('rvc');if(!el)return;const P=allPos();let h='';
+function meter(sc,lab){const C=cfg(),mx=C.levels[2]*1.4,w=Math.min(100,(sc.score||0)/mx*100),lv=sc.level||0;
+  return `<div class="rvm"><span>${lab}</span><i><b style="width:${w}%;background:${LVC[lv]}"></b>${C.levels.map(x=>`<u style="left:${x/mx*100}%"></u>`).join('')}</i><em style="color:${LVC[lv]}">${(sc.score||0).toFixed(1)}${lv?' '+LV[lv]:''}</em></div>`}
+function render(){const el=$('rvc');if(!el)return;const U=ucfg(),P=allPos();let h='';
   const fl=S.rvFlash&&Date.now()-S.rvFlash.at<5*6e4?S.rvFlash:null;
-  if(fl)h+=`<div class="rvflash l${fl.lv}">🔔 ${esc(fl.msg)}</div>`;
-  for(const p of P){const n=NOW[p.coin],opp=n?(p.side>0?n.dn:n.up):{score:0,level:0,items:[]},mid=+S.mids[p.coin]||p.entry;
-    const liqD=p.liq?Math.abs(mid-p.liq)/mid*100:null,liqMove=p.liq?Math.abs(mid-p.liq):null,slD=p.sl?Math.abs(mid-p.sl)/mid*100:null;
-    let lv=opp.level;if(liqD!=null&&liqD<1)lv=3;
-    const head=[['🟢','今は大丈夫','逆向きに動く合図は出ていません。'],['🟡','気をつけて',`少しだけ「${DIRW(-p.side)}」合図が出ています。`],['🟠','要注意',`「${DIRW(-p.side)}」合図が強めに出ています。損切りの位置を確認して。`],['🔴','危険',`「${DIRW(-p.side)}」合図がとても強いです。損切り・決済を考えて。`]][lv];
-    const why=opp.items&&opp.items.length?`<div class="rvwhy">理由：${opp.items.map(x=>esc(easy(x))).join('・')}</div>`:'';
-    const liqTxt=liqD==null?'—':`あと ${liqD.toFixed(2)}%（${px(liqMove)} ${p.side>0?'下がったら':'上がったら'}）`;
-    h+=`<div class="rvp l${lv}"><div class="rvhd"><span class="rvico">${head[0]}</span><div><div class="rvtt">${head[1]}</div><div class="rvsub">${esc(cname(p.coin))}の${SIDEW(p.side)} ・ ${head[2]}</div></div></div>${liqD!=null&&liqD<1?'<div class="rvbig l3">⚠ 強制決済（清算）がすぐ近くです</div>':''}
-      <div class="rvkv"><span>損切り（SL）</span><b class="${p.sl?'':'rvnosl'}">${p.sl?`${px(p.sl)}（今から${slD.toFixed(2)}%）`:'置いていない ⚠ 置くのがおすすめ'}</b></div>
-      <div class="rvkv"><span>強制決済まで</span><b class="${liqD!=null&&liqD<1?'rvliq':''}">${liqTxt}</b></div>
-      <div class="rvkv"><span>今の損益</span><b class="${p.upnl>=0?'up':'dn'}">${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)}</b></div>
-      ${opp.level>=1&&p.upnl>0?'<div class="rvprot">💡 いま利益が出ています。逆の合図が出ているので、利益を確定するか考えてみて。</div>':''}${why}</div>`}
-  if(!P.length)h+='<div class="rvp l0"><div class="rvhd"><span class="rvico">⚪</span><div><div class="rvtt">ポジションなし</div><div class="rvsub">持つと、ここに「危ないかどうか」が出ます。</div></div></div></div>';
-  const v=S.view&&NOW[S.view];if(v)h+=`<div class="rvms"><div class="rvsec">${esc(cname(S.view))}（${esc(v.iv)}足）の今の合図</div>${bar(v.up,'⬆ 上がりそう')}${bar(v.dn,'⬇ 下がりそう')}</div>`;
-  const L=logs().slice(0,8);h+=`<details class="rvhist"><summary>これまでの合図（${logs().length}件）</summary>${L.map(e=>`<div class="rvh"><b style="color:${LVC[e.level]}">${e.dir>0?'⬆':'⬇'} ${DIRW(e.dir)}・${LVW[e.level]}</b><div>${jst(e.t)} ${esc(cname(e.coin))} ${e.iv}足 ${px(e.px)}</div><div class="dim">${esc(e.items.join('・'))}</div></div>`).join('')||'<div class="dim">まだなし</div>'}
-    <button type="button" class="rvbtn" data-act="csvlog">CSVで保存</button></details>
-    <div class="rvhelp">見方：🟢大丈夫 → 🟡気をつけて → 🟠要注意 → 🔴危険。合図は「流れが逆に変わるかも」というお知らせで、必ず当たるわけではありません。</div>`;
+  if(fl)h+=`<div class="rvflash l${fl.lv}">${esc(fl.msg)}</div>`;
+  for(const p of P){const n=NOW[p.coin],opp=n?(p.side>0?n.dn:n.up):null,mid=+S.mids[p.coin]||p.entry,L=p.side>0,name=L?'ロング':'ショート';
+    const liqD=p.liq?Math.abs(mid-p.liq)/mid*100:null;
+    let warn='';if(opp&&opp.level>=2)warn=`<div class="rvbig l${opp.level}">⚠ ${name}に危険：反転の可能性（${opp.score.toFixed(1)}点・${LV[opp.level]}）</div>`;
+    else if(opp&&opp.level===1)warn=`<div class="rvmid">△ ${name}と逆向きの反転の兆し（${opp.score.toFixed(1)}点）</div>`;
+    const prot=opp&&opp.level>=1&&p.upnl>0?`<div class="rvprot">利益を守るか検討（含み益 +$${p.upnl.toFixed(2)}）</div>`:'';
+    h+=`<div class="rvp"><div class="rvp1"><b class="${L?'up':'dn'}">${name}</b> ${esc(cname(p.coin))} ${p.lev?p.lev+'x':''} <span class="dim">建値 ${px(p.entry)} · ${esc(p.src)}</span></div>
+      <div class="rvp2"><span class="${p.sl?'':'rvnosl'}">${p.sl?'SL '+px(p.sl):'SLなし'}</span>
+      <span class="${liqD!=null&&liqD<1?'rvliq':''}">清算まで ${liqD==null?'—':liqD.toFixed(2)+'%'}</span>
+      <span class="${p.upnl>=0?'up':'dn'}">${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)}</span></div>${warn}${prot}</div>`}
+  if(!P.length)h+='<div class="dim" style="padding:4px 0">建玉なし（口座のポジションを自動で読む。⚙から手入力もできる）</div>';
+  const v=S.view&&NOW[S.view];if(v)h+=`<div class="rvms"><div class="dim">${esc(cname(S.view))} ${esc(v.iv)} の今のスコア（確定足）</div>${meter(v.up,'↑上方向')}${meter(v.dn,'↓下方向')}</div>`;
+  const L=logs().slice(0,8);h+=`<details class="rvhist"><summary>アラート履歴（${logs().length}件）</summary>${L.map(e=>`<div class="rvh"><b style="color:${LVC[e.level]}">${LV[e.level]}</b> ${jst(e.t)} ${esc(cname(e.coin))} ${e.iv} ${e.dir>0?'↑':'↓'} ${px(e.px)} <b>${e.score}点</b>${e.htf?' ×上位足':''}<div class="dim">${esc(e.items.join(' / '))}</div></div>`).join('')||'<div class="dim">まだなし</div>'}
+    <button type="button" class="rvbtn" data-act="csvlog">履歴をCSVで保存</button></details>`;
   if(S.rvErr)h+=`<div class="dim">取得エラー：${esc(S.rvErr)}</div>`;
   const body=$('rvb');if(body.innerHTML!==h)body.innerHTML=h;
   el.classList.toggle('alarm',P.some(p=>{const n=NOW[p.coin],o=n&&(p.side>0?n.dn:n.up);return o&&o.level>=2}))}
@@ -97,10 +89,10 @@ function draw(o){const U=ucfg(),X=chartScan();if(!X)return;const {g,C,x0,cw,y,PH
     g.fillStyle=LVC[a.level];g.beginPath();g.arc(x,yy,a.level>=3?6:a.level>=2?5:4,0,7);g.fill();g.fillStyle='#111';g.font='800 8px Inter';g.fillText(a.dir>0?'↑':'↓',x-3,yy+3);marks.push({x,y:yy,a})}
   /* meter in the top-left corner (current chart interval, last closed bar) */
   const lastT=I.K.t[I.N-1],cur=d=>X.res.list.find(a=>a.t===lastT&&a.dir===d)||{score:0,level:0};const C_=cfg(),mx=C_.levels[2]*1.4;
-  [[1,'⬆上がりそう'],[-1,'⬇下がりそう']].forEach(([d,lab],k)=>{const s=cur(d),yy=58+k*16;g.fillStyle='rgba(10,11,14,.7)';g.fillRect(8,yy-10,128,14);g.fillStyle='#b9bdc4';g.font='700 9.5px Inter';g.fillText(lab,12,yy);
-    g.fillStyle='rgba(255,255,255,.12)';g.fillRect(58,yy-7,50,7);g.fillStyle=LVC[s.level];g.fillRect(58,yy-7,Math.min(50,s.score/10*50),7);g.fillStyle=LVC[s.level]||'#b9bdc4';g.fillText(['なし','弱','強','特強'][s.level],112,yy)});
+  [[1,'↑'],[-1,'↓']].forEach(([d,lab],k)=>{const s=cur(d),yy=58+k*16;g.fillStyle='rgba(10,11,14,.7)';g.fillRect(8,yy-10,128,14);g.fillStyle='#b9bdc4';g.font='700 9.5px Inter';g.fillText(lab+'反転',12,yy);
+    g.fillStyle='rgba(255,255,255,.12)';g.fillRect(48,yy-7,60,7);g.fillStyle=LVC[s.level];g.fillRect(48,yy-7,Math.min(60,s.score/mx*60),7);g.fillStyle=LVC[s.level]||'#b9bdc4';g.fillText(s.score.toFixed(1),112,yy)});
   /* tooltip for a tapped marker */
-  if(S.rvTip&&Date.now()-S.rvTip.at<8000){const m=marks.find(q=>q.a.t===S.rvTip.t&&q.a.dir===S.rvTip.dir);if(m){const a=m.a,lines=[`${a.dir>0?'⬆':'⬇'} ${DIRW(a.dir)}：${LVW[a.level]}${a.htf?'（大きい足も同じ向き）':''}`,...a.items.map(x=>'・'+easy(x))];
+  if(S.rvTip&&Date.now()-S.rvTip.at<8000){const m=marks.find(q=>q.a.t===S.rvTip.t&&q.a.dir===S.rvTip.dir);if(m){const a=m.a,lines=[`${LV[a.level]} ${a.dir>0?'上方向':'下方向'}の反転 ${a.score.toFixed(1)}点${a.htf?'（上位足一致×'+cfg().htfMult+'）':''}`,...a.items.map(x=>'・'+x.label+' +'+x.pts)];
     g.font='600 11px Inter';const w=Math.max(...lines.map(s=>g.measureText(s).width))+16,hh=lines.length*15+8;let bx=Math.min(o.W-o.R-w-4,Math.max(4,m.x-w/2)),by=a.dir>0?m.y+12:m.y-12-hh;by=Math.max(4,Math.min(PH-hh,by));
     g.fillStyle='rgba(18,19,23,.95)';g.strokeStyle=LVC[a.level];g.fillRect(bx,by,w,hh);g.strokeRect(bx,by,w,hh);lines.forEach((s,k)=>{g.fillStyle=k?'#d7d9de':LVC[a.level];g.fillText(s,bx+8,by+16+k*15)})}}
   geo={marks}}
