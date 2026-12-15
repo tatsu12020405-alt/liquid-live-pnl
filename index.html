@@ -492,6 +492,14 @@ body[data-tab]:not([data-tab="home"]) .side>.card:first-child,body[data-tab]:not
 .tabbar button.on{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));color:#f1f2f4;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
 .tdot{position:absolute;top:6px;right:24px;width:8px;height:8px;border-radius:50%;background:#ef5a6f;box-shadow:0 0 0 2px #17181c;display:none}.tdot.on{display:block;animation:rvblink 1.2s steps(2,end) infinite}
 body.full .tabbar{opacity:.92}
+
+.wr.mxr>b{display:flex;flex-direction:column;gap:2px}.ecl{font:600 10px Inter;color:var(--mute)}
+.ec{font:800 11.5px Inter;font-style:normal;padding:2px 7px;border-radius:99px;align-self:flex-start;background:rgba(255,255,255,.08);color:var(--mute)}
+.ec.L{background:rgba(76,195,165,.22);color:#7fd8c0}.ec.S{background:rgba(224,108,132,.22);color:#ee9aab}
+.rvent{margin-bottom:10px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.rvent .k{font:700 12px Inter;color:var(--mute)}.rvent .v{font:900 26px Inter;letter-spacing:.02em;margin-top:2px}.rvent .v.L{color:#4cc3a5}.rvent .v.S{color:#e06c84}.rvent .v.N{color:#b9bdc4}
+.rvent .w{font:600 12.5px Inter;color:#c9ccd2;margin-top:3px}.rvent .n{font:600 11px Inter;color:var(--mute);margin-top:4px}
+.wr.mxr{grid-template-columns:70px 1fr 1fr!important}
 </style>
 </head>
 <body>
@@ -961,6 +969,15 @@ const crTxt=(ci,short)=>{if(!ci)return {a:'—',b:'',k:''};const L=ci.last;
   const a=L?`${L.up?'▲GC':'▼DC'} ${L.ago<1?'今':L.ago<60?L.ago+'分前':Math.round(L.ago/60)+'時間前'}`:'交差なし';
   const b=ci.next?`${ci.next.up?'▲GC':'▼DC'}まで約${ci.next.mins}分`:(ci.state>0?'上向き継続':'下向き継続');
   return {a,b,k:L&&L.ago<=(short?2:6)?(L.up?'up':'dn'):ci.next&&ci.next.mins<=(short?3:10)?'soon':''}};
+/* 今入るなら: strong reversal signal first; otherwise only when the 5m trend (20MA vs 50MA), 5m MACD and 1m MACD all point the same way */
+function entryCall(c){const st=mxState(c),X=MX[c];if(!st||!st['5m']||!X||!X['5m'])return null;const cl=X['5m'].c,n=cl.length;if(n<60)return null;
+  const ma=k=>{let s=0;for(let i=n-k;i<n;i++)s+=cl[i];return s/k},tr=ma(20)>ma(50)?1:-1,m5=st['5m'].state,m1=st['1m']?st['1m'].state:0,R=window.RVUI&&RVUI.NOW[c];
+  if(R&&R.up&&R.dn){if(R.up.level>=2&&R.up.score>R.dn.score)return {d:1,why:'上方向の反転の合図が強い（'+R.up.score.toFixed(1)+'点）'};
+    if(R.dn.level>=2&&R.dn.score>R.up.score)return {d:-1,why:'下方向の反転の合図が強い（'+R.dn.score.toFixed(1)+'点）'}}
+  if(tr===m5&&m5===m1){if(R&&R.up&&R.dn&&((tr>0&&R.dn.level>=1)||(tr<0&&R.up.level>=1)))return {d:0,why:'流れと逆の反転の兆しも出てる'};
+    return {d:tr,why:tr>0?'上昇の流れ（20MA>50MA）＋MACD 1分・5分とも上':'下降の流れ（20MA<50MA）＋MACD 1分・5分とも下'}}
+  return {d:0,why:'流れとMACDの向きがそろってない'}}
+const ecTag=e=>!e?'<i class="ec">…</i>':`<i class="ec ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'LONG':e.d<0?'SHORT':'見送り'}</i>`;
 S.wlPrev={};
 function renderWatch(){
   const el=$('wl');if(!el)return;const list=WL();let fired=[];
@@ -968,7 +985,7 @@ function renderWatch(){
     const a=crTxt(st['1m'],1),b=crTxt(st['5m'],0),key=(st['1m']&&st['1m'].last&&st['1m'].last.t)+'|'+(st['5m']&&st['5m'].last&&st['5m'].last.t);
     if(S.wlPrev[c]&&S.wlPrev[c]!==key&&(a.k==='up'||a.k==='dn'||b.k==='up'||b.k==='dn'))fired.push(cname(c)+' MACD交差');S.wlPrev[c]=key;
     const cell=(lab,x)=>`<span class="mc ${x.k}"><i>${lab}</i><em>${esc(x.a)}</em><small>${esc(x.b)}</small></span>`;
-    return `<button type="button" class="wr mxr" data-c="${esc(c)}" aria-label="${esc(cname(c)+' 1分 '+a.a+' '+a.b+' 5分 '+b.a+' '+b.b)}"><b>${esc(cname(c))}</b>${cell('1分',a)}${cell('5分',b)}</button>`}).join('');
+    return `<button type="button" class="wr mxr" data-c="${esc(c)}" aria-label="${esc(cname(c)+' 1分 '+a.a+' '+a.b+' 5分 '+b.a+' '+b.b)}"><b>${esc(cname(c))}<small class="ecl">今なら</small>${ecTag(entryCall(c))}</b>${cell('1分',a)}${cell('5分',b)}</button>`}).join('');
   if(el.innerHTML!==html)el.innerHTML=html;
   $('wlst').textContent='GC=上抜け DC=下抜け';
   if(fired.length){document.title='⚡ '+fired.join(' / ');clearTimeout(S.wlT);S.wlT=setTimeout(()=>document.title='Liquid Bot Live',60000)}
@@ -1423,7 +1440,7 @@ setInterval(()=>{if(S.view&&Z.off<1)drawChart()},100);
 function renderAll(){renderTop();renderFeed();renderAgents();renderTax()}
 const ro=new ResizeObserver(()=>{drawEq(S.put||S.start||S.dep||(S.eqHist[0]?S.eqHist[0][1]:0));drawChart()});ro.observe($('eq').parentNode);ro.observe($('cv'));
 /* hand the reversal-alert module what it needs */
-window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty};
+window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall};
 }
 </script>
 <nav class="tabbar hide" id="tabbar" aria-label="ページ切り替え">

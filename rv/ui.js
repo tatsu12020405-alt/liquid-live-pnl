@@ -2,7 +2,7 @@
    Uses the page's globals: S, $, info, store, positions, livePnl, px, esc, cname, IV, drawChart, dirty. Logic lives in rv/reversal.js. */
 (function(){
 'use strict';
-const {S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty}=window.LQ;
+const {S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall}=window.LQ;
 const HTF={'1m':'5m','5m':'15m','15m':'1h','1h':'4h','4h':'1d'};const MS={'1m':6e4,'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
 const LV=['','黄','オレンジ','赤'],LVC=['#8e939b','#e8c65a','#f0964a','#ef5a6f'],LVT=['','反転の兆し','反転の可能性が高い','反転の危険'];
 /* ---------- settings ---------- */
@@ -38,7 +38,7 @@ function notifyOS(title,body){try{if(ucfg().notify&&'Notification' in window&&No
 let busy=false;
 async function tick(){if(busy||!S.state)return;busy=true;const C=cfg(),U=ucfg(),iv=U.alertIv,ms=MS[iv],h=HTF[iv];
   try{try{S.rvOrders=await info({type:'frontendOpenOrders',user:S.addr})}catch(e){}
-    const coins=new Set(allPos().map(p=>p.coin));if(S.view)coins.add(S.view);
+    const coins=new Set(allPos().map(p=>p.coin));if(S.view)coins.add(S.view);try{WL().forEach(c=>coins.add(c))}catch(e){}
     for(const coin of coins){const K=await rows(coin,iv,400);if(K.c.length<80)continue;let KH=null;try{KH=await rows(coin,h,400)}catch(e){}
       const N=K.c.length,res=RV.scan(K,C,ms,KH,MS[h],N-1).list.filter(x=>x.i===N-1);const pick=d=>res.find(x=>x.dir===d)||{score:0,level:0,items:[],t:K.t[N-1]};
       NOW[coin]={up:pick(1),dn:pick(-1),iv,t:K.t[N-1]};
@@ -54,6 +54,7 @@ function meter(sc,lab){const C=cfg(),mx=C.levels[2]*1.4,w=Math.min(100,(sc.score
 function render(){const el=$('rvc');if(!el)return;const U=ucfg(),P=allPos();let h='';
   const fl=S.rvFlash&&Date.now()-S.rvFlash.at<5*6e4?S.rvFlash:null;
   if(fl)h+=`<div class="rvflash l${fl.lv}">${esc(fl.msg)}</div>`;
+  {const c=S.view||(WL()[0])||'BTC',e=entryCall&&entryCall(c);if(e)h=`<div class="rvent"><div class="k">${esc(cname(c))}：今入るなら</div><div class="v ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'▶ LONG（買い）':e.d<0?'▶ SHORT（売り）':'■ 見送り'}</div><div class="w">${esc(e.why)}</div><div class="n">5分足の流れ・MACD（1分/5分）・反転アラートから出した目安。当たるかはまだ検証前</div></div>`+h}
   for(const p of P){const n=NOW[p.coin],opp=n?(p.side>0?n.dn:n.up):null,mid=+S.mids[p.coin]||p.entry,L=p.side>0,name=L?'ロング':'ショート';
     const liqD=p.liq?Math.abs(mid-p.liq)/mid*100:null;
     let warn='';if(opp&&opp.level>=2)warn=`<div class="rvbig l${opp.level}">⚠ ${name}に危険：反転の可能性（${opp.score.toFixed(1)}点・${LV[opp.level]}）</div>`;
