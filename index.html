@@ -456,6 +456,27 @@ body.full .side{overflow:visible!important}
 .tp{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}.tr2{display:flex;justify-content:space-between;gap:8px;font:600 12.5px Inter;padding:3px 0}.tr2 b{color:var(--mute);font-weight:700}
 .tl{font:600 12px Inter;padding:3px 0;line-height:1.5}.star{color:#f1d58a}
 .fcb,#full{white-space:nowrap}.fcb{padding:5px 9px!important;margin-left:4px!important}
+
+/* ===== 反転アラート ===== */
+.rvc .hd .r{gap:6px}.rvc.alarm{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 0 1.5px rgba(239,90,111,.7),0 20px 40px -20px rgba(239,90,111,.5)!important}
+.rvp{padding:8px 0;border-top:1px solid rgba(255,255,255,.07)}.rvp:first-child{border-top:0}
+.rvp1{font:700 14px Inter}.rvp2{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:4px;font:700 13px "JetBrains Mono",monospace}
+.rvnosl{color:#ef5a6f;background:rgba(239,90,111,.14);padding:0 6px;border-radius:6px}
+.rvliq{color:#fff;background:#ef5a6f;padding:0 6px;border-radius:6px;animation:rvblink 1s steps(2,end) infinite}@keyframes rvblink{50%{opacity:.35}}
+.rvbig{margin-top:8px;padding:10px 12px;border-radius:14px;font:800 17px Inter;line-height:1.35}.rvbig.l2{background:rgba(240,150,74,.18);color:#f6b27a;border:1px solid rgba(240,150,74,.5)}.rvbig.l3{background:rgba(239,90,111,.2);color:#ff9aa9;border:1px solid rgba(239,90,111,.7);animation:rvblink 1.2s steps(2,end) infinite}
+.rvmid{margin-top:6px;font:700 13px Inter;color:#e8c65a}.rvprot{margin-top:6px;font:700 13px Inter;color:#86bcd8}
+.rvflash{margin-bottom:8px;padding:8px 10px;border-radius:12px;font:700 13px Inter}.rvflash.l1{background:rgba(232,198,90,.14);color:#e8c65a}.rvflash.l2{background:rgba(240,150,74,.16);color:#f6b27a}.rvflash.l3{background:rgba(239,90,111,.18);color:#ff9aa9}
+.rvms{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.07)}.rvm{display:grid;grid-template-columns:64px 1fr 70px;gap:8px;align-items:center;font:700 12px Inter;margin-top:4px}
+.rvm i{position:relative;height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.rvm i b{position:absolute;left:0;top:0;bottom:0;border-radius:99px}.rvm i u{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.35)}.rvm em{font-style:normal;text-align:right}
+.rvhist{margin-top:8px}.rvhist summary{cursor:pointer;font:700 13px Inter;color:var(--mute)}.rvh{font:600 12px Inter;padding:5px 0;border-top:1px solid rgba(255,255,255,.06)}
+.rvbtn{font:700 12.5px Inter;padding:7px 12px;border-radius:99px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:var(--ink);cursor:pointer;margin:6px 6px 0 0}.rvbtn.pri{background:linear-gradient(180deg,#f1f2f4,#cfd2d7);color:#15161a;border:0}.rvbtn.sm{padding:2px 8px;margin:0 0 0 6px}
+.rvsheet{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:none;overflow:auto;padding:max(14px,env(safe-area-inset-top)) 12px 40px}
+.rvsheet.on{display:block}.rvpanel{max-width:640px;margin:0 auto;background:#17181c;border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:16px;color:var(--ink);position:relative}
+.rvpanel h3{font:800 18px Inter;margin:0 0 10px}.rvpanel h4{font:800 14px Inter;margin:16px 0 6px;color:#b9bdc4}.rvx{position:absolute;right:12px;top:12px}
+.rvx{font:700 12px Inter;padding:6px 12px;border-radius:99px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:var(--ink)}
+.rvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}.rvf{display:flex;flex-direction:column;gap:3px;font:600 11.5px Inter;color:var(--mute)}
+.rvf input,.rvf select{font:600 14px "JetBrains Mono",monospace;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--ink)}
+.rvrow{display:flex;flex-wrap:wrap}.rvt{display:grid;margin-top:4px;font:600 12px Inter}.rvt>span{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.07);text-align:center;line-height:1.45}.rvt>span b{font-size:14px}.rvt .th{font-weight:800;color:#b9bdc4}
 </style>
 </head>
 <body>
@@ -501,6 +522,7 @@ body.full .side{overflow:visible!important}
   <div id="note" class="card note hide"></div>
  </div>
  <div class="side">
+  <section class="card rvc" id="rvc" aria-live="polite"><div class="hd"><h2>反転アラート</h2><span class="r"><button type="button" class="wled" data-act="bt">検証</button><button type="button" class="wled" data-act="settings">⚙ 設定</button></span></div><div id="rvb"><div class="dim">読み込み中…</div></div></section>
   <div class="card csig out hide" id="csig" aria-live="polite"></div>
 
   <button class="card taxbar" id="taxbar" type="button"><span class="tc"><small id="trl">今年の利益（確定）</small><b id="tr">—</b></span><span class="tc"><small>税金の目安 <span id="ty"></span></small><b id="tt" class="tax">—</b></span><span class="tc"><small>手元に残る</small><b id="tk">—</b></span><span class="arr">詳細<br>›</span></button>
@@ -1334,12 +1356,10 @@ function drawChart(){
     }
   /* pivots + candle / Granville / pivot signals on the chart */
   if(techOn()){const T=techAnalyze(techData());if(T){const cI=new Map(C.map((k,i)=>[k.t,i]));
-    const lines=[['P','rgba(200,205,215,.45)'],['S1','rgba(76,195,165,.45)'],['S2','rgba(76,195,165,.3)'],['R1','rgba(224,108,132,.45)'],['R2','rgba(224,108,132,.3)']];
-    g.setLineDash([4,4]);for(const [k,col] of lines){g.strokeStyle=col;g.beginPath();let pen=false;for(let i=0;i<C.length;i++){const pv=T.pivByT.get(C[i].t);if(!pv){pen=false;continue}const yy=y(pv[k]),x=x0+i*cw;if(yy<2||yy>PH){pen=false;continue}pen?g.lineTo(x+cw,yy):(g.moveTo(x,yy),g.lineTo(x+cw,yy));pen=true}g.stroke()}
-    g.setLineDash([]);const pl=T.pivByT.get(C[C.length-1].t);if(pl){g.font='700 9px JetBrains Mono';for(const [k,col] of lines){const yy=y(pl[k]);if(yy<8||yy>PH-4)continue;g.fillStyle=col.replace(/[\d.]+\)$/,'.95)');g.fillText(k,x0+(C.length-1)*cw-14,yy-3)}}
     for(const q of T.sigs){if(!q.two)continue;const i=cI.get(q.t);if(i==null)continue;const x=x0+i*cw+cw/2,b=q.side==='b',col=b?'#4cc3a5':'#e06c84',yy=b?y(C[i].l)+12:y(C[i].h)-12;
       g.fillStyle=col;g.beginPath();if(b){g.moveTo(x,yy-6);g.lineTo(x-5,yy+3);g.lineTo(x+5,yy+3)}else{g.moveTo(x,yy+6);g.lineTo(x-5,yy-3);g.lineTo(x+5,yy-3)}g.fill();
       if(q.conf){g.font='800 11px Inter';g.fillStyle='#f1d58a';g.fillText('★',x-5,b?yy+16:yy-9)}}}}
+  if(window.RVUI)try{RVUI.draw({g,C,all,x0,cw,y,PH,W,R,ivm})}catch(e){console.warn(e)}
   const hline=(v,col,txt,left)=>{const yy=y(v);if(yy<2||yy>PH+4)return;g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
     g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=left?8:W-R-futW-tw-4;g.fillStyle='#07080d';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
   if(pos){const e=+pos.entryPx,L=+pos.szi>0,cur=lastK.c,good=L?cur>=e:cur<=e;
@@ -1387,7 +1407,11 @@ setInterval(()=>{if(S.view&&Z.off<1)drawChart()},100);
 
 function renderAll(){renderTop();renderFeed();renderAgents();renderTax()}
 const ro=new ResizeObserver(()=>{drawEq(S.put||S.start||S.dep||(S.eqHist[0]?S.eqHist[0][1]:0));drawChart()});ro.observe($('eq').parentNode);ro.observe($('cv'));
+/* hand the reversal-alert module what it needs */
+window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty};
 }
 </script>
+<script src="rv/reversal.js"></script>
+<script src="rv/ui.js"></script>
 </body>
 </html>
