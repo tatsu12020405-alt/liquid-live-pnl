@@ -710,7 +710,7 @@ requestAnimationFrame(loop);
 const BMUL=()=>100;
 function setBal(v){
   const el=$('bal'),prev=S.dispBal;
-  const draw=x=>{const [i,dd]=Math.abs(x).toFixed(2).split('.');el.innerHTML=(x<0?'-':'')+'$'+(+i).toLocaleString('en-US')+'<span class="dec">.'+dd+'</span>'};
+  const draw=x=>{const [i,dd]=Math.abs(x).toFixed(2).split('.');const n=String(Math.round(Math.abs(x))).length;el.style.fontSize=n>=7?'.62em':n===6?'.78em':'';el.innerHTML=(x<0?'-':'')+'$'+(+i).toLocaleString('en-US')+'<span class="dec">.'+dd+'</span>'};
   if(prev==null){draw(v);S.dispBal=v;return}
   if(Math.abs(v-prev)<.005)return;
   el.classList.remove('flashU','flashD');void el.offsetWidth;el.classList.add(v>prev?'flashU':'flashD');clearTimeout(S.flT);S.flT=setTimeout(()=>el.classList.remove('flashU','flashD'),950);
