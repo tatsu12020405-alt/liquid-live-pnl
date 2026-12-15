@@ -500,6 +500,10 @@ body.full .tabbar{opacity:.92}
 .rvent .k{font:700 12px Inter;color:var(--mute)}.rvent .v{font:900 26px Inter;letter-spacing:.02em;margin-top:2px}.rvent .v.L{color:#4cc3a5}.rvent .v.S{color:#e06c84}.rvent .v.N{color:#b9bdc4}
 .rvent .w{font:600 12.5px Inter;color:#c9ccd2;margin-top:3px}.rvent .n{font:600 11px Inter;color:var(--mute);margin-top:4px}
 .wr.mxr{grid-template-columns:70px 1fr 1fr!important}
+
+.rvrun{margin-top:8px;padding:12px 14px;border-radius:14px;font:900 20px Inter;line-height:1.3}
+.rvrun.l3{background:#ef5a6f;color:#fff;animation:rvblink 1s steps(2,end) infinite}.rvrun.l2{background:rgba(240,150,74,.2);color:#f6b27a;border:1px solid rgba(240,150,74,.6);font-size:17px}
+.rvrun small{display:block;font:700 12.5px Inter;margin-top:4px;opacity:.95}
 </style>
 </head>
 <body>
@@ -963,7 +967,7 @@ function mxState(c){const X=MX[c];if(!X||!X['1m'])return null;const out={},mid=+
   for(const iv of ['1m','5m']){const d=X[iv];if(!d||d.c.length<60){out[iv]=null;continue}const cl=d.c.slice(),t=d.t.slice(),cur=Math.floor(Date.now()/d.ms)*d.ms;
     if(mid){if(t[t.length-1]===cur)cl[cl.length-1]=mid;else if(t[t.length-1]<cur){t.push(cur);cl.push(mid)}}out[iv]=crossInfo(t,cl,d.ms)}
   return out}
-let mxQ=false;async function mxTick(){if(mxQ)return;mxQ=true;try{const cs=new Set(WL());if(S.view)cs.add(S.view);for(const c of cs){const X=MX[c];if(!X||Date.now()-(X.at||0)>(c===S.view?2e4:6e4))await mxLoad(c)}}finally{mxQ=false}}
+let mxQ=false;async function mxTick(){if(mxQ)return;mxQ=true;try{const cs=new Set(WL());positions().forEach(p=>cs.add(p.coin));if(S.view)cs.add(S.view);for(const c of cs){const X=MX[c];if(!X||Date.now()-(X.at||0)>(c===S.view?2e4:6e4))await mxLoad(c)}}finally{mxQ=false}}
 setTimeout(mxTick,1500);setInterval(mxTick,1e4);
 const crTxt=(ci,short)=>{if(!ci)return {a:'—',b:'',k:''};const L=ci.last;
   const a=L?`${L.up?'▲GC':'▼DC'} ${L.ago<1?'今':L.ago<60?L.ago+'分前':Math.round(L.ago/60)+'時間前'}`:'交差なし';
@@ -1440,7 +1444,7 @@ setInterval(()=>{if(S.view&&Z.off<1)drawChart()},100);
 function renderAll(){renderTop();renderFeed();renderAgents();renderTax()}
 const ro=new ResizeObserver(()=>{drawEq(S.put||S.start||S.dep||(S.eqHist[0]?S.eqHist[0][1]:0));drawChart()});ro.observe($('eq').parentNode);ro.observe($('cv'));
 /* hand the reversal-alert module what it needs */
-window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall};
+window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall,mxState};
 }
 </script>
 <nav class="tabbar hide" id="tabbar" aria-label="ページ切り替え">
