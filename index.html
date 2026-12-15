@@ -485,7 +485,7 @@ body.full .side{overflow:visible!important}
   <div class="tick"><div class="track" id="tick"></div></div>
 
   <div class="sub" id="sub">connecting…</div>
-  <div class="balrow"><div><span class="bal" id="bal">$0<span class="dec">.00</span></span><span class="arrow" id="arw"></span><button type="button" class="mulb" id="mulb" aria-label="残高の表示倍率を切り替え">×10</button></div><div class="dp" id="dp">$0</div></div>
+  <div class="balrow"><div><span class="bal" id="bal">$0<span class="dec">.00</span></span><span class="arrow" id="arw"></span></div><div class="dp" id="dp">$0</div></div>
   <div class="pills"><button type="button" class="a" id="pin" title="タップで損益を今から0にリセット">in $— · 0 trades</button><span class="b" id="mult">—</span></div>
   <div class="pnlrow"><span id="pnl"><span id="ptot">—</span> <span class="sm">= 確定 <span id="pre">—</span> + 含み <span id="pun">—</span></span></span><span id="clock">--:--</span></div>
   <div class="feerow" id="feerow"><span class="fk">今回の手数料</span><b id="fee">—</b><span class="fs" id="feeb"></span><span class="fk" id="bek">トントンまで</span><b id="fund">—</b></div>
@@ -706,10 +706,8 @@ function loop(t){
 requestAnimationFrame(loop);
 
 /* ---------- render ---------- */
-/* display-only multiplier for the big balance (motivation); tap the badge to switch ×10 / ×1 */
-const BMUL=()=>store.get('lq_mul')==='1'?1:10;
-$('mulb').addEventListener('click',()=>{store.set('lq_mul',BMUL()===10?'1':'10');$('mulb').textContent='×'+BMUL();$('mulb').classList.toggle('off',BMUL()===1);S.dispBal=null;dirty()});
-setTimeout(()=>{$('mulb').textContent='×'+BMUL();$('mulb').classList.toggle('off',BMUL()===1)},0);
+/* the big balance is shown at 10x (display only) */
+const BMUL=()=>10;
 function setBal(v){
   const el=$('bal'),prev=S.dispBal;
   const draw=x=>{const [i,dd]=Math.abs(x).toFixed(2).split('.');el.innerHTML=(x<0?'-':'')+'$'+(+i).toLocaleString('en-US')+'<span class="dec">.'+dd+'</span>'};
