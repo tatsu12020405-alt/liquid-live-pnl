@@ -59,7 +59,7 @@ function render(){const el=$('rvc');if(!el)return;const U=ucfg(),P=allPos();let 
     const liqD=p.liq?Math.abs(mid-p.liq)/mid*100:null;
     let warn='';if(opp&&opp.level>=2)warn=`<div class="rvbig l${opp.level}">⚠ ${name}に危険：反転の可能性（${opp.score.toFixed(1)}点・${LV[opp.level]}）</div>`;
     else if(opp&&opp.level===1)warn=`<div class="rvmid">△ ${name}と逆向きの反転の兆し（${opp.score.toFixed(1)}点）</div>`;
-    const run=escapeCall(p,opp,liqD);if(run){warn=`<div class="rvrun l${run.lv}">${run.lv>=3?'⚡ 今すぐ成行で逃げる合図':'△ 逃げる準備（損切りを近づける／一部決済）'}<small>${esc(run.why.join('・'))}</small></div>`+warn;alertRun(p,run)}
+    const run=escapeCall(p,opp,liqD);if(run){warn=`<div class="rvrun l${run.lv}">${run.profit?(run.lv>=3?'⚡ 今すぐ成行で利確（逃げる）':'△ 利益を守る準備（一部利確／損切りを建値より有利に）'):(run.lv>=3?'⚡ 今すぐ成行で逃げる合図':'△ 逃げる準備（損切りを近づける／一部決済）')}<small>${esc(run.why.join('・'))}</small></div>`+warn;alertRun(p,run)}
     const prot=opp&&opp.level>=1&&p.upnl>0?`<div class="rvprot">利益を守るか検討（含み益 +$${p.upnl.toFixed(2)}）</div>`:'';
     h+=`<div class="rvp"><div class="rvp1"><b class="${L?'up':'dn'}">${name}</b> ${esc(cname(p.coin))} ${p.lev?p.lev+'x':''} <span class="dim">建値 ${px(p.entry)} · ${esc(p.src)}</span></div>
       <div class="rvp2"><span class="${p.sl?'':'rvnosl'}">${p.sl?'SL '+px(p.sl):'SLなし'}</span>
@@ -79,14 +79,28 @@ function escapeCall(p,opp,liqD){const why=[];let lv=0;const roe=p.margin?p.upnl/
   if(roe!=null&&roe<=-.5){lv=3;why.push('証拠金の'+Math.round(-roe*100)+'%を失ってる')}
   if(opp&&opp.level>=3&&macdAgainst){lv=3;why.push('逆向きの反転が赤（'+opp.score.toFixed(1)+'点）＋MACD 1分・5分とも逆')}
   if(p.sl&&(p.side>0?(+S.mids[p.coin]<p.sl):(+S.mids[p.coin]>p.sl))){lv=3;why.push('損切りの値段を越えたのに残ってる')}
+  /* in profit: protect it — the peak profit is remembered while the position stays open */
+  const pk=PEAK[p.coin+'|'+p.side]=Math.max(PEAK[p.coin+'|'+p.side]||0,p.upnl),fee=p.entry*p.size*.0019,gave=pk>0?(pk-p.upnl)/pk:0;
+  if(p.upnl>0){
+    if(opp&&opp.level>=3){lv=3;why.push('利益中に逆向きの反転が赤（'+opp.score.toFixed(1)+'点）')}
+    else if(opp&&opp.level>=2&&m1===-p.side){lv=3;why.push('利益中に逆向きの反転が'+LV[opp.level]+'＋MACD 1分も逆')}
+    if(pk>=2*fee&&gave>=.5){lv=3;why.push('含み益が最高 +$'+pk.toFixed(2)+' から'+Math.round(gave*100)+'%減った')}}
+  if(!lv&&p.upnl>0){let e=null;try{e=entryCall(p.coin)}catch(err){}
+    if(opp&&opp.level>=1){lv=2;why.push('利益中に逆向きの反転の兆し（'+opp.score.toFixed(1)+'点）')}
+    if(macdAgainst){lv=2;why.push('MACD 1分・5分とも逆向きになった')}
+    if(e&&e.d===-p.side){lv=2;why.push('今入るなら逆向き')}
+    if(pk>=2*fee&&gave>=.3){lv=2;why.push('含み益が最高 +$'+pk.toFixed(2)+' から'+Math.round(gave*100)+'%減った')}
+    if(lv)return {lv,why,profit:true}}
+  if(lv)return {lv,why,profit:p.upnl>0};
   if(!lv){let e=null;try{e=entryCall(p.coin)}catch(err){}
     if(opp&&opp.level>=2){lv=2;why.push('逆向きの反転が'+LV[opp.level]+'（'+opp.score.toFixed(1)+'点）')}
     if(e&&e.d===-p.side){lv=2;why.push('今入るなら逆向き（'+e.why+'）')}
     if(roe!=null&&roe<=-.3){lv=2;why.push('証拠金の'+Math.round(-roe*100)+'%を失ってる')}}
-  return lv?{lv,why}:null}
-const RUNSEEN={};
-function alertRun(p,run){const k=p.coin+'|'+p.side+'|'+run.lv;if(RUNSEEN[k]&&Date.now()-RUNSEEN[k]<10*6e4)return;RUNSEEN[k]=Date.now();
-  const msg=`${cname(p.coin)}の${p.side>0?'ロング':'ショート'}：${run.lv>=3?'成行で逃げる合図':'逃げる準備'}（${run.why[0]}）`;S.rvFlash={msg,lv:run.lv,at:Date.now()};beep(run.lv);if(run.lv>=3)notifyOS('⚡ 逃げる合図',msg)}
+  return lv?{lv,why,profit:p.upnl>0}:null}
+const RUNSEEN={},PEAK=(()=>{try{return JSON.parse(store.get('lq_rv_peak')||'{}')}catch(e){return {}}})();
+setInterval(()=>{const keep={};for(const p of allPos()){const k=p.coin+'|'+p.side;if(PEAK[k])keep[k]=PEAK[k]}store.set('lq_rv_peak',JSON.stringify(keep))},5000);
+function alertRun(p,run){const k=p.coin+'|'+p.side+'|'+run.lv+'|'+(run.profit?1:0);if(RUNSEEN[k]&&Date.now()-RUNSEEN[k]<10*6e4)return;RUNSEEN[k]=Date.now();
+  const msg=`${cname(p.coin)}の${p.side>0?'ロング':'ショート'}：${run.profit?(run.lv>=3?'成行で利確の合図':'利益を守る準備'):(run.lv>=3?'成行で逃げる合図':'逃げる準備')}（${run.why[0]}）`;S.rvFlash={msg,lv:run.lv,at:Date.now()};beep(run.lv);if(run.lv>=3)notifyOS('⚡ 逃げる合図',msg)}
 const jst=t=>{const d=new Date(t+9*36e5);return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`};
 setInterval(render,2000);
 /* ---------- chart overlay: pivots, 20/50MA, markers, meter, tap for details ---------- */
