@@ -453,6 +453,9 @@ body.full .side{overflow:visible!important}
 .expc .sub{margin-top:8px}
 .mulb{vertical-align:top;margin-left:8px;font:800 12px Inter;padding:3px 8px;border-radius:99px;border:0;cursor:pointer;background:linear-gradient(180deg,#f1f2f4,#cfd2d7);color:#15161a;box-shadow:inset 0 1px 0 #fff,0 4px 10px -5px rgba(0,0,0,.7)}
 .mulb.off{background:rgba(255,255,255,.08);color:var(--mute);box-shadow:none;border:1px solid rgba(255,255,255,.1)}
+.tp{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}.tr2{display:flex;justify-content:space-between;gap:8px;font:600 12.5px Inter;padding:3px 0}.tr2 b{color:var(--mute);font-weight:700}
+.tl{font:600 12px Inter;padding:3px 0;line-height:1.5}.star{color:#f1d58a}
+.fcb,#full{white-space:nowrap}.fcb{padding:5px 9px!important;margin-left:4px!important}
 </style>
 </head>
 <body>
@@ -491,7 +494,7 @@ body.full .side{overflow:visible!important}
   <div class="feerow" id="feerow"><span class="fk">今回の手数料</span><b id="fee">—</b><span class="fs" id="feeb"></span><span class="fk" id="bek">トントンまで</span><b id="fund">—</b></div>
 
   <div class="chd hide" id="chd"><div class="r1"><button type="button" id="back" aria-label="資産グラフに戻る">‹ 資産</button><b id="ccoin"></b><span class="lv"><i></i><span id="lvl">5m LIVE</span></span><span id="ohlc"></span></div>
-    <div class="r2"><span class="ivs" id="ivs"><button type="button" data-iv="1m">1m</button><button type="button" data-iv="5m" class="on">5m</button><button type="button" data-iv="15m">15m</button><button type="button" data-iv="1h">1h</button><button type="button" data-iv="4h">4h</button></span><button type="button" class="fcb" id="fcb" aria-pressed="true">予測</button><button type="button" id="live" class="hide">最新へ ›</button><button type="button" id="full">⤢ 拡大</button></div></div>
+    <div class="r2"><span class="ivs" id="ivs"><button type="button" data-iv="1m">1m</button><button type="button" data-iv="5m" class="on">5m</button><button type="button" data-iv="15m">15m</button><button type="button" data-iv="1h">1h</button><button type="button" data-iv="4h">4h</button></span><button type="button" class="fcb" id="fcb" aria-pressed="true">予測</button><button type="button" class="fcb" id="tcb">テク</button><button type="button" id="live" class="hide">最新へ ›</button><button type="button" id="full">⤢ 拡大</button></div></div>
   <div class="eq"><svg id="eq"></svg><canvas id="cv" class="hide" aria-label="チャート：ドラッグで移動、ピンチで拡大縮小、右端の価格目盛りを上下ドラッグで縦に伸縮、ダブルタップで元に戻す"></canvas><div class="cbadge hide" id="cbadge"></div></div>
   <div class="eqx" id="eqx"><span id="x0">--:--</span><span><em>—</em> value &nbsp; <em>--</em> put in · 灰青=予測</span><span id="x1">--:--</span></div>
 
@@ -1164,6 +1167,57 @@ function onCandle(d){if(d.s!==S.view||d.i!==S.iv)return;const k=mapK(d),L=S.cand
   cv.addEventListener('mouseleave',()=>{S.cross=null;drawChart()});
 }
 
+/* ---------- テクニカル答え合わせ: daily pivots, candle patterns, Granville (SMA20), and where all three line up.
+   Every signal is checked against what price did 6 bars later, on this coin and this interval. ---------- */
+const TECH_H=6;let TECHC={k:null,v:null};const TD={};
+function techData(){const key=S.view+'|'+S.iv,X=TD[key],ms=IV[S.iv];
+  if(!X||(!X.busy&&Date.now()-X.at>10*6e4)){const n=Date.now();TD[key]=Object.assign(X||{},{busy:true,at:n});
+    info({type:'candleSnapshot',req:{coin:S.view,interval:S.iv,startTime:n-5000*ms,endTime:n}}).then(r=>{TD[key].rows=r.map(k=>({t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c}));TD[key].busy=false;TD[key].at=Date.now();if(S.view+'|'+S.iv===key){drawChart();sigBanner()}}).catch(()=>{TD[key].busy=false})}
+  const live=S.candles||[];const rows=(TD[key]&&TD[key].rows)||[];if(!live.length)return rows;const f=live[0].t;return rows.filter(k=>k.t<f).concat(live)}
+const techOn=()=>store.get('lq_tech')!=='0';
+function techAnalyze(all){
+  const N=all.length;if(N<80)return null;const key=S.view+'|'+S.iv+'|'+N+'|'+all[N-1].t;if(TECHC.k===key)return TECHC.v;
+  const o=all.map(k=>k.o),h=all.map(k=>k.h),l=all.map(k=>k.l),c=all.map(k=>k.c),t=all.map(k=>k.t);
+  const sma=new Float64Array(N),atr=new Float64Array(N);let s=0,a=0;
+  for(let i=0;i<N;i++){s+=c[i];if(i>=20)s-=c[i-20];sma[i]=i>=19?s/20:NaN;const tr=i?Math.max(h[i]-l[i],Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1])):h[i]-l[i];a=i<14?(a*i+tr)/(i+1):(a*13+tr)/14;atr[i]=a}
+  /* classic daily pivots from the previous UTC day */
+  const D=864e5,days=new Map();for(let i=0;i<N;i++){const d=Math.floor(t[i]/D);const x=days.get(d);if(!x)days.set(d,{h:h[i],l:l[i],c:c[i]});else{x.h=Math.max(x.h,h[i]);x.l=Math.min(x.l,l[i]);x.c=c[i]}}
+  const piv=new Array(N);for(let i=0;i<N;i++){const p=days.get(Math.floor(t[i]/D)-1);if(!p){piv[i]=null;continue}const P=(p.h+p.l+p.c)/3;piv[i]={P,R1:2*P-p.l,S1:2*P-p.h,R2:P+(p.h-p.l),S2:P-(p.h-p.l)}}
+  const sigs=[];
+  for(let i=22;i<N;i++){const A=atr[i],body=Math.abs(c[i]-o[i]),rng=h[i]-l[i],lo=Math.min(o[i],c[i])-l[i],up=h[i]-Math.max(o[i],c[i]);
+    const cdl={b:'',s:''};
+    if(rng>.5*A&&lo>=2*body&&up<=Math.max(body,rng*.15))cdl.b='ハンマー';
+    else if(c[i-1]<o[i-1]&&c[i]>o[i]&&c[i]>=o[i-1]&&o[i]<=c[i-1]&&body>Math.abs(c[i-1]-o[i-1]))cdl.b='陽の包み足';
+    if(rng>.5*A&&up>=2*body&&lo<=Math.max(body,rng*.15))cdl.s='流れ星';
+    else if(c[i-1]>o[i-1]&&c[i]<o[i]&&c[i]<=o[i-1]&&o[i]>=c[i-1]&&body>Math.abs(c[i-1]-o[i-1]))cdl.s='陰の包み足';
+    const pv=piv[i],pvt={b:'',s:''};
+    if(pv){for(const [n,v] of [['S2',pv.S2],['S1',pv.S1],['P',pv.P]])if(!pvt.b&&l[i]<=v+.25*A&&c[i]>v&&l[i]>=v-1.2*A)pvt.b=n+'で反発';
+      for(const [n,v] of [['R2',pv.R2],['R1',pv.R1],['P',pv.P]])if(!pvt.s&&h[i]>=v-.25*A&&c[i]<v&&h[i]<=v+1.2*A)pvt.s=n+'で反落'}
+    const gv=j=>{const g={b:'',s:''};if(j<6||isNaN(sma[j-5]))return g;const upM=sma[j]>sma[j-5],dnM=sma[j]<sma[j-5];
+      if(c[j-1]<sma[j-1]&&c[j]>sma[j]&&sma[j]>=sma[j-3])g.b='G1 上抜け';else if(upM&&l[j]<=sma[j]&&c[j]>sma[j])g.b='G2 押し目';else if(c[j]<sma[j]-2.5*atr[j])g.b='G4 下げすぎ';
+      if(c[j-1]>sma[j-1]&&c[j]<sma[j]&&sma[j]<=sma[j-3])g.s='G5 下抜け';else if(dnM&&h[j]>=sma[j]&&c[j]<sma[j])g.s='G6 戻り売り';else if(c[j]>sma[j]+2.5*atr[j])g.s='G8 上げすぎ';return g};
+    let gr={b:'',s:''};for(let j=i;j>=i-2;j--){const g=gv(j);if(!gr.b&&g.b)gr.b=g.b;if(!gr.s&&g.s)gr.s=g.s}
+    for(const side of ['b','s']){const tags=[cdl[side],pvt[side],gr[side]].filter(Boolean);if(!tags.length)continue;
+      const fwd=i+TECH_H<N?(c[i+TECH_H]-c[i])/c[i]*(side==='b'?1:-1):null;
+      sigs.push({i,t:t[i],side,cdl:cdl[side],pvt:pvt[side],gr:gr[side],conf:tags.length===3,two:tags.length>=2,fwd})}}
+  const st=f=>{const x=sigs.filter(f).filter(q=>q.fwd!=null);const n=x.length,w=x.filter(q=>q.fwd>0).length,avg=n?x.reduce((s,q)=>s+q.fwd,0)/n:0;return {n,w,avg}};
+  const stats={conf:st(q=>q.conf),two:st(q=>q.two),cdl:st(q=>q.cdl),pvt:st(q=>q.pvt),gr:st(q=>q.gr)};
+  const pivByT=new Map();for(let i=0;i<N;i++)pivByT.set(t[i],piv[i]);const v={piv,pivByT,sigs,stats,days:Math.round((t[N-1]-t[0])/D*10)/10};TECHC={k:key,v};return v}
+document.addEventListener('click',e=>{if(e.target.id!=='tcb')return;store.set('lq_tech',techOn()?'0':'1');e.target.classList.toggle('off',!techOn());drawChart();sigBanner()});
+setTimeout(()=>{const b=$('tcb');if(b)b.classList.toggle('off',!techOn())},0);
+function techPanel(){
+  if(!techOn()||!S.view)return '';const T=techAnalyze(techData());if(!T)return '';
+  const pc=x=>x.n?`${x.n}回・当たり${Math.round(x.w/x.n*100)}%・平均${x.avg>=0?'+':''}${(x.avg*100).toFixed(2)}%`:'まだ0回';
+  const jst=t_=>{const d=new Date(t_+9*36e5);return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`};
+  const recent=T.sigs.filter(q=>q.two).slice(-6).reverse().map(q=>{const r=q.fwd;return `<div class="tl"><b class="${q.side==='b'?'up':'dn'}">${q.side==='b'?'▲買い':'▼売り'}</b> ${jst(q.t)} <span class="dim">${esc([q.cdl,q.pvt,q.gr].filter(Boolean).join(' + '))}</span> ${q.conf?'<b class="star">★3つ</b>':''} → ${r==null?'<span class="dim">答え待ち</span>':`<b class="${r>0?'up':'dn'}">${r>0?'当たり':'外れ'} ${(r>=0?'+':'')+(r*100).toFixed(2)}%</b>`}</div>`}).join('');
+  return `<div class="tp"><div class="s1">テクニカル答え合わせ（${esc(S.iv)}・過去${T.days}日）</div>
+    <div class="tr2"><b>★3つそろい</b><span>${pc(T.stats.conf)}</span></div>
+    <div class="tr2"><b>2つ以上</b><span>${pc(T.stats.two)}</span></div>
+    <div class="tr2"><b>ロウソク足だけ</b><span>${pc(T.stats.cdl)}</span></div>
+    <div class="tr2"><b>ピボットだけ</b><span>${pc(T.stats.pvt)}</span></div>
+    <div class="tr2"><b>グランビルだけ</b><span>${pc(T.stats.gr)}</span></div>
+    <div class="s4 dim">「当たり」＝${TECH_H}本後にサインの向きへ動いてた（手数料前。成行の手数料は往復約0.19%）</div>
+    <div class="s3" style="margin-top:6px">最近の2つ以上そろった場面</div>${recent||'<div class="dim">なし</div>'}</div>`}
 function sigBanner(){
   const el=$('csig');if(!el)return;el.classList.remove('fire','gon','wait','cutting');const c=S.view;if(!c)return;
   const st=mxState(c);if(!st){el.classList.add('wait');el.innerHTML='<div class="s1">MACD交差</div><div class="s2 dim">1分足・5分足を読込中…</div>';return}
@@ -1176,7 +1230,7 @@ function sigBanner(){
   const a=crTxt(st['1m'],1),b=crTxt(st['5m'],0);if([a.k,b.k].some(k=>k==='up'||k==='dn'))el.classList.add('fire');else el.classList.add('wait');
   const both=st['1m']&&st['5m']&&st['1m'].state===st['5m'].state;
   el.innerHTML=`<div class="s1">MACD交差（${esc(cname(c))}）</div>${row('1分足',st['1m'],1)}${row('5分足',st['5m'],0)}
-    <div class="s4 dim">${both?`1分と5分が同じ向き（${st['1m'].state>0?'上':'下'}）`:'1分と5分で向きが違う'} · 交差までの時間は今の勢いから計算した目安</div>`;
+    <div class="s4 dim">${both?`1分と5分が同じ向き（${st['1m'].state>0?'上':'下'}）`:'1分と5分で向きが違う'} · 交差までの時間は今の勢いから計算した目安</div>${techPanel()}`;
 }
 /* forecast candles: a model trained on THIS coin and THIS interval (up to 5000 bars), 4-bar direction,
    scored on bars it never saw. If it can't beat a coin flip there, the candles go sideways instead of guessing. */
@@ -1278,6 +1332,14 @@ function drawChart(){
       let xx=6;g.fillStyle='#a3acc2';g.fillText(t1,xx,ly);xx+=w1;g.fillStyle='#86bcd8';g.fillText(t2,xx,ly);xx+=w2;g.fillStyle='#b3a3dc';g.fillText(t3,xx,ly);xx+=w3;g.fillStyle=hs[L]>=0?'#4cc3a5':'#e06c84';g.fillText(t4,xx,ly);
       g.fillStyle='rgba(134,188,216,.6)';g.fillText('MACD 0',6,mid-3)}
     }
+  /* pivots + candle / Granville / pivot signals on the chart */
+  if(techOn()){const T=techAnalyze(techData());if(T){const cI=new Map(C.map((k,i)=>[k.t,i]));
+    const lines=[['P','rgba(200,205,215,.45)'],['S1','rgba(76,195,165,.45)'],['S2','rgba(76,195,165,.3)'],['R1','rgba(224,108,132,.45)'],['R2','rgba(224,108,132,.3)']];
+    g.setLineDash([4,4]);for(const [k,col] of lines){g.strokeStyle=col;g.beginPath();let pen=false;for(let i=0;i<C.length;i++){const pv=T.pivByT.get(C[i].t);if(!pv){pen=false;continue}const yy=y(pv[k]),x=x0+i*cw;if(yy<2||yy>PH){pen=false;continue}pen?g.lineTo(x+cw,yy):(g.moveTo(x,yy),g.lineTo(x+cw,yy));pen=true}g.stroke()}
+    g.setLineDash([]);const pl=T.pivByT.get(C[C.length-1].t);if(pl){g.font='700 9px JetBrains Mono';for(const [k,col] of lines){const yy=y(pl[k]);if(yy<8||yy>PH-4)continue;g.fillStyle=col.replace(/[\d.]+\)$/,'.95)');g.fillText(k,x0+(C.length-1)*cw-14,yy-3)}}
+    for(const q of T.sigs){if(!q.two)continue;const i=cI.get(q.t);if(i==null)continue;const x=x0+i*cw+cw/2,b=q.side==='b',col=b?'#4cc3a5':'#e06c84',yy=b?y(C[i].l)+12:y(C[i].h)-12;
+      g.fillStyle=col;g.beginPath();if(b){g.moveTo(x,yy-6);g.lineTo(x-5,yy+3);g.lineTo(x+5,yy+3)}else{g.moveTo(x,yy+6);g.lineTo(x-5,yy-3);g.lineTo(x+5,yy-3)}g.fill();
+      if(q.conf){g.font='800 11px Inter';g.fillStyle='#f1d58a';g.fillText('★',x-5,b?yy+16:yy-9)}}}}
   const hline=(v,col,txt,left)=>{const yy=y(v);if(yy<2||yy>PH+4)return;g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
     g.font='600 9.5px JetBrains Mono';const tw=g.measureText(txt).width+8,xx=left?8:W-R-futW-tw-4;g.fillStyle='#07080d';g.fillRect(xx,yy-7,tw,14);g.strokeStyle=col;g.strokeRect(xx+.5,yy-6.5,tw-1,13);g.fillStyle=col;g.fillText(txt,xx+4,yy+3.5)};
   if(pos){const e=+pos.entryPx,L=+pos.szi>0,cur=lastK.c,good=L?cur>=e:cur<=e;
