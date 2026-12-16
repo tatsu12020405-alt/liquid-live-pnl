@@ -1,0 +1,30 @@
+/* checks for rv/engine.js — node rv/engtest.js */
+const ENG=require('./engine.js');let pass=0,fail=0;const ok=(c,n)=>{if(c)pass++;else{fail++;console.log('  ✗',n)}};
+/* build 1m bars from a price path, then aggregate to 5m / 15m / 1h (closed bars only) */
+function agg(one,m){const out={t:[],o:[],h:[],l:[],c:[]};for(let i=0;i+m<=one.c.length;i+=m){out.t.push(one.t[i]);out.o.push(one.o[i]);out.c.push(one.c[i+m-1]);let h=-1e18,l=1e18;for(let q=i;q<i+m;q++){h=Math.max(h,one.h[q]);l=Math.min(l,one.l[q])}out.h.push(h);out.l.push(l)}return out}
+function series(path){const one={t:[],o:[],h:[],l:[],c:[]};let p=50000;const t0=Date.UTC(2026,0,1);path.forEach((r,i)=>{const o=p;p*=1+r;one.t.push(t0+i*6e4);one.o.push(o);one.c.push(p);one.h.push(Math.max(o,p)*1.0002);one.l.push(Math.min(o,p)*.9998)});return one}
+const cut=(one,n)=>{const o={};for(const k in one)o[k]=one[k].slice(0,n);return o};
+const tfs=one=>({'1m':cut(one,one.c.length).c.length>300?(()=>{const o={};for(const k in one)o[k]=one[k].slice(-300);return o})():one,'5m':agg(one,5),'15m':agg(one,15),'1h':agg(one,60)});
+/* a long steady climb with gentle waves (so ATR is big enough vs fees) */
+function climb(n,drift=.00008,wave=.0012){const a=[];for(let i=0;i<n;i++)a.push(drift+wave*Math.sin(i/12));return a}
+
+/* 1. steady uptrend → LONG, after 2 confirmed 5m bars, and it stays */
+{const path=climb(4800);const one=series(path);let st={},calls=[];for(let n=4000;n<=4800;n+=1){const d=ENG.decide(tfs(cut(one,n)),st,{fee:.0004});calls.push(d.call)}
+ const firstL=calls.indexOf(1);ok(firstL>=1,'上昇がそろうと LONG が出る（2本確認してから）');ok(calls.slice(firstL).every(x=>x===1),'一度出たLONGは流れが変わらない限り変わらない');console.log('  calls:',calls.slice(0,12).join(''))}
+/* 2. 1m noise flipping every bar does not change the call */
+{const path=climb(4800).map((x,i)=>i>4500?x+(i%2?.002:-.002):x);const one=series(path);let st={},seen=new Set();for(let n=4400;n<=4800;n+=1){const d=ENG.decide(tfs(cut(one,n)),st,{fee:.0004});if(n>4510)seen.add(d.call)}
+ ok(seen.size===1,'1分足が毎回ゆれても判断は変わらない')}
+/* 3. trend reversal: LONG ends, no direct SHORT, then waits the cooldown */
+{const path=climb(4000).concat(climb(3000,-.00016));const one=series(path);let st={},seq=[];for(let n=3800;n<=7000;n+=1){const d=ENG.decide(tfs(cut(one,n)),st,{fee:.0004});seq.push(d.call)}
+ let direct=false;for(let i=1;i<seq.length;i++)if(seq[i]*seq[i-1]===-1)direct=true;ok(!direct,'LONGから直接SHORTに切り替えない（見送りをはさむ）');
+ const lastL=seq.lastIndexOf(1),firstS=seq.indexOf(-1);ok(firstS<0||firstS-lastL>=3,'判断が消えたら15分は新しく出さない');console.log('  seq:',seq.map(x=>x>0?'L':x<0?'S':'.').join('').replace(/(.)\1+/g,(m,c)=>c+m.length+' '))}
+/* 4. alternating conditions never confirm */
+{let st={};const mk=d=>({dir:d});let n=0;const fake=d=>{const one=series(climb(4800,d>0?.00035:-.00035));return tfs(one)};
+ const A=fake(1),B=fake(-1);let got=0;for(let k=0;k<20;k++){const T=k%2?A:B;T['5m'].t[T['5m'].t.length-1]+=k*3e5;const d=ENG.decide(T,st,{fee:.0004});if(d.call)got++}ok(got===0,'毎回向きが変わる時は判断を出さない')}
+/* 5. hold: small 1m wiggles never say exit; both 15m and 5m against → exit/take; liquidation close → exit */
+{const one=series(climb(4800));const T=tfs(one);const mid=one.c[one.c.length-1];
+ const h1=ENG.hold(T,{side:1,entry:mid*.99,size:1,upnl:mid*.01,margin:mid/20,liq:mid*.9,mid,openedAt:Date.now()-36e5},{fee:.0004});ok(h1.act==='HOLD','流れが同じ向きなら持ったまま');
+ const h2=ENG.hold(T,{side:-1,entry:mid*.99,size:.01,upnl:-mid*.0001,margin:mid/20,liq:mid*1.5,mid},{fee:.0004});ok(h2.act==='EXIT','15分足と5分足が両方逆なら逃げる');
+ const h3=ENG.hold(T,{side:1,entry:mid,size:1,upnl:0,margin:mid/20,liq:mid*.995,mid},{fee:.0004});ok(h3.act==='EXIT'&&/強制決済/.test(h3.why[0]),'清算まで1%未満なら逃げる');
+ const h4=ENG.hold(T,{side:1,entry:mid*.99,size:.01,upnl:5,peak:100,margin:mid/20,liq:mid*.8,mid,openedAt:Date.now()-36e5},{fee:.0004});ok(h4.act==='TAKE','含み益が最高から半分以上減ったら利確')}
+console.log(`${pass} passed, ${fail} failed`);process.exit(fail?1:0);

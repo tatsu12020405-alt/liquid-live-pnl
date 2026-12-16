@@ -44,8 +44,8 @@ async function tick(){if(busy||!S.state)return;busy=true;const C=cfg(),U=ucfg(),
       NOW[coin]={up:pick(1),dn:pick(-1),iv,t:K.t[N-1]};
       for(const a of res){if(!a.level)continue;const e={k:coin+'|'+iv+'|'+a.t+'|'+a.dir,t:a.t,coin,iv,dir:a.dir,px:a.px,score:+a.score.toFixed(2),level:a.level,htf:a.htf,items:a.items.map(x=>x.label+'+'+x.pts)};
         if(pushLog(e)&&Date.now()-(a.t+ms)<3*ms){const pos=allPos().find(p=>p.coin===coin),against=pos&&pos.side===-a.dir;
-          const msg=`${cname(coin)} ${iv}：${a.dir>0?'上方向':'下方向'}の${LVT[a.level]}（${e.score}点）`+(against?` ・あなたの${cname(coin)}${pos.side>0?'ロング':'ショート'}（建値${px(pos.entry)}）に危険`:'');
-          if(a.level>=2||against)beep(Math.max(a.level,against?3:0));if(a.level>=3||(against&&a.level>=2))notifyOS('反転アラート',msg);S.rvFlash={msg,lv:against?3:a.level,at:Date.now()}}}}
+          const msg=`参考：${cname(coin)} ${iv}足で${a.dir>0?'上方向':'下方向'}の${LVT[a.level]}（${e.score}点）`+(against?` ・あなたの${cname(coin)}${pos.side>0?'ロング':'ショート'}（建値${px(pos.entry)}）と逆向き（参考）`:'');
+          if(a.level>=3)beep(2);S.rvFlash={msg,lv:Math.min(a.level,2),at:Date.now()}}}}
   }catch(e){S.rvErr=e.message}finally{busy=false;render()}}
 setTimeout(tick,4000);setInterval(tick,15000);
 /* ---------- side card: positions, meters, history ---------- */
@@ -54,17 +54,17 @@ function meter(sc,lab){const C=cfg(),mx=C.levels[2]*1.4,w=Math.min(100,(sc.score
 function render(){const el=$('rvc');if(!el)return;const U=ucfg(),P=allPos();let h='';
   const fl=S.rvFlash&&Date.now()-S.rvFlash.at<5*6e4?S.rvFlash:null;
   if(fl)h+=`<div class="rvflash l${fl.lv}">${esc(fl.msg)}</div>`;
-  {const c=S.view||(WL()[0])||'BTC',e=entryCall&&entryCall(c);if(e)h=`<div class="rvent"><div class="k">${esc(cname(c))}：今入るなら</div><div class="v ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'▶ LONG（買い）':e.d<0?'▶ SHORT（売り）':'■ 見送り'}</div><div class="w">${esc(e.why)}</div><div class="n">5分足の流れ・MACD（1分/5分）・反転アラートから出した目安。当たるかはまだ検証前</div></div>`+h}
+  {const c=S.view||(WL()[0])||'BTC',e=entryCall&&entryCall(c);if(e)h=`<div class="rvent"><div class="k">${esc(cname(c))}：今入るなら</div><div class="v ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'▶ LONG（買い）':e.d<0?'▶ SHORT（売り）':'■ 見送り'}</div><div class="w">${esc(e.why)}</div>${e.how?`<div class="w"><b>入り方：${esc(e.how)}</b></div>`:''}<div class="n">1時間足・15分足で方向、5分足で確認（2本続いたら）、1分足で入り方。一度出たら5分足が2本続けて逆になるか大きい流れが変わるまで変えない。当たるかはまだ検証前</div></div>`+h}
   const SUM=[];
   for(const p of P){const n=NOW[p.coin],opp=n?(p.side>0?n.dn:n.up):null,mid=+S.mids[p.coin]||p.entry,L=p.side>0,name=`${cname(p.coin)}の${L?'ロング':'ショート'}（建値${px(p.entry)}）`;
     const liqD=p.liq?Math.abs(mid-p.liq)/mid*100:null;
-    let warn='';if(opp&&opp.level>=2)warn=`<div class="rvbig l${opp.level}">⚠ ${esc(name)}に危険：${L?'下がる':'上がる'}反転の可能性（${opp.score.toFixed(1)}点・${LV[opp.level]}）</div>`;
-    else if(opp&&opp.level===1)warn=`<div class="rvmid">△ ${esc(name)}：${L?'下がる':'上がる'}反転の兆し（${opp.score.toFixed(1)}点）</div>`;
-    const run=escapeCall(p,opp,liqD);if(run){warn=`<div class="rvrun l${run.lv}"><span class="rvwho">${esc(name)}</span>${run.profit?(run.lv>=3?'⚡ 今すぐ成行で利確（逃げる）':'△ 利益を守る準備（一部利確／損切りを建値より有利に）'):(run.lv>=3?'⚡ 今すぐ成行で逃げる合図':'△ 逃げる準備（損切りを近づける／一部決済）')}<small>${esc(run.why.join('・'))}</small></div>`+warn;alertRun(p,run)}
-    const prot=opp&&opp.level>=1&&p.upnl>0?`<div class="rvprot">${esc(name)}：利益を守るか検討（含み益 +$${p.upnl.toFixed(2)}）</div>`:'';
+    let warn='';const ref=opp&&opp.level>=1?`<div class="rvref">参考：${L?'下がる':'上がる'}反転の合図 ${opp.score.toFixed(1)}点（これだけでは逃げない）</div>`:'';
+    const run=escapeCall(p,opp,liqD);if(run&&run.lv){warn=`<div class="rvrun l${run.lv}"><span class="rvwho">${esc(name)}</span>${run.profit?(run.lv>=3?'⚡ 今すぐ成行で利確（逃げる）':'△ 利益を守る準備（一部利確／損切りを建値より有利に）'):(run.lv>=3?'⚡ 今すぐ成行で逃げる合図':'△ 逃げる準備（損切りを近づける／一部決済）')}<small>${esc(run.why.join('・'))}</small></div>`+warn;alertRun(p,run)}
+    if(run&&!run.lv)warn=`<div class="${run.note?'rvmid':'rvok'}">${run.note?'△':'○'} ${esc(name)}：持ったまま。${esc(run.why[0])}</div>`;
+    const prot=ref;
     /* one line per position for the always-visible summary */
-    {const lv=run?run.lv+1:opp&&opp.level>=2?3:opp&&opp.level===1?1:(!p.sl?1:0);
-     const what=run?(run.profit?(run.lv>=3?'今すぐ成行で利確':'利益を守る準備'):(run.lv>=3?'今すぐ成行で逃げる':'逃げる準備'))+'：'+run.why[0]:opp&&opp.level>=1?`${L?'下がる':'上がる'}反転の${opp.level>=2?'可能性':'兆し'}（${opp.score.toFixed(1)}点）`:(!p.sl?'損切り（SL）が置かれていない':'問題なし');
+    {const lv=run&&run.lv?4:(run&&run.note?2:(!p.sl?1:0));
+     const what=run&&run.lv?(run.act==='TAKE'||run.profit?'今すぐ成行で利確':'今すぐ成行で逃げる')+'：'+run.why[0]:run&&run.note?'持ったまま（5分足だけ逆。15分足も逆になったら逃げる）':(!p.sl?'持ったまま・損切り（SL）が置かれていない':run?'持ったまま（流れは同じ向き）':'判定中…');
      SUM.push({lv:Math.min(lv,4),coin:p.coin,side:p.side,entry:p.entry,what,upnl:p.upnl})}
     h+=`<div class="rvp"><div class="rvp1"><b class="${L?'up':'dn'}">${L?'ロング':'ショート'}</b> ${esc(cname(p.coin))} ${p.lev?p.lev+'x':''} <span class="dim">建値 ${px(p.entry)} · ${esc(p.src)}</span></div>
       <div class="rvp2"><span class="${p.sl?'':'rvnosl'}">${p.sl?'SL '+px(p.sl):'SLなし'}</span>
@@ -80,40 +80,21 @@ function render(){const el=$('rvc');if(!el)return;const U=ucfg(),P=allPos();let 
     <button type="button" class="rvbtn" data-act="csvlog">履歴をCSVで保存</button></details>`;
   if(S.rvErr)h+=`<div class="dim">取得エラー：${esc(S.rvErr)}</div>`;
   const body=$('rvb');if(body.innerHTML!==h)body.innerHTML=h;
-  el.classList.toggle('alarm',P.some(p=>{const n=NOW[p.coin],o=n&&(p.side>0?n.dn:n.up);return o&&o.level>=2}))}
+  el.classList.toggle('alarm',(S.rvSum||[]).some(x=>x.lv>=4))}
 /* when to get out at market: liquidation close, half the margin gone, or a red opposite reversal confirmed by 1m and 5m MACD */
-function escapeCall(p,opp,liqD){const why=[];let lv=0;const roe=p.margin?p.upnl/p.margin:null;let mx=null;try{mx=mxState(p.coin)}catch(e){}
-  const m1=mx&&mx['1m']?mx['1m'].state:0,m5=mx&&mx['5m']?mx['5m'].state:0,macdAgainst=m1===-p.side&&m5===-p.side;
-  if(liqD!=null&&liqD<1){lv=3;why.push('強制決済まで1%未満')}
-  {const LL=window.LABLIVE&&LABLIVE[p.coin],m=+S.mids[p.coin];if(LL&&LL.A&&LL.K&&m){const line=LAB.exitLine(LL.K,LL.A.exit,p.side,p.entry);p.labLine=line;
-    if(p.side>0?m<line:m>line){lv=3;why.push('採用ルールの逃げるライン '+px(line)+' を越えた')}}}
-  if(roe!=null&&roe<=-.5){lv=3;why.push('証拠金の'+Math.round(-roe*100)+'%を失ってる')}
-  if(opp&&opp.level>=3&&macdAgainst){lv=3;why.push('逆向きの反転が赤（'+opp.score.toFixed(1)+'点）＋MACD 1分・5分とも逆')}
-  if(p.sl&&(p.side>0?(+S.mids[p.coin]<p.sl):(+S.mids[p.coin]>p.sl))){lv=3;why.push('損切りの値段を越えたのに残ってる')}
-  /* in profit: protect it — the peak profit is remembered while the position stays open */
-  const pk=PEAK[p.coin+'|'+p.side]=Math.max(PEAK[p.coin+'|'+p.side]||0,p.upnl),fee=p.entry*p.size*.0019,gave=pk>0?(pk-p.upnl)/pk:0;
-  if(p.upnl>0){
-    if(opp&&opp.level>=3){lv=3;why.push('利益中に逆向きの反転が赤（'+opp.score.toFixed(1)+'点）')}
-    else if(opp&&opp.level>=2&&m1===-p.side){lv=3;why.push('利益中に逆向きの反転が'+LV[opp.level]+'＋MACD 1分も逆')}
-    if(pk>=2*fee&&gave>=.5){lv=3;why.push('含み益が最高 +$'+pk.toFixed(2)+' から'+Math.round(gave*100)+'%減った')}}
-  if(!lv&&p.upnl>0){let e=null;try{e=entryCall(p.coin)}catch(err){}
-    if(opp&&opp.level>=1){lv=2;why.push('利益中に逆向きの反転の兆し（'+opp.score.toFixed(1)+'点）')}
-    if(macdAgainst){lv=2;why.push('MACD 1分・5分とも逆向きになった')}
-    if(e&&e.d===-p.side){lv=2;why.push('今入るなら逆向き')}
-    if(pk>=2*fee&&gave>=.3){lv=2;why.push('含み益が最高 +$'+pk.toFixed(2)+' から'+Math.round(gave*100)+'%減った')}
-    if(lv)return {lv,why,profit:true}}
-  if(lv)return {lv,why,profit:p.upnl>0};
-  if(!lv){let e=null;try{e=entryCall(p.coin)}catch(err){}
-    if(opp&&opp.level>=2){lv=2;why.push('逆向きの反転が'+LV[opp.level]+'（'+opp.score.toFixed(1)+'点）')}
-    if(e&&e.d===-p.side){lv=2;why.push('今入るなら逆向き（'+e.why+'）')}
-    if(roe!=null&&roe<=-.3){lv=2;why.push('証拠金の'+Math.round(-roe*100)+'%を失ってる')}}
-  return lv?{lv,why,profit:p.upnl>0}:null}
+/* position advice comes from the one engine (rv/engine.js): 15m+5m both against, or real danger → act; otherwise hold */
+function escapeCall(p,opp,liqD){const E=window.ENGNOW&&ENGNOW[p.coin];if(!E||!E.T)return null;const k=p.coin+'|'+p.side;
+  PEAK[k]=Math.max(PEAK[k]||0,p.upnl);
+  const h=ENG.hold(E.T,{side:p.side,entry:p.entry,size:p.size,upnl:p.upnl,margin:p.margin,liq:p.liq,sl:p.sl,mid:+S.mids[p.coin]||p.entry,openedAt:openedAt(p.coin),peak:PEAK[k]});
+  if(h.act==='EXIT'||h.act==='TAKE')return {lv:3,why:h.why,profit:h.act==='TAKE'||p.upnl>0,act:h.act};
+  return {lv:0,why:h.why,note:h.lv===1,act:'HOLD'}}
+function openedAt(coin){const F=(S.fills||[]).filter(f=>f.coin===coin&&/^Open/.test(f.dir||''));return F.length?Math.max(...F.map(f=>f.time)):null}
 const RUNSEEN={},PEAK=(()=>{try{return JSON.parse(store.get('lq_rv_peak')||'{}')}catch(e){return {}}})();
 setInterval(()=>{const keep={};for(const p of allPos()){const k=p.coin+'|'+p.side;if(PEAK[k])keep[k]=PEAK[k]}store.set('lq_rv_peak',JSON.stringify(keep))},5000);
-function alertRun(p,run){const k=p.coin+'|'+p.side+'|'+run.lv+'|'+(run.profit?1:0);if(RUNSEEN[k]&&Date.now()-RUNSEEN[k]<10*6e4)return;RUNSEEN[k]=Date.now();
-  const msg=`${cname(p.coin)}の${p.side>0?'ロング':'ショート'}（建値${px(p.entry)}）：${run.profit?(run.lv>=3?'成行で利確の合図':'利益を守る準備'):(run.lv>=3?'成行で逃げる合図':'逃げる準備')}（${run.why[0]}）`;S.rvFlash={msg,lv:run.lv,at:Date.now()};beep(run.lv);if(run.lv>=3)notifyOS('⚡ 逃げる合図',msg)}
+function alertRun(p,run){if(!run||!run.lv)return;const k=p.coin+'|'+p.side+'|'+run.lv+'|'+(run.profit?1:0);if(RUNSEEN[k]&&Date.now()-RUNSEEN[k]<10*6e4)return;RUNSEEN[k]=Date.now();
+  const msg=`${cname(p.coin)}の${p.side>0?'ロング':'ショート'}（建値${px(p.entry)}）：${run.act==='TAKE'||run.profit?'今すぐ成行で利確':'今すぐ成行で逃げる'}（${run.why[0]}）`;S.rvFlash={msg,lv:run.lv,at:Date.now()};beep(run.lv);if(run.lv>=3)notifyOS('⚡ 逃げる合図',msg)}
 function rvBar(){let b=$('rvbar');if(!b){b=document.createElement('button');b.type='button';b.id='rvbar';b.className='rvbar';document.body.appendChild(b);b.addEventListener('click',()=>{if(window.setTab)window.setTab('alert')})}
-  const L=(S.rvSum||[]).filter(x=>x.lv>=2);if(!L.length||(document.body.dataset.tab==='alert')){b.classList.remove('on');return}
+  const L=(S.rvSum||[]).filter(x=>x.lv>=4);if(!L.length||(document.body.dataset.tab==='alert')){b.classList.remove('on');return}
   const w=L[0],ico=['','','🟡','🟠','🔴'][w.lv];const t=`${ico} ${cname(w.coin)} ${w.side>0?'ロング':'ショート'}（建値${px(w.entry)}）：${w.what}${L.length>1?`　ほか${L.length-1}件`:''}`;
   if(b.textContent!==t)b.textContent=t;b.className='rvbar on l'+w.lv}
 setInterval(rvBar,1000);
@@ -206,6 +187,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   else if(act==='csvbt'&&lastBT){download(`reversal_${lastBT.meta.coin}_${lastBT.meta.iv}.csv`,RV.csv(lastBT.res.alerts,lastBT.meta.coin,lastBT.meta.iv))}
   else if(act==='csvlog'){const L=logs().slice().reverse(),q=s=>'"'+String(s).replace(/"/g,'""')+'"';download('reversal_alert_log.csv',['時刻(JST),銘柄,足,方向,価格,スコア,上位足一致,レベル,内訳'].concat(L.map(e=>[new Date(e.t+9*36e5).toISOString().slice(0,19).replace('T',' '),e.coin,e.iv,e.dir>0?'上方向反転':'下方向反転',e.px,e.score,e.htf?'あり':'',LV[e.level],q(e.items.join(' / '))].join(','))).join('\n'))}
 });
+/* ---------- the one engine, fed with 1m / 5m / 15m / 1h closed bars ---------- */
+window.ENGNOW={};
+const engState=c=>{try{return JSON.parse(store.get('lq_eng_'+c)||'{}')}catch(e){return {}}};
+let engBusy=false;
+async function engTick(){if(engBusy)return;engBusy=true;try{const cs=new Set(allPos().map(p=>p.coin));try{WL().forEach(c=>cs.add(c))}catch(e){}if(S.view)cs.add(S.view);
+  for(const c of cs){try{const [a,b,d,e]=await Promise.all([rows(c,'1m',300),rows(c,'5m',300),rows(c,'15m',300),rows(c,'1h',300)]);const T={'1m':a,'5m':b,'15m':d,'1h':e};
+    const st=engState(c),r=ENG.decide(T,st);store.set('lq_eng_'+c,JSON.stringify(st));ENGNOW[c]={T,d:r,at:Date.now()}}catch(err){}}}finally{engBusy=false;render()}}
+setTimeout(engTick,2000);setInterval(engTick,15000);
 window.RVUI={draw,render,tick,NOW};
 })();
 /* ---------- 技法ラボ: compare every technique on real data, adopt the winner (if any), and use it live ---------- */

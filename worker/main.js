@@ -53,52 +53,34 @@ const nm=c=>c.replace(/^xyz:/,'');
 /* ---------- one subscriber, one minute ---------- */
 async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};let pos=[];
   if(S.addr){try{const cs=await info({type:'clearinghouseState',user:S.addr});pos=(cs.assetPositions||[]).map(a=>a.position).filter(p=>+p.szi!==0).map(p=>({coin:p.coin,side:+p.szi>0?1:-1,entry:+p.entryPx,size:Math.abs(+p.szi),upnl:+p.unrealizedPnl,margin:+p.marginUsed,liq:+p.liquidationPx||null}))}catch(e){}}
-  const coins=[...new Set([...(S.coins||['BTC']),...pos.map(p=>p.coin)])].slice(0,6);
-  for(const coin of coins){let K,KH,K1;try{[K,KH,K1]=await Promise.all([bars(coin,iv,200),bars(coin,HTF[iv],120),bars(coin,'1m',120)])}catch(e){continue}
-    const N=K.c.length;if(N<80)continue;const t=K.t[N-1],mid=K.c[N-1];
-    /* reversal score on the last closed bar (both directions), with the higher-timeframe multiplier */
-    const I=RV.prep(K,cfg),sc={};for(const d of [1,-1]){let s=RV.scoreBar(I,N-1,d);let score=s.score;
-      if(score&&KH.c.length>60){const IH=RV.prep(KH,cfg);let j=-1;for(let q=0;q<KH.t.length;q++)if(KH.t[q]+MS[HTF[iv]]<=t+MS[iv])j=q;if(j>=0&&RV.scoreBar(IH,j,d).score>=I.C.levels[0])score*=I.C.htfMult}
-      sc[d]={score,level:RV.level(score,I.C),items:s.items}}
-    const m5=macdState(K),m1=macdState(K1),tr=ma(K.c,20)>ma(K.c,50)?1:-1;
-    /* 今入るなら — adopted lab rule if the site sent one, otherwise the same rules as the site */
-    let call=0,why='';
-    if(S.lab&&S.lab.none){call=0}
-    else if(S.lab&&S.lab.entry&&S.lab.coin===coin){try{const KL=S.lab.tf===iv?K:await bars(coin,S.lab.tf,400);call=LAB.liveSignal(KL,S.lab.entry).dir;why='採用ルール：'+(LAB.ENTRIES[S.lab.entry]||S.lab.entry)}catch(e){}}
-    else if(sc[1].level>=2&&sc[1].score>sc[-1].score){call=1;why='上方向の反転の合図が強い'}
-    else if(sc[-1].level>=2&&sc[-1].score>sc[1].score){call=-1;why='下方向の反転の合図が強い'}
-    else if(tr===m5&&m5===m1&&!((tr>0&&sc[-1].level>=1)||(tr<0&&sc[1].level>=1))){call=tr;why=tr>0?'上昇の流れ＋MACD 1分・5分とも上':'下降の流れ＋MACD 1分・5分とも下'}
-    if(S.wantEntry!==false&&call&&state.call[coin]!==call+':'+t){const prev=(state.call[coin]||'').split(':')[0];if(String(call)!==prev)out.push({key:'call:'+coin+':'+t,title:`${call>0?'▶ LONG':'▶ SHORT'}：${nm(coin)}`,body:`今入るなら${call>0?'ロング（買い）':'ショート（売り）'} ・ ${why} ・ ${fmt(mid)}`,tag:'call-'+coin})}
-    state.call[coin]=call+':'+t;
-    /* reversal alerts (orange or red, or anything against a position) */
-    for(const d of [1,-1]){const s=sc[d];if(!s.level)continue;const p=pos.find(q=>q.coin===coin&&q.side===-d);
-      if(s.level>=(S.minLevel||2)||p)out.push({key:`rv:${coin}:${t}:${d}`,title:`${['','🟡','🟠','🔴'][s.level]} ${nm(coin)} ${iv}：${d>0?'上方向':'下方向'}の${LVW[s.level]}`,
-        body:(p?`あなたの${nm(coin)}${p.side>0?'ロング':'ショート'}（建値${fmt(p.entry)}）と逆向き！ `:'')+`${s.score.toFixed(1)}点 ・ `+s.items.map(x=>x.label).slice(0,4).join('・'),tag:'rv-'+coin})}
-    /* escape calls for positions (loss and profit) */
-    for(const p of pos.filter(q=>q.coin===coin)){const opp=sc[-p.side],roe=p.margin?p.upnl/p.margin:null,liqD=p.liq?Math.abs(mid-p.liq)/mid*100:null,why2=[];let lv=0;
-      const pk=state.peak[coin+'|'+p.side]||0;if(p.upnl>pk*1.1+0.01){state.peak[coin+'|'+p.side]=p.upnl;state.dirty=true}
-      const peak=Math.max(pk,p.upnl),fee=p.entry*p.size*.0019,gave=peak>0?(peak-p.upnl)/peak:0,against=m1===-p.side&&m5===-p.side;
-      if(liqD!=null&&liqD<1){lv=3;why2.push('強制決済まで1%未満')}
-      if(roe!=null&&roe<=-.5){lv=3;why2.push(`証拠金の${Math.round(-roe*100)}%を失ってる`)}
-      if(opp.level>=3&&(against||p.upnl>0)){lv=3;why2.push(`逆向きの反転が赤（${opp.score.toFixed(1)}点）`)}
-      if(p.upnl>0&&opp.level>=2&&m1===-p.side){lv=3;why2.push('利益中に逆向きの反転＋MACD 1分も逆')}
-      if(p.upnl>0&&peak>=2*fee&&gave>=.5){lv=3;why2.push(`含み益が最高 +$${peak.toFixed(2)} から${Math.round(gave*100)}%減った`)}
-      if(!lv){if(opp.level>=2)why2.push(`逆向きの反転が${['','黄','オレンジ','赤'][opp.level]}`);if(call===-p.side)why2.push('今入るなら逆向き');if(roe!=null&&roe<=-.3)why2.push(`証拠金の${Math.round(-roe*100)}%を失ってる`);
-        if(p.upnl>0&&peak>=2*fee&&gave>=.3)why2.push(`含み益が最高から${Math.round(gave*100)}%減った`);if(p.upnl>0&&against)why2.push('MACD 1分・5分とも逆');if(why2.length)lv=2}
-      if(lv){const profit=p.upnl>0,side=p.side>0?'ロング':'ショート';
-        out.push({key:`esc:${coin}:${p.side}:${lv}:${profit?1:0}`,ttl:600,title:(lv>=3?(profit?'⚡ 今すぐ成行で利確':'⚡ 今すぐ成行で逃げる'):(profit?'△ 利益を守る準備':'△ 逃げる準備'))+`：${nm(coin)}の${side}（建値${fmt(p.entry)}）`,
-          body:`${why2.join('・')} ・ 損益 ${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)} ・ ${fmt(mid)}`,tag:'esc-'+coin,urgent:lv>=3})}}}
+  const coins=[...new Set([...(S.coins||['BTC']),...pos.map(p=>p.coin)])].slice(0,6);state.eng=state.eng||{};
+  for(const coin of coins){let T;try{const [a,b,c,d]=await Promise.all([bars(coin,'1m',150),bars(coin,'5m',150),bars(coin,'15m',150),bars(coin,'1h',150)]);T={'1m':a,'5m':b,'15m':c,'1h':d}}catch(e){continue}
+    if(T['5m'].c.length<80)continue;const mid=T['1m'].c[T['1m'].c.length-1]||T['5m'].c[T['5m'].c.length-1];
+    /* the same engine as the site: one decision, no flip-flopping */
+    const est=state.eng[coin]||{},before=est.call||0,r=ENG.decide(T,est);state.eng[coin]=est;if(JSON.stringify(est)!==JSON.stringify(state.engPrev&&state.engPrev[coin]))state.dirty=true;
+    if(S.wantEntry!==false&&r.call&&r.call!==before)out.push({key:`call:${coin}:${est.since}`,title:`${r.call>0?'▶ LONG':'▶ SHORT'}：${nm(coin)}`,body:`今入るなら${r.call>0?'ロング（買い）':'ショート（売り）'} ・ ${r.why} ・ 入り方：${r.how==='market'?'成行でOK':'指値で '+fmt(r.limit)+' 付近まで待つ'} ・ 今 ${fmt(mid)}`,tag:'call-'+coin});
+    if(S.wantEntry!==false&&!r.call&&before)out.push({key:`end:${coin}:${est.lastT}`,title:`■ 見送りに戻った：${nm(coin)}`,body:`${est.endWhy||''}。新しく入るのは${ENG.DEF.cooldownMin}分待つ（持ってるポジションは下の判断に従う）`,tag:'call-'+coin});
+    /* reversal score: reference only, and only if the user asked for it */
+    if((S.minLevel||2)<=3){const I=RV.prep(T['5m'],S.cfg||{}),N=T['5m'].c.length,t=T['5m'].t[N-1];for(const d of [1,-1]){const s=RV.scoreBar(I,N-1,d),lv=RV.level(s.score,I.C);
+      if(lv>=(S.minLevel||2)&&lv>=3)out.push({key:`rv:${coin}:${t}:${d}`,title:`🔴 参考：${nm(coin)} 5分足で${d>0?'上方向':'下方向'}の反転の合図`,body:`${s.score.toFixed(1)}点 ・ ${s.items.map(x=>x.label).slice(0,4).join('・')}（これだけでは逃げない）`,tag:'rv-'+coin})}}
+    /* positions: act only on the engine's EXIT / TAKE */
+    for(const p of pos.filter(q=>q.coin===coin)){const k=coin+'|'+p.side;if(p.upnl>(state.peak[k]||0)*1.1+0.01){state.peak[k]=p.upnl;state.dirty=true}
+      const h=ENG.hold(T,Object.assign({},p,{mid,peak:Math.max(state.peak[k]||0,p.upnl)}));
+      if(h.act==='EXIT'||h.act==='TAKE'){const side=p.side>0?'ロング':'ショート';
+        out.push({key:`esc:${coin}:${p.side}:${h.act}`,ttl:900,title:`${h.act==='TAKE'?'⚡ 今すぐ成行で利確':'⚡ 今すぐ成行で逃げる'}：${nm(coin)}の${side}（建値${fmt(p.entry)}）`,
+          body:`${h.why.join('・')} ・ 損益 ${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)} ・ 今 ${fmt(mid)}`,tag:'esc-'+coin,urgent:true})}}}
+  state.engPrev=JSON.parse(JSON.stringify(state.eng));
   for(const k in state.peak){const [c,s]=k.split('|');if(!pos.some(p=>p.coin===c&&String(p.side)===s)){delete state.peak[k];state.dirty=true}}
   return out}
 
 async function tick(env){const ids=(await env.KV.get('subs','json'))||[];
-  for(const id of ids){const S=await env.KV.get('sub:'+id,'json');if(!S)continue;const state=(await env.KV.get('st:'+id,'json'))||{sent:{},call:{},peak:{}};state.dirty=false;
+  for(const id of ids){const S=await env.KV.get('sub:'+id,'json');if(!S)continue;const state=(await env.KV.get('st:'+id,'json'))||{sent:{},call:{},peak:{},eng:{}};state.dirty=false;
     let msgs=[];try{msgs=await check(env,id,S,state)}catch(e){continue}
     const now=Date.now();for(const k in state.sent)if(state.sent[k]<now){delete state.sent[k];state.dirty=true}
     for(const m of msgs){if(state.sent[m.key])continue;const code=await push(env,S.sub,{title:m.title,body:m.body,tag:m.tag,url:SITE+'/liquid-live-pnl/'});
       state.sent[m.key]=now+(m.ttl||3600)*1e3;state.dirty=true;
       if(code===404||code===410){await env.KV.delete('sub:'+id);await env.KV.put('subs',JSON.stringify(ids.filter(x=>x!==id)));break}}
-    const callSig=JSON.stringify(state.call);if(state.dirty||callSig!==(await env.KV.get('stc:'+id))){delete state.dirty;await env.KV.put('st:'+id,JSON.stringify(state));await env.KV.put('stc:'+id,callSig)}}}
+    if(state.dirty){delete state.dirty;await env.KV.put('st:'+id,JSON.stringify(state))}}}
 
 async function sha(s){return b64u(await crypto.subtle.digest('SHA-256',enc(s))).slice(0,16)}
 export default{
