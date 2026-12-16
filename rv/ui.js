@@ -54,7 +54,7 @@ function meter(sc,lab){const C=cfg(),mx=C.levels[2]*1.4,w=Math.min(100,(sc.score
 function render(){const el=$('rvc');if(!el)return;const U=ucfg(),P=allPos();let h='';
   const fl=S.rvFlash&&Date.now()-S.rvFlash.at<5*6e4?S.rvFlash:null;
   if(fl)h+=`<div class="rvflash l${fl.lv}">${esc(fl.msg)}</div>`;
-  {const c=S.view||(WL()[0])||'BTC',e=entryCall&&entryCall(c);if(e)h=`<div class="rvent"><div class="k">${esc(cname(c))}：今入るなら</div><div class="v ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'▶ LONG（買い）':e.d<0?'▶ SHORT（売り）':'■ 見送り'}</div><div class="w">${esc(e.why)}</div>${e.how?`<div class="w"><b>入り方：${esc(e.how)}</b></div>`:''}<div class="n">1時間足・15分足で方向、5分足で確認（2本続いたら）、1分足で入り方。一度出たら5分足が2本続けて逆になるか大きい流れが変わるまで変えない。当たるかはまだ検証前</div></div>`+h}
+  {const c=S.view||(WL()[0])||'BTC',e=entryCall&&entryCall(c);if(e)h=`<div class="rvent"><div class="k">${esc(cname(c))}：今入るなら</div><div class="v ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'▶ LONG（買い）':e.d<0?'▶ SHORT（売り）':'■ 見送り'}</div><div class="w">${esc(e.why)}</div>${e.how?`<div class="w"><b>入り方：${esc(e.how)}</b></div>`:''}<div class="n">1時間足・15分足で方向 → 5分足のロウソク足・テクニカル（ハンマー・包み足・明けの明星、グランビル、ピボット、MACD、RSI、二番底など）で押し目・戻りの終わりを見つけて、次の足で確認 → 1分足で入り方。15分足に逆のサインが出るまで変えない。当たるかはまだ検証前</div></div>`+h}
   const SUM=[];
   for(const p of P){const n=NOW[p.coin],opp=n?(p.side>0?n.dn:n.up):null,mid=+S.mids[p.coin]||p.entry,L=p.side>0,name=`${cname(p.coin)}の${L?'ロング':'ショート'}（建値${px(p.entry)}）`;
     const liqD=p.liq?Math.abs(mid-p.liq)/mid*100:null;
