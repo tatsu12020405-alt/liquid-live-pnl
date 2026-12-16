@@ -525,6 +525,9 @@ body.full .tabbar{opacity:.92}
 .rvbar{position:fixed;left:12px;right:12px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 72px);z-index:59;display:none;text-align:left;font:800 13.5px Inter;line-height:1.35;padding:10px 14px;border-radius:16px;border:0;cursor:pointer;color:#fff;box-shadow:0 10px 30px -10px rgba(0,0,0,.8)}
 .rvbar.on{display:block}.rvbar.l2{background:rgba(232,198,90,.95);color:#1a1405}.rvbar.l3{background:rgba(240,150,74,.97);color:#1a0d02}.rvbar.l4{background:#ef5a6f;animation:rvblink 1.2s steps(2,end) infinite}
 .rvref{margin-top:6px;font:600 12px Inter;color:var(--mute)}.rvok{margin-top:8px;font:700 13px Inter;color:#7fd8c0}
+.rvplan{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font:600 13px "JetBrains Mono",monospace}.rvunv{margin-top:6px;font:700 12px Inter;color:#e8c65a}
+.famrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.famrow .k{font:600 11px Inter;color:var(--mute)}.fam{font:700 12px Inter;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.06);color:var(--mute)}.fam.on{background:rgba(76,195,165,.2);color:#7fd8c0}
+.rvtrack{margin-top:8px;font:700 12.5px Inter;color:#c9ccd2}
 </style>
 </head>
 <body>
@@ -997,9 +1000,14 @@ const crTxt=(ci,short)=>{if(!ci)return {a:'—',b:'',k:''};const L=ci.last;
   const b=ci.next?`${ci.next.up?'▲GC':'▼DC'}まで約${ci.next.mins}分`:(ci.state>0?'上向き継続':'下向き継続');
   return {a,b,k:L&&L.ago<=(short?2:6)?(L.up?'up':'dn'):ci.next&&ci.next.mins<=(short?3:10)?'soon':''}};
 /* 今入るなら: strong reversal signal first; otherwise only when the 5m trend (20MA vs 50MA), 5m MACD and 1m MACD all point the same way */
-/* 今入るなら — from the one engine (rv/engine.js): 1h+15m decide the direction, 5m confirms on 2 closed bars, 1m only says market or limit */
-function entryCall(c){const E=window.ENGNOW&&ENGNOW[c];if(!E||!E.d)return null;const d=E.d;
-  return {d:d.call||0,why:d.why,how:d.call?(d.how==='market'?'成行でOK':'指値で '+px(d.limit)+' 付近まで待つ'):null}}
+/* 今入るなら — from the one engine. Only shown as an actual call if the engine passed the real-data check in 技法ラボ.
+   Every call carries its stop, target and a size that risks 1% of the account. */
+function engCheck(c){try{const L=JSON.parse(store.get('lq_lab_'+(store.get('lq_lab_coin')||'BTC'))||'null');return L&&L.engine?L.engine:null}catch(e){return null}}
+function entryCall(c){const E=window.ENGNOW&&ENGNOW[c];if(!E||!E.d)return null;const d=E.d,chk=engCheck(c);
+  const sz=d.call&&d.sl?ENGsize(d.entry,d.sl):null,base={why:d.why,sl:d.sl,tp:d.tp,entry:d.entry,size:sz,chk};
+  if(d.call&&chk&&!chk.pass)return Object.assign(base,{d:0,ref:d.call,why:`参考：エンジンは${d.call>0?'LONG':'SHORT'}のサイン。でも過去データの答え合わせで負けている（${chk.n}回 合計${(chk.sum*100).toFixed(1)}%）→ 入らない`});
+  return Object.assign(base,{d:d.call||0,unverified:!chk,how:d.call?(d.how==='market'?'成行でOK':'指値で '+px(d.limit)+' 付近まで待つ'):null})}
+function ENGsize(entry,sl){try{return ENG.size(entry,sl,equity(),.01)}catch(e){return null}}
 const ecTag=e=>!e?'<i class="ec">…</i>':`<i class="ec ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'LONG':e.d<0?'SHORT':'見送り'}</i>`;
 S.wlPrev={};
 function renderWatch(){
@@ -1463,7 +1471,7 @@ setInterval(()=>{if(S.view&&Z.off<1)drawChart()},100);
 function renderAll(){renderTop();renderFeed();renderAgents();renderTax()}
 const ro=new ResizeObserver(()=>{drawEq(S.put||S.start||S.dep||(S.eqHist[0]?S.eqHist[0][1]:0));drawChart()});ro.observe($('eq').parentNode);ro.observe($('cv'));
 /* hand the reversal-alert module what it needs */
-window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall,mxState};
+window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall,mxState,equity};
 }
 </script>
 <nav class="tabbar hide" id="tabbar" aria-label="ページ切り替え">

@@ -58,8 +58,10 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
     if(T['5m'].c.length<80)continue;const mid=T['1m'].c[T['1m'].c.length-1]||T['5m'].c[T['5m'].c.length-1];
     /* the same engine as the site: one decision, no flip-flopping */
     const est=state.eng[coin]||{},before=est.call||0,r=ENG.decide(T,est);state.eng[coin]=est;if(JSON.stringify(est)!==JSON.stringify(state.engPrev&&state.engPrev[coin]))state.dirty=true;
-    if(S.wantEntry!==false&&r.call&&r.call!==before)out.push({key:`call:${coin}:${est.since}`,title:`${r.call>0?'▶ LONG':'▶ SHORT'}：${nm(coin)}`,body:`今入るなら${r.call>0?'ロング（買い）':'ショート（売り）'} ・ ${r.why} ・ 入り方：${r.how==='market'?'成行でOK':'指値で '+fmt(r.limit)+' 付近まで待つ'} ・ 今 ${fmt(mid)}`,tag:'call-'+coin});
-    if(S.wantEntry!==false&&!r.call&&before)out.push({key:`end:${coin}:${est.lastT}`,title:`■ 見送りに戻った：${nm(coin)}`,body:`${est.endWhy||''}。新しく入るのは${ENG.DEF.cooldownMin}分待つ（持ってるポジションは下の判断に従う）`,tag:'call-'+coin});
+    /* entry calls only if the engine passed the real-data check (or with a clear 未検証 label if it was never checked) */
+    if(S.wantEntry!==false&&S.engPass!==false&&r.call&&r.call!==before)out.push({key:`call:${coin}:${est.since}`,title:`${r.call>0?'▶ LONG':'▶ SHORT'}：${nm(coin)}${S.engPass?'':'（未検証）'}`,
+      body:`${r.why} ・ 入る ${fmt(r.entry)} ・ 損切り ${fmt(r.sl)} ・ 利確 ${fmt(r.tp)} ・ 入り方：${r.how==='market'?'成行でOK':'指値で '+fmt(r.limit)+' 付近まで待つ'}`,tag:'call-'+coin});
+    if(S.wantEntry!==false&&S.engPass!==false&&!r.call&&before)out.push({key:`end:${coin}:${est.lastT}`,title:`■ 見送りに戻った：${nm(coin)}`,body:`${est.endWhy||''}。新しく入るのは${ENG.DEF.cooldownMin}分待つ（持ってるポジションは下の判断に従う）`,tag:'call-'+coin});
     /* reversal score: reference only, and only if the user asked for it */
     if((S.minLevel||2)<=3){const I=RV.prep(T['5m'],S.cfg||{}),N=T['5m'].c.length,t=T['5m'].t[N-1];for(const d of [1,-1]){const s=RV.scoreBar(I,N-1,d),lv=RV.level(s.score,I.C);
       if(lv>=(S.minLevel||2)&&lv>=3)out.push({key:`rv:${coin}:${t}:${d}`,title:`🔴 参考：${nm(coin)} 5分足で${d>0?'上方向':'下方向'}の反転の合図`,body:`${s.score.toFixed(1)}点 ・ ${s.items.map(x=>x.label).slice(0,4).join('・')}（これだけでは逃げない）`,tag:'rv-'+coin})}}
@@ -87,7 +89,7 @@ export default{
   async fetch(req,env){const u=new URL(req.url);if(req.method==='OPTIONS')return new Response(null,{headers:CORS});
     if(u.pathname==='/vapid')return J({publicKey:(await vapid(env)).pub});
     if(u.pathname==='/subscribe'&&req.method==='POST'){const b=await req.json();if(!b.sub||!b.sub.endpoint)return J({error:'no subscription'},400);
-      const id=await sha(b.sub.endpoint);const S={sub:b.sub,addr:/^0x[0-9a-fA-F]{40}$/.test(b.addr||'')?b.addr:null,coins:(b.coins||['BTC']).slice(0,6),iv:MS[b.iv]?b.iv:'5m',minLevel:b.minLevel||2,wantEntry:b.wantEntry!==false,lab:b.lab||null,cfg:b.cfg||{},at:Date.now()};
+      const id=await sha(b.sub.endpoint);const S={engPass:typeof b.engPass==='boolean'?b.engPass:null,sub:b.sub,addr:/^0x[0-9a-fA-F]{40}$/.test(b.addr||'')?b.addr:null,coins:(b.coins||['BTC']).slice(0,6),iv:MS[b.iv]?b.iv:'5m',minLevel:b.minLevel||2,wantEntry:b.wantEntry!==false,lab:b.lab||null,cfg:b.cfg||{},at:Date.now()};
       await env.KV.put('sub:'+id,JSON.stringify(S));const ids=(await env.KV.get('subs','json'))||[];if(!ids.includes(id)){ids.push(id);await env.KV.put('subs',JSON.stringify(ids))}return J({ok:true,id})}
     if(u.pathname==='/unsubscribe'&&req.method==='POST'){const b=await req.json(),id=await sha(b.endpoint||'');await env.KV.delete('sub:'+id);const ids=((await env.KV.get('subs','json'))||[]).filter(x=>x!==id);await env.KV.put('subs',JSON.stringify(ids));return J({ok:true})}
     if(u.pathname==='/test'&&req.method==='POST'){const b=await req.json(),S=await env.KV.get('sub:'+(await sha(b.endpoint||'')),'json');if(!S)return J({error:'not subscribed'},404);

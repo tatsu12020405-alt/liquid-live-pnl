@@ -2,7 +2,7 @@
    Uses the page's globals: S, $, info, store, positions, livePnl, px, esc, cname, IV, drawChart, dirty. Logic lives in rv/reversal.js. */
 (function(){
 'use strict';
-const {S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall,mxState}=window.LQ;
+const {S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall,mxState,equity}=window.LQ;
 const HTF={'1m':'5m','5m':'15m','15m':'1h','1h':'4h','4h':'1d'};const MS={'1m':6e4,'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
 const LV=['','黄','オレンジ','赤'],LVC=['#8e939b','#e8c65a','#f0964a','#ef5a6f'],LVT=['','反転の兆し','反転の可能性が高い','反転の危険'];
 /* ---------- settings ---------- */
@@ -54,7 +54,7 @@ function meter(sc,lab){const C=cfg(),mx=C.levels[2]*1.4,w=Math.min(100,(sc.score
 function render(){const el=$('rvc');if(!el)return;const U=ucfg(),P=allPos();let h='';
   const fl=S.rvFlash&&Date.now()-S.rvFlash.at<5*6e4?S.rvFlash:null;
   if(fl)h+=`<div class="rvflash l${fl.lv}">${esc(fl.msg)}</div>`;
-  {const c=S.view||(WL()[0])||'BTC',e=entryCall&&entryCall(c);if(e)h=`<div class="rvent"><div class="k">${esc(cname(c))}：今入るなら</div><div class="v ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'▶ LONG（買い）':e.d<0?'▶ SHORT（売り）':'■ 見送り'}</div><div class="w">${esc(e.why)}</div>${e.how?`<div class="w"><b>入り方：${esc(e.how)}</b></div>`:''}<div class="n">1時間足・15分足で方向 → 5分足のロウソク足・テクニカル（ハンマー・包み足・明けの明星、グランビル、ピボット、MACD、RSI、二番底など）で押し目・戻りの終わりを見つけて、次の足で確認 → 1分足で入り方。15分足に逆のサインが出るまで変えない。当たるかはまだ検証前</div></div>`+h}
+  {const c=S.view||(WL()[0])||'BTC',e=entryCall&&entryCall(c);if(e)h=`<div class="rvent"><div class="k">${esc(cname(c))}：今入るなら</div><div class="v ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'▶ LONG（買い）':e.d<0?'▶ SHORT（売り）':'■ 見送り'}</div><div class="w">${esc(e.why)}</div>${e.how?`<div class="w"><b>入り方：${esc(e.how)}</b></div>`:''}${e.d&&e.sl?`<div class="rvplan"><span>入る値段 <b>${px(e.entry)}</b></span><span class="dn">損切り <b>${px(e.sl)}</b></span><span class="up">利確 <b>${px(e.tp)}</b></span>${e.size?`<span>数量 <b>${e.size.qty.toPrecision(3)}</b>（約${e.size.lev.toFixed(1)}倍・外れたら −$${e.size.loss.toFixed(2)}）</span>`:''}</div><div class="n">損切りは入った直後に必ず置く。外れても残高の1%で済む数量にしてある</div>`:''}${e.d&&e.unverified?'<div class="rvunv">⚠ まだ過去データで答え合わせしてない判断。「分析」→技法ラボの「学習して比べる」で確認できる</div>':''}${famHTML(c)}${trackHTML(c)}<div class="n">1時間足・15分足で方向 → 5分足のロウソク足・テクニカル（ハンマー・包み足・明けの明星、グランビル、ピボット、MACD、RSI、二番底など）で押し目・戻りの終わりを見つけて、次の足で確認 → 1分足で入り方。15分足に逆のサインが出るまで変えない。当たるかはまだ検証前</div></div>`+h}
   const SUM=[];
   for(const p of P){const n=NOW[p.coin],opp=n?(p.side>0?n.dn:n.up):null,mid=+S.mids[p.coin]||p.entry,L=p.side>0,name=`${cname(p.coin)}の${L?'ロング':'ショート'}（建値${px(p.entry)}）`;
     const liqD=p.liq?Math.abs(mid-p.liq)/mid*100:null;
@@ -193,8 +193,22 @@ const engState=c=>{try{return JSON.parse(store.get('lq_eng_'+c)||'{}')}catch(e){
 let engBusy=false;
 async function engTick(){if(engBusy)return;engBusy=true;try{const cs=new Set(allPos().map(p=>p.coin));try{WL().forEach(c=>cs.add(c))}catch(e){}if(S.view)cs.add(S.view);
   for(const c of cs){try{const [a,b,d,e]=await Promise.all([rows(c,'1m',300),rows(c,'5m',300),rows(c,'15m',300),rows(c,'1h',300)]);const T={'1m':a,'5m':b,'15m':d,'1h':e};
-    const st=engState(c),r=ENG.decide(T,st);store.set('lq_eng_'+c,JSON.stringify(st));ENGNOW[c]={T,d:r,at:Date.now()}}catch(err){}}}finally{engBusy=false;render()}}
+    const st=engState(c),r=ENG.decide(T,st);store.set('lq_eng_'+c,JSON.stringify(st));ENGNOW[c]={T,d:r,at:Date.now()};try{trackUpdate(c,ENGNOW[c])}catch(e){}}catch(err){}}}finally{engBusy=false;render()}}
 setTimeout(engTick,2000);setInterval(engTick,15000);
+/* the five techniques: which ones are lit on the last closed 5m bar (in the direction of the big trend) */
+function famHTML(c){const E=window.ENGNOW&&ENGNOW[c];if(!E||!E.d||!E.d.bias)return '';const f=E.d.fam||{},b=E.d.bias>0;
+  return `<div class="famrow"><span class="k">${b?'買い':'売り'}の技法（5分足・確定足）</span>${ENG.FAMS.map(k=>`<span class="fam ${f[k]?'on':''}" title="${esc((f[k]||[]).join('・'))}">${f[k]?'✓':'·'} ${k}</span>`).join('')}<span class="k">${E.d.nf||0}/5 ・ 2つ以上で入る</span></div>`}
+/* track record: every call this engine made, and whether stop or target came first */
+const TRK=()=>{try{return JSON.parse(store.get('lq_track')||'[]')}catch(e){return []}};
+function trackUpdate(c,E){const L=TRK();const d=E.d,st=d&&d.state;let changed=false;
+  if(d&&d.call&&st&&st.since&&!L.some(x=>x.coin===c&&x.t===st.since)){L.push({coin:c,dir:d.call,t:st.since,entry:d.entry,sl:d.sl,tp:d.tp,res:null});changed=true}
+  const K=E.T&&E.T['5m'];if(K)for(const x of L){if(x.coin!==c||x.res)continue;for(let i=0;i<K.t.length;i++){if(K.t[i]<=x.t)continue;
+      if(x.dir>0?K.l[i]<=x.sl:K.h[i]>=x.sl){x.res='loss';x.ret=x.dir*(x.sl-x.entry)/x.entry-.0021;changed=true;break}
+      if(x.dir>0?K.h[i]>=x.tp:K.l[i]<=x.tp){x.res='win';x.ret=x.dir*(x.tp-x.entry)/x.entry-.0021;changed=true;break}}}
+  if(changed)store.set('lq_track',JSON.stringify(L.slice(-200)))}
+function trackHTML(c){const L=TRK().filter(x=>x.coin===c);if(!L.length)return '<div class="n">実績：まだ判断を出していない（出したら当たり外れを自動で記録する）</div>';
+  const done=L.filter(x=>x.res),w=done.filter(x=>x.res==='win').length,sum=done.reduce((a,x)=>a+x.ret,0),open=L.length-done.length;
+  return `<div class="rvtrack">実績（記録開始から）：${done.length}回 ${w}勝${done.length-w}敗${done.length?` ・ 勝率${Math.round(w/done.length*100)}% ・ 合計${(sum>=0?'+':'')+(sum*100).toFixed(2)}%（手数料込み・1回あたり全額で計算）`:''}${open?` ・ 結果待ち${open}`:''}</div>`}
 window.RVUI={draw,render,tick,NOW};
 })();
 /* ---------- 技法ラボ: compare every technique on real data, adopt the winner (if any), and use it live ---------- */
@@ -215,11 +229,12 @@ async function run(coin){if(running)return;running=true;const st=$('labst');cons
     say('5分足を読み込み中…');series['5m']=toK(await hl(coin,'5m',5000));src['5m']='Hyperliquid';
     say('15分足（約200日）を読み込み中…');let r=await bin(coin,'15m',20);if(r){series['15m']=toK(r);src['15m']='Binance'}else{series['15m']=toK(await hl(coin,'15m',5000));src['15m']='Hyperliquid'}
     say('1時間足（約2年）を読み込み中…');r=await bin(coin,'1h',18);if(r){series['1h']=toK(r);src['1h']='Binance'}else{series['1h']=toK(await hl(coin,'1h',5000));src['1h']='Hyperliquid'}
+    say('判断エンジンを5分足（約70日）で答え合わせ中…');let engine=null;try{let r5=await bin(coin,'5m',20);const K5=r5?toK(r5):series['5m'];const B=ENG.backtest(K5,{fee});engine=Object.assign({},B.stat,{bars:K5.c.length,from:K5.t[0]})}catch(e){}
     say('8技法×4つの逃げ方×3つの時間足を計算中…');await new Promise(r=>setTimeout(r,30));
     const R=LAB.evaluateAll(series,{fee});
     const rows=[];for(const tf in R.res)for(const x of R.res[tf].rows)rows.push({tf,entry:x.entry,exit:x.exit,sel:x.sel,val:x.val,last:x.last,pick:R.best&&R.best.tf===tf&&R.best.row===x});
     const meta={};for(const tf in series){const K=series[tf];meta[tf]={bars:K.c.length,from:K.t[0],to:K.t[K.c.length-1],split:R.res[tf].splitT,src:src[tf]}}
-    const out={at:Date.now(),coin,fee,adopted:R.adopted,best:R.best?{tf:R.best.tf,entry:R.best.row.entry,exit:R.best.row.exit,val:R.best.row.val,sel:R.best.row.sel,last:R.best.row.last}:null,
+    const out={at:Date.now(),coin,fee,engine,adopted:R.adopted,best:R.best?{tf:R.best.tf,entry:R.best.row.entry,exit:R.best.row.exit,val:R.best.row.val,sel:R.best.row.sel,last:R.best.row.last}:null,
       rows:rows.sort((a,b)=>b.val.sum-a.val.sum).slice(0,40),meta};
     store.set(key(coin),JSON.stringify(out));say('');render();live(true)}
   catch(e){say('失敗：'+e.message)}finally{running=false}}
@@ -227,6 +242,7 @@ function render(){const el=$('labb');if(!el)return;const coin=store.get('lq_lab_
   h+=`<div class="labctl"><input id="labcoin" value="${esc(coin)}" aria-label="銘柄"><select id="labfee" aria-label="手数料"><option value=".0021" ${fee==='.0021'?'selected':''}>成行（往復0.21%）</option><option value=".0015" ${fee==='.0015'?'selected':''}>指値（往復0.15%）</option></select><button type="button" class="rvbtn pri" id="labrun">学習して比べる</button></div><div class="dim" id="labst"></div>`;
   if(!L){h+='<div class="dim">まだ実行してない。押すと本物のデータ（5分足17日・15分足約200日・1時間足約2年）で、全部の組み合わせを比べるよ。</div>';el.innerHTML=h;return}
   const A=L.adopted,B=L.best,nm=r=>`${LAB.ENTRIES[r.entry]}＋${LAB.EXITS[r.exit]}（${r.tf}足）`;
+  if(L.engine){const E=L.engine;h+=`<div class="labhead ${E.pass?'ok':'ng'}"><div class="k">判断エンジン（グランビル・RSI・MACD・ピボット・ロウソク足）の答え合わせ</div><div class="v">${E.pass?'合格：今入るなら の合図を出す':'不合格：今入るなら は「参考」だけにする'}</div><div class="w">5分足 約${Math.round(E.bars*5/1440)}日で ${E.n}回 ・ 勝率${Math.round(E.win*100)}% ・ 合計${pct(E.sum)}（前半${pct(E.first)} / 後半${pct(E.second)}）・ 手数料込み</div></div>`}
   if(A)h+=`<div class="labhead ok"><div class="k">採用中のルール</div><div class="v">${esc(nm(A))}</div><div class="w">見てない期間：${A.val.n}回・勝率${Math.round(A.val.win*100)}%・合計${pct(A.val.sum)}・PF${A.val.pf.toFixed(2)} ／ 直近24時間：${A.last.n}回 ${pct(A.last.sum)}</div><div class="n">「今入るなら」と「逃げるライン」はこのルールで出してる（${esc(L.coin)}）</div></div>`;
   else h+=`<div class="labhead ng"><div class="k">採用なし</div><div class="v">${B&&B.val.sum>0?'プラスはあったけど、偶然と区別できなかった':'手数料込みで勝てる技法がなかった'}</div><div class="w">${B?`一番よかった「${esc(nm(B))}」は、選ぶ時に見てない期間で ${pct(B.val.sum)}（${B.val.n}回・勝率${Math.round(B.val.win*100)}%）。${B.val.sum>0?'でも回数・安定性が合格ラインに届かない。':''}`:''}</div><div class="n">だから今は「入らない」が一番。${esc(L.coin)}の「今入るなら」は見送りになる。</div></div>`;
   h+=`<div class="dim" style="margin-top:8px">${day(L.at)} ${new Date(L.at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})} に実行 ・ 手数料 往復${(L.fee*100).toFixed(2)}%込み ・ 前半で選んで後半（見てない期間）で確認</div>

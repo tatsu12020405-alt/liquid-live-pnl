@@ -10,8 +10,12 @@
 (function(root){
 'use strict';
 const RVm=root.RV||(typeof require!=='undefined'?require('./reversal.js'):null);
-const DEF={fee:.0021,confirmBars:2,cooldownMin:15,minHoldMin:10,extATR:2.5,minMoveFeeX:2,giveBack:.5,peakFeeX:3,trigPts:3,exitPts:5};
+const DEF={minFam:2,fee:.0021,confirmBars:2,cooldownMin:15,minHoldMin:10,extATR:2.5,minMoveFeeX:2,giveBack:.5,peakFeeX:3,trigPts:3,exitPts:5};
 const techs=s=>s.items.map(x=>x.label).join('＋');
+/* the five techniques the user trades with */
+const FAM={candle:'ロウソク足',candleVol:'ロウソク足',devBounce:'グランビル',maCross:'グランビル',pivNear:'ピボット',pivReclaim:'ピボット',histShrink:'MACD',macdCross:'MACD',macdDiv:'MACD',rsiCross:'RSI',rsiDiv:'RSI'};
+const FAMS=['ロウソク足','グランビル','ピボット','MACD','RSI'];
+function families(sc){const f={};for(const x of sc.items){const k=FAM[x.k];if(k)(f[k]=f[k]||[]).push(x.label)}return f}
 const TFMS={'1m':6e4,'5m':3e5,'15m':9e5,'1h':36e5};
 
 function ema(a,n){const o=new Float64Array(a.length),k=2/(n+1);let e=a[0];for(let i=0;i<a.length;i++){e=i?a[i]*k+e*(1-k):a[i];o[i]=e}return o}
@@ -28,11 +32,11 @@ function raw(T,o){const h1=read(T['1h']),m15=read(T['15m']),m5=read(T['5m']),m1=
   if(!bias)return {dir:0,why:'1時間足と15分足の流れが逆 → 方向が決まらない',tf,bias};
   const movePct=m15.atr/m15.close;if(movePct<o.fee*o.minMoveFeeX)return {dir:0,why:`動きが小さすぎて手数料負け（15分足の動き${(movePct*100).toFixed(2)}%）`,tf,bias};
   const d=bias,name=d>0?'上':'下';if(!RVm)return {dir:0,why:'判定モジュールがない',tf,bias};
-  const K=T['5m'],N=K.c.length,I=RVm.prep(K,{}),sc=RVm.scoreBar(I,N-1,d);
-  if(sc.score<o.trigPts){const pull=d*(m5.close-m5.e20)<0;return {dir:0,why:pull?`大きい流れは${name}。今は${d>0?'押し目':'戻り'}中 → ロウソク足・テクニカルで${d>0?'押し目':'戻り'}の終わりのサイン待ち`:`大きい流れは${name}。${d>0?'押し目':'戻り'}を待つ（伸びたところは追わない）`,tf,bias,score:sc.score}}
+  const K=T['5m'],N=K.c.length,I=RVm.prep(K,{}),sc=RVm.scoreBar(I,N-1,d),fam=families(sc),nf=Object.keys(fam).length;
+  if(nf<o.minFam){const pull=d*(m5.close-m5.e20)<0;return {dir:0,why:pull?`大きい流れは${name}。今は${d>0?'押し目':'戻り'}中 → ロウソク足・テクニカルで${d>0?'押し目':'戻り'}の終わりのサイン待ち`:`大きい流れは${name}。${d>0?'押し目':'戻り'}を待つ（伸びたところは追わない）`,tf,bias,score:sc.score,fam,nf}}
   /* 1m decides HOW to enter: a turn on 1m too → market; otherwise a limit near the 5m average */
   let timing=!m1||m1.macd===d;if(!timing&&T['1m']&&T['1m'].c.length>60){const I1=RVm.prep(T['1m'],{}),s1=RVm.scoreBar(I1,T['1m'].c.length-1,d);timing=s1.score>=2}
-  return {dir:d,timing,how:timing?'market':'limit',limit:m5.e20,why:`${name}の流れ（1時間・15分）で、5分足に${d>0?'押し目':'戻り'}の終わりのサイン：${techs(sc)}`,items:sc.items,score:sc.score,
+  return {dir:d,timing,how:timing?'market':'limit',limit:m5.e20,why:`${name}の流れ（1時間・15分）で、5分足に${d>0?'押し目':'戻り'}の終わりのサイン（${nf}つの技法がそろった）：${Object.entries(fam).map(([k,v])=>k+'＝'+v.join('・')).join(' ／ ')}`,items:sc.items,score:sc.score,fam,nf,
     trig:{low:K.l[N-1],high:K.h[N-1],close:K.c[N-1],t:K.t[N-1]},tf,bias}}
 
 /* the decision with memory: state = {call, since, pend, pendN, pendT, cool, lastT} (keep it per coin) */
@@ -41,16 +45,19 @@ function decide(T,st,opt){const o=Object.assign({},DEF,opt||{});st=st||{};const 
   const newBar=now!==st.lastT;
   if(newBar){const prevT=st.lastT;st.lastT=now;const K=T['5m'],N=K.c.length,c=K.c[N-1];
     /* an active call ends when the big picture turns, or 15m shows a strong opposite candle/technique signal */
-    if(st.call){let end='';if(r.bias!==st.call)end='1時間足・15分足の流れが変わった';
+    if(st.call){let end='';if(st.sl&&(st.call>0?K.l[N-1]<=st.sl:K.h[N-1]>=st.sl))end='損切りの値段に届いた（判断は外れ）';else if(st.tp&&(st.call>0?K.h[N-1]>=st.tp:K.l[N-1]<=st.tp))end='利確の値段に届いた（判断は当たり）';else if(r.bias!==st.call)end='1時間足・15分足の流れが変わった';
       else if(RVm&&T['15m']&&T['15m'].c.length>60){const I15=RVm.prep(T['15m'],{}),s15=RVm.scoreBar(I15,T['15m'].c.length-1,-st.call);if(s15.score>=o.exitPts)end='15分足に逆向きのサイン：'+techs(s15)}
       if(end){st.endWhy=end;st.call=0;st.cool=now+o.cooldownMin*6e4;st.trig=null}}
     /* confirm yesterday's signal bar with this closed bar: a long needs no new low and a close above the signal bar's close or its middle */
     if(!st.call&&st.trig&&st.trig.t===prevT){const g=st.trig,okL=g.dir>0&&K.l[N-1]>g.low&&c>=(g.low+g.high)/2,okS=g.dir<0&&K.h[N-1]<g.high&&c<=(g.low+g.high)/2;
-      if((okL||okS)&&r.bias===g.dir&&(!st.cool||now>=st.cool)){st.call=g.dir;st.since=now;st.why=g.why+'（次の足で確認済み）';st.trig=null}
+      if((okL||okS)&&r.bias===g.dir&&(!st.cool||now>=st.cool)){st.call=g.dir;st.since=now;st.why=g.why+'（次の足で確認済み）';st.trig=null;
+        const A=r.tf.m5.atr;let ext=g.dir>0?g.low:g.high;for(let q=Math.max(0,N-6);q<N;q++)ext=g.dir>0?Math.min(ext,K.l[q]):Math.max(ext,K.h[q]);
+        let sl=ext-g.dir*.2*A;if(Math.abs(c-sl)<.5*A)sl=c-g.dir*.5*A;st.entry=c;st.sl=sl;st.tp=c+g.dir*2*Math.abs(c-sl)}
       else{st.trig=null;st.failWhy='サインの次の足で否定された'}}
     if(!st.call&&r.dir){st.trig=Object.assign({dir:r.dir,why:r.why},r.trig)}}
   if(st.call)out.how=r.timing||!r.tf.m1?'market':'limit';
-  out.call=st.call||0;if(st.call){const m1=r.tf.m1;out.how=!m1||m1.macd===st.call?'market':'limit'}out.limit=r.tf.m5.e20;
+  out.fam=r.fam||{};out.nf=r.nf||0;out.bias=r.bias||0;
+  out.call=st.call||0;if(st.call){out.entry=st.entry;out.sl=st.sl;out.tp=st.tp;const m1=r.tf.m1;out.how=!m1||m1.macd===st.call?'market':'limit'}out.limit=r.tf.m5.e20;
   out.why=st.call?(st.why||r.why):(st.cool&&now<st.cool?`判断を解除したばかり（${st.endWhy||''}）→ ${Math.ceil((st.cool-now)/6e4)}分は様子見`:(st.trig?`${st.trig.why} → 次の5分足で確認待ち`:r.why));
   return out}
 
@@ -78,6 +85,25 @@ function hold(T,p,opt){const o=Object.assign({},DEF,opt||{}),m15=read(T['15m']),
   if(m5&&m5.trend===-p.side)return {act:'HOLD',lv:1,why:['5分足は逆向き。15分足はまだ同じ向きだから持ったまま（15分足も逆になったら逃げる）']};
   return {act:'HOLD',lv:0,why:[young?'入ったばかり。小さい揺れは無視':'流れはまだ同じ向き。1分足の揺れは無視']}}
 
-const ENG={DEF,TFMS,read,raw,decide,hold};
+/* how much to trade so that hitting the stop loses only riskPct of the account */
+function size(entry,sl,equity,riskPct){const d=Math.abs(entry-sl);if(!d||!equity)return null;const qty=equity*riskPct/d,notional=qty*entry;return {qty,notional,lev:notional/equity,loss:equity*riskPct}}
+/* replay the engine over history (5m bars; 15m and 1h are built from them, closed groups only). Trades: enter at the confirming close, leave at stop / target (stop first) or when the call ends. */
+function backtest(K5,opt){const o=Object.assign({},DEF,opt||{}),N=K5.c.length,out=[];
+  const group=(m)=>{const g={t:[],o:[],h:[],l:[],c:[],end:[]};for(let i=0;i<N;i++){const s=Math.floor(K5.t[i]/m)*m,L=g.t.length-1;if(L>=0&&g.t[L]===s){g.h[L]=Math.max(g.h[L],K5.h[i]);g.l[L]=Math.min(g.l[L],K5.l[i]);g.c[L]=K5.c[i];g.end[L]=i}else{g.t.push(s);g.o.push(K5.o[i]);g.h.push(K5.h[i]);g.l.push(K5.l[i]);g.c.push(K5.c[i]);g.end.push(i)}}return g};
+  const G15=group(9e5),G1h=group(36e5),W=300;
+  const take=(G,m,i)=>{let j=-1;for(let q=G.t.length-1;q>=0;q--)if(G.t[q]+m<=K5.t[i]+3e5){j=q;break}if(j<0)return null;const a=Math.max(0,j-W+1),o={};for(const k of ['t','o','h','l','c'])o[k]=Float64Array.from(G[k].slice(a,j+1));return o};
+  const sl5=i=>{const a=Math.max(0,i-W+1),o={};for(const k of ['t','o','h','l','c','v'])o[k]=K5[k].subarray?K5[k].subarray(a,i+1):K5[k].slice(a,i+1);return o};
+  let st={},pos=null;
+  for(let i=400;i<N;i++){const T={'5m':sl5(i),'15m':take(G15,9e5,i),'1h':take(G1h,36e5,i)};if(!T['15m']||!T['1h'])continue;
+    if(pos){const h=K5.h[i],l=K5.l[i];let px=null,how='';
+      if(pos.d>0?l<=pos.sl:h>=pos.sl){px=pos.sl;how='sl'}else if(pos.d>0?h>=pos.tp:l<=pos.tp){px=pos.tp;how='tp'}
+      const d=ENG.decide(T,st,o);if(px==null&&!d.call){px=K5.c[i];how='end'}
+      if(px!=null){out.push({t:pos.t,d:pos.d,ret:pos.d*(px-pos.en)/pos.en-o.fee,how});pos=null}continue}
+    const d=ENG.decide(T,st,o);if(d.call&&st.since===K5.t[i]&&st.sl)pos={d:d.call,en:st.entry,sl:st.sl,tp:st.tp,t:K5.t[i]}}
+  let n=out.length,w=0,sum=0,gw=0,gl=0;for(const t of out){sum+=t.ret;if(t.ret>0){w++;gw+=t.ret}else gl-=t.ret}const avg=n?sum/n:0;let v=0;for(const t of out)v+=(t.ret-avg)**2;const sd=n>1?Math.sqrt(v/(n-1)):0;
+  const half=out.filter(t=>t.t>=K5.t[Math.floor(N/2)]),hs=half.reduce((a,t)=>a+t.ret,0),fs=sum-hs;
+  const stat={n,w,win:n?w/n:0,sum,avg,pf:gl?gw/gl:(gw?9:0),tstat:sd?avg/(sd/Math.sqrt(n)):0,first:fs,second:hs};
+  stat.pass=n>=15&&sum>0&&stat.pf>=1.25&&stat.tstat>=1.7&&fs>0&&hs>0;return {trades:out,stat}}
+const ENG={DEF,TFMS,FAMS,families,read,raw,decide,hold,size,backtest};
 if(typeof module!=='undefined')module.exports=ENG;else root.ENG=ENG;
 })(typeof self!=='undefined'?self:this);
