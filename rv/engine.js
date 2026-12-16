@@ -28,15 +28,20 @@ function read(K){const N=K&&K.c?K.c.length:0;if(N<60)return null;const c=K.c,e20
    Direction from 1h+15m; the entry itself must come from candles / techniques on the closed 5m bar
    (ハンマー・包み足・明けの明星、グランビル、ピボット、MACDクロス・ダイバージェンス、RSI、二番底、戻り高値抜け …) that say the pullback is over. */
 function raw(T,o){const h1=read(T['1h']),m15=read(T['15m']),m5=read(T['5m']),m1=read(T['1m']);if(!h1||!m15||!m5)return {dir:0,why:'データ不足',tf:{h1,m15,m5,m1}};
-  const tf={h1,m15,m5,m1},bias=h1.trend===m15.trend?h1.trend:0;
-  if(!bias)return {dir:0,why:'1時間足と15分足の流れが逆 → 方向が決まらない',tf,bias};
+  /* direction = 15m trend. If 1h disagrees we still allow it, but it needs 3 techniques instead of 2 */
+  const tf={h1,m15,m5,m1},bias=m15.trend||0,with1h=h1.trend===m15.trend;
+  if(!bias)return {dir:0,why:'15分足の流れがはっきりしない',tf,bias};
   const movePct=m15.atr/m15.close;if(movePct<o.fee*o.minMoveFeeX)return {dir:0,why:`動きが小さすぎて手数料負け（15分足の動き${(movePct*100).toFixed(2)}%）`,tf,bias};
   const d=bias,name=d>0?'上':'下';if(!RVm)return {dir:0,why:'判定モジュールがない',tf,bias};
-  const K=T['5m'],N=K.c.length,I=RVm.prep(K,{}),sc=RVm.scoreBar(I,N-1,d),fam=families(sc),nf=Object.keys(fam).length;
-  if(nf<o.minFam){const pull=d*(m5.close-m5.e20)<0;return {dir:0,why:pull?`大きい流れは${name}。今は${d>0?'押し目':'戻り'}中 → ロウソク足・テクニカルで${d>0?'押し目':'戻り'}の終わりのサイン待ち`:`大きい流れは${name}。${d>0?'押し目':'戻り'}を待つ（伸びたところは追わない）`,tf,bias,score:sc.score,fam,nf}}
+  /* a setup builds over a few candles (RSI turns, then the candle, then MACD): count the techniques lit on the last 3 closed 5m bars,
+     with at least one of them on the newest bar */
+  const K=T['5m'],N=K.c.length,I=RVm.prep(K,{}),sc=RVm.scoreBar(I,N-1,d),fam={};
+  for(let q=Math.max(0,N-3);q<N;q++){const f=families(q===N-1?sc:RVm.scoreBar(I,q,d));for(const k in f)fam[k]=[...new Set([...(fam[k]||[]),...f[k]])]}
+  const nf=Object.keys(fam).length,need=with1h?o.minFam:o.minFam+1,nowLit=Object.keys(families(sc)).length>0;
+  if(nf<need||!nowLit){const pull=d*(m5.close-m5.e20)<0;return {dir:0,why:pull?`大きい流れは${name}。今は${d>0?'押し目':'戻り'}中 → ロウソク足・テクニカルで${d>0?'押し目':'戻り'}の終わりのサイン待ち`:`大きい流れは${name}。${d>0?'押し目':'戻り'}を待つ（伸びたところは追わない）`,tf,bias,score:sc.score,fam,nf,need}}
   /* 1m decides HOW to enter: a turn on 1m too → market; otherwise a limit near the 5m average */
   let timing=!m1||m1.macd===d;if(!timing&&T['1m']&&T['1m'].c.length>60){const I1=RVm.prep(T['1m'],{}),s1=RVm.scoreBar(I1,T['1m'].c.length-1,d);timing=s1.score>=2}
-  return {dir:d,timing,how:timing?'market':'limit',limit:m5.e20,why:`${name}の流れ（1時間・15分）で、5分足に${d>0?'押し目':'戻り'}の終わりのサイン（${nf}つの技法がそろった）：${Object.entries(fam).map(([k,v])=>k+'＝'+v.join('・')).join(' ／ ')}`,items:sc.items,score:sc.score,fam,nf,
+  return {dir:d,timing,how:timing?'market':'limit',limit:m5.e20,why:`${name}の流れ（${with1h?'1時間・15分':'15分。1時間足は逆なので3技法そろいで'}）で、5分足に${d>0?'押し目':'戻り'}の終わりのサイン（${nf}つの技法がそろった）：${Object.entries(fam).map(([k,v])=>k+'＝'+v.join('・')).join(' ／ ')}`,items:sc.items,score:sc.score,fam,nf,need,with1h,
     trig:{low:K.l[N-1],high:K.h[N-1],close:K.c[N-1],t:K.t[N-1]},tf,bias}}
 
 /* the decision with memory: state = {call, since, pend, pendN, pendT, cool, lastT} (keep it per coin) */
@@ -45,18 +50,18 @@ function decide(T,st,opt){const o=Object.assign({},DEF,opt||{});st=st||{};const 
   const newBar=now!==st.lastT;
   if(newBar){const prevT=st.lastT;st.lastT=now;const K=T['5m'],N=K.c.length,c=K.c[N-1];
     /* an active call ends when the big picture turns, or 15m shows a strong opposite candle/technique signal */
-    if(st.call){let end='';if(st.sl&&(st.call>0?K.l[N-1]<=st.sl:K.h[N-1]>=st.sl))end='損切りの値段に届いた（判断は外れ）';else if(st.tp&&(st.call>0?K.h[N-1]>=st.tp:K.l[N-1]<=st.tp))end='利確の値段に届いた（判断は当たり）';else if(r.bias!==st.call)end='1時間足・15分足の流れが変わった';
+    if(st.call){let end='';if(st.sl&&(st.call>0?K.l[N-1]<=st.sl:K.h[N-1]>=st.sl))end='損切りの値段に届いた（判断は外れ）';else if(st.tp&&(st.call>0?K.h[N-1]>=st.tp:K.l[N-1]<=st.tp))end='利確の値段に届いた（判断は当たり）';else if(r.bias!==st.call)end='15分足の流れが変わった';
       else if(RVm&&T['15m']&&T['15m'].c.length>60){const I15=RVm.prep(T['15m'],{}),s15=RVm.scoreBar(I15,T['15m'].c.length-1,-st.call);if(s15.score>=o.exitPts)end='15分足に逆向きのサイン：'+techs(s15)}
       if(end){st.endWhy=end;st.call=0;st.cool=now+o.cooldownMin*6e4;st.trig=null}}
     /* confirm yesterday's signal bar with this closed bar: a long needs no new low and a close above the signal bar's close or its middle */
-    if(!st.call&&st.trig&&st.trig.t===prevT){const g=st.trig,okL=g.dir>0&&K.l[N-1]>g.low&&c>=(g.low+g.high)/2,okS=g.dir<0&&K.h[N-1]<g.high&&c<=(g.low+g.high)/2;
+    if(!st.call&&st.trig&&st.trig.t===prevT){const g=st.trig,okL=g.dir>0&&K.l[N-1]>g.low,okS=g.dir<0&&K.h[N-1]<g.high;
       if((okL||okS)&&r.bias===g.dir&&(!st.cool||now>=st.cool)){st.call=g.dir;st.since=now;st.why=g.why+'（次の足で確認済み）';st.trig=null;
         const A=r.tf.m5.atr;let ext=g.dir>0?g.low:g.high;for(let q=Math.max(0,N-6);q<N;q++)ext=g.dir>0?Math.min(ext,K.l[q]):Math.max(ext,K.h[q]);
         let sl=ext-g.dir*.2*A;if(Math.abs(c-sl)<.5*A)sl=c-g.dir*.5*A;st.entry=c;st.sl=sl;st.tp=c+g.dir*2*Math.abs(c-sl)}
       else{st.trig=null;st.failWhy='サインの次の足で否定された'}}
     if(!st.call&&r.dir){st.trig=Object.assign({dir:r.dir,why:r.why},r.trig)}}
   if(st.call)out.how=r.timing||!r.tf.m1?'market':'limit';
-  out.fam=r.fam||{};out.nf=r.nf||0;out.bias=r.bias||0;
+  out.fam=r.fam||{};out.nf=r.nf||0;out.bias=r.bias||0;out.need=r.need||o.minFam;
   out.call=st.call||0;if(st.call){out.entry=st.entry;out.sl=st.sl;out.tp=st.tp;const m1=r.tf.m1;out.how=!m1||m1.macd===st.call?'market':'limit'}out.limit=r.tf.m5.e20;
   out.why=st.call?(st.why||r.why):(st.cool&&now<st.cool?`判断を解除したばかり（${st.endWhy||''}）→ ${Math.ceil((st.cool-now)/6e4)}分は様子見`:(st.trig?`${st.trig.why} → 次の5分足で確認待ち`:r.why));
   return out}
@@ -98,7 +103,7 @@ function backtest(K5,opt){const o=Object.assign({},DEF,opt||{}),N=K5.c.length,ou
     if(pos){const h=K5.h[i],l=K5.l[i];let px=null,how='';
       if(pos.d>0?l<=pos.sl:h>=pos.sl){px=pos.sl;how='sl'}else if(pos.d>0?h>=pos.tp:l<=pos.tp){px=pos.tp;how='tp'}
       const d=ENG.decide(T,st,o);if(px==null&&!d.call){px=K5.c[i];how='end'}
-      if(px!=null){out.push({t:pos.t,d:pos.d,ret:pos.d*(px-pos.en)/pos.en-o.fee,how});pos=null}continue}
+      if(px!=null){out.push({t:pos.t,d:pos.d,en:pos.en,sl:pos.sl,tp:pos.tp,xt:K5.t[i],xp:px,ret:pos.d*(px-pos.en)/pos.en-o.fee,how});pos=null}continue}
     const d=ENG.decide(T,st,o);if(d.call&&st.since===K5.t[i]&&st.sl)pos={d:d.call,en:st.entry,sl:st.sl,tp:st.tp,t:K5.t[i]}}
   let n=out.length,w=0,sum=0,gw=0,gl=0;for(const t of out){sum+=t.ret;if(t.ret>0){w++;gw+=t.ret}else gl-=t.ret}const avg=n?sum/n:0;let v=0;for(const t of out)v+=(t.ret-avg)**2;const sd=n>1?Math.sqrt(v/(n-1)):0;
   const half=out.filter(t=>t.t>=K5.t[Math.floor(N/2)]),hs=half.reduce((a,t)=>a+t.ret,0),fs=sum-hs;

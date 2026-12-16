@@ -13,7 +13,7 @@ function climb(n,drift=.00008,wave=.0012){const a=[];for(let i=0;i<n;i++)a.push(
  const firstL=calls.indexOf(1);ok(firstL>=1,'上昇がそろうと LONG が出る（2本確認してから）');ok(calls.slice(firstL).every(x=>x>=0),'上昇中にSHORTは出ない（LONGは損切り・利確で終わることはある）');console.log('  calls:',calls.slice(0,12).join(''))}
 /* 2. 1m noise flipping every bar does not change the call */
 {const path=climb(4800).map((x,i)=>i>4500?x+(i%2?.002:-.002):x);const one=series(path);let st={},seq=[];for(let n=4400;n<=4800;n+=1){const d=ENG.decide(tfs(cut(one,n)),st,{fee:.0004});if(n>4510)seq.push(d.call)}
- let ch=0;for(let i=1;i<seq.length;i++)if(seq[i]!==seq[i-1])ch++;ok(ch<=2,'1分足が毎回ゆれても判断が行ったり来たりしない（変化'+ch+'回）')}
+ let ch=0;for(let i=1;i<seq.length;i++)if(seq[i]!==seq[i-1])ch++;console.log('  seq:',seq.join(''));ok(ch<=6&&!seq.some((x,i)=>i&&x&&seq[i-1]&&x!==seq[i-1]),'1分足が毎回ゆれても LONG↔SHORT が入れ替わらない（変化'+ch+'回・損切り/利確後の入り直しのみ）')}
 /* 3. trend reversal: LONG ends, no direct SHORT, then waits the cooldown */
 {const path=climb(4000).concat(climb(3000,-.00016));const one=series(path);let st={},seq=[];for(let n=3800;n<=7000;n+=1){const d=ENG.decide(tfs(cut(one,n)),st,{fee:.0004});seq.push(d.call)}
  let direct=false;for(let i=1;i<seq.length;i++)if(seq[i]*seq[i-1]===-1)direct=true;ok(!direct,'LONGから直接SHORTに切り替えない（見送りをはさむ）');

@@ -54,7 +54,7 @@ function meter(sc,lab){const C=cfg(),mx=C.levels[2]*1.4,w=Math.min(100,(sc.score
 function render(){const el=$('rvc');if(!el)return;const U=ucfg(),P=allPos();let h='';
   const fl=S.rvFlash&&Date.now()-S.rvFlash.at<5*6e4?S.rvFlash:null;
   if(fl)h+=`<div class="rvflash l${fl.lv}">${esc(fl.msg)}</div>`;
-  {const c=S.view||(WL()[0])||'BTC',e=entryCall&&entryCall(c);if(e)h=`<div class="rvent"><div class="k">${esc(cname(c))}：今入るなら</div><div class="v ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'▶ LONG（買い）':e.d<0?'▶ SHORT（売り）':'■ 見送り'}</div><div class="w">${esc(e.why)}</div>${e.how?`<div class="w"><b>入り方：${esc(e.how)}</b></div>`:''}${e.d&&e.sl?`<div class="rvplan"><span>入る値段 <b>${px(e.entry)}</b></span><span class="dn">損切り <b>${px(e.sl)}</b></span><span class="up">利確 <b>${px(e.tp)}</b></span>${e.size?`<span>数量 <b>${e.size.qty.toPrecision(3)}</b>（約${e.size.lev.toFixed(1)}倍・外れたら −$${e.size.loss.toFixed(2)}）</span>`:''}</div><div class="n">損切りは入った直後に必ず置く。外れても残高の1%で済む数量にしてある</div>`:''}${e.d&&e.unverified?'<div class="rvunv">⚠ まだ過去データで答え合わせしてない判断。「分析」→技法ラボの「学習して比べる」で確認できる</div>':''}${famHTML(c)}${trackHTML(c)}<div class="n">1時間足・15分足で方向 → 5分足のロウソク足・テクニカル（ハンマー・包み足・明けの明星、グランビル、ピボット、MACD、RSI、二番底など）で押し目・戻りの終わりを見つけて、次の足で確認 → 1分足で入り方。15分足に逆のサインが出るまで変えない。当たるかはまだ検証前</div></div>`+h}
+  {const c=S.view||(WL()[0])||'BTC',e=entryCall&&entryCall(c);if(e)h=`<div class="rvent"><div class="k">${esc(cname(c))}：今入るなら</div><div class="v ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'▶ LONG（買い）':e.d<0?'▶ SHORT（売り）':'■ 見送り'}</div><div class="w">${esc(e.why)}</div>${e.how?`<div class="w"><b>入り方：${esc(e.how)}</b></div>`:''}${e.d&&e.sl?`<div class="rvplan"><span>入る値段 <b>${px(e.entry)}</b></span><span class="dn">損切り <b>${px(e.sl)}</b></span><span class="up">利確 <b>${px(e.tp)}</b></span>${e.size?`<span>数量 <b>${e.size.qty.toPrecision(3)}</b>（約${e.size.lev.toFixed(1)}倍・外れたら −$${e.size.loss.toFixed(2)}）</span>`:''}</div><div class="n">損切りは入った直後に必ず置く。外れても残高の1%で済む数量にしてある</div>`:''}${e.d&&e.failed?`<div class="rvunv">⚠ 過去約70日の答え合わせでは、この判断は合計${(e.chk.sum*100).toFixed(1)}%（${e.chk.n}回 勝率${Math.round(e.chk.win*100)}%）。入るなら数量は小さめで、損切りは必ず置く</div>`:''}${e.d&&e.unverified?'<div class="rvunv">⚠ まだ過去データで答え合わせしてない判断。「分析」→技法ラボの「学習して比べる」で確認できる</div>':''}${famHTML(c)}${trackHTML(c)}<div class="n">1時間足・15分足で方向 → 5分足のロウソク足・テクニカル（ハンマー・包み足・明けの明星、グランビル、ピボット、MACD、RSI、二番底など）で押し目・戻りの終わりを見つけて、次の足で確認 → 1分足で入り方。15分足に逆のサインが出るまで変えない。当たるかはまだ検証前</div></div>`+h}
   const SUM=[];
   for(const p of P){const n=NOW[p.coin],opp=n?(p.side>0?n.dn:n.up):null,mid=+S.mids[p.coin]||p.entry,L=p.side>0,name=`${cname(p.coin)}の${L?'ロング':'ショート'}（建値${px(p.entry)}）`;
     const liqD=p.liq?Math.abs(mid-p.liq)/mid*100:null;
@@ -123,7 +123,15 @@ function draw(o){const U=ucfg(),X=chartScan();if(!X)return;const {g,C,x0,cw,y,PH
   if(S.rvTip&&Date.now()-S.rvTip.at<8000){const m=marks.find(q=>q.a.t===S.rvTip.t&&q.a.dir===S.rvTip.dir);if(m){const a=m.a,lines=[`${LV[a.level]} ${a.dir>0?'上方向':'下方向'}の反転 ${a.score.toFixed(1)}点${a.htf?'（上位足一致×'+cfg().htfMult+'）':''}`,...a.items.map(x=>'・'+x.label+' +'+x.pts)];
     g.font='600 11px Inter';const w=Math.max(...lines.map(s=>g.measureText(s).width))+16,hh=lines.length*15+8;let bx=Math.min(o.W-o.R-w-4,Math.max(4,m.x-w/2)),by=a.dir>0?m.y+12:m.y-12-hh;by=Math.max(4,Math.min(PH-hh,by));
     g.fillStyle='rgba(18,19,23,.95)';g.strokeStyle=LVC[a.level];g.fillRect(bx,by,w,hh);g.strokeRect(bx,by,w,hh);lines.forEach((s,k)=>{g.fillStyle=k?'#d7d9de':LVC[a.level];g.fillText(s,bx+8,by+16+k*15)})}}
+  /* the engine's past LONG/SHORT calls on this coin: ▲▼ where it would have said "enter", ○ = target hit, × = stop hit */
+  const P=pastCalls(S.view),ms=MS[S.iv];if(P&&ms&&C.length){const t0=C[0].t,tN=C[C.length-1].t+ms;
+    for(const tr of P.trades){if(tr.t<t0||tr.t>=tN)continue;const j=C.findIndex(k=>tr.t>=k.t&&tr.t<k.t+ms);if(j<0)continue;const x=x0+j*cw+cw/2,win=tr.ret>0,col=win?'#4cc3a5':'#e06c84';
+      const yy=tr.d>0?y(C[j].l)+26:y(C[j].h)-26;g.fillStyle=col;g.beginPath();if(tr.d>0){g.moveTo(x,yy-8);g.lineTo(x-7,yy+5);g.lineTo(x+7,yy+5)}else{g.moveTo(x,yy+8);g.lineTo(x-7,yy-5);g.lineTo(x+7,yy-5)}g.fill();
+      g.font='800 9px Inter';g.fillText((tr.d>0?'L':'S')+(win?'○':'×'),x-9,tr.d>0?yy+16:yy-9);marks.push({x,y:yy,a:{t:tr.t,dir:tr.d,level:0,score:0,items:[],eng:tr}})}
+    const st=P.stat;g.fillStyle='rgba(10,11,14,.75)';g.fillRect(8,92,210,16);g.fillStyle='#d7d9de';g.font='700 10px Inter';g.fillText(`過去の判断 ${st.n}回 ${st.w}勝 合計${(st.sum>=0?'+':'')+(st.sum*100).toFixed(1)}%（手数料込）`,12,104)}
   geo={marks}}
+const PC={};function pastCalls(c){if(!c||!window.ENG)return null;const X=PC[c]||(PC[c]={});
+  if(!X.busy&&(!X.at||Date.now()-X.at>3e5)){X.busy=true;(async()=>{try{const K=await rows(c,'5m',3000);X.res=ENG.backtest(K,{})}catch(e){}finally{X.at=Date.now();X.busy=false;drawChart()}})()}return X.res||null}
 /* tap / hover on a marker shows its breakdown */
 function pick(ev){if(!geo)return;const cv=$('cv'),r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;let best=null,bd=18;for(const m of geo.marks){const d=Math.hypot(m.x-x,m.y-y);if(d<bd){bd=d;best=m}}
   if(best){S.rvTip={t:best.a.t,dir:best.a.dir,at:Date.now()};drawChart();return true}return false}
@@ -197,7 +205,7 @@ async function engTick(){if(engBusy)return;engBusy=true;try{const cs=new Set(all
 setTimeout(engTick,2000);setInterval(engTick,15000);
 /* the five techniques: which ones are lit on the last closed 5m bar (in the direction of the big trend) */
 function famHTML(c){const E=window.ENGNOW&&ENGNOW[c];if(!E||!E.d||!E.d.bias)return '';const f=E.d.fam||{},b=E.d.bias>0;
-  return `<div class="famrow"><span class="k">${b?'買い':'売り'}の技法（5分足・確定足）</span>${ENG.FAMS.map(k=>`<span class="fam ${f[k]?'on':''}" title="${esc((f[k]||[]).join('・'))}">${f[k]?'✓':'·'} ${k}</span>`).join('')}<span class="k">${E.d.nf||0}/5 ・ 2つ以上で入る</span></div>`}
+  return `<div class="famrow"><span class="k">${b?'買い':'売り'}の技法（5分足・確定足）</span>${ENG.FAMS.map(k=>`<span class="fam ${f[k]?'on':''}" title="${esc((f[k]||[]).join('・'))}">${f[k]?'✓':'·'} ${k}</span>`).join('')}<span class="k">直近3本で ${E.d.nf||0}/5 ・ ${E.d.need||2}つ以上で入る${(E.d.need||2)>2?'（1時間足が逆なので多め）':''}</span></div>`}
 /* track record: every call this engine made, and whether stop or target came first */
 const TRK=()=>{try{return JSON.parse(store.get('lq_track')||'[]')}catch(e){return []}};
 function trackUpdate(c,E){const L=TRK();const d=E.d,st=d&&d.state;let changed=false;

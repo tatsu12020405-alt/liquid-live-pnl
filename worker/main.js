@@ -59,9 +59,9 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
     /* the same engine as the site: one decision, no flip-flopping */
     const est=state.eng[coin]||{},before=est.call||0,r=ENG.decide(T,est);state.eng[coin]=est;if(JSON.stringify(est)!==JSON.stringify(state.engPrev&&state.engPrev[coin]))state.dirty=true;
     /* entry calls only if the engine passed the real-data check (or with a clear 未検証 label if it was never checked) */
-    if(S.wantEntry!==false&&S.engPass!==false&&r.call&&r.call!==before)out.push({key:`call:${coin}:${est.since}`,title:`${r.call>0?'▶ LONG':'▶ SHORT'}：${nm(coin)}${S.engPass?'':'（未検証）'}`,
+    if(S.wantEntry!==false&&r.call&&r.call!==before)out.push({key:`call:${coin}:${est.since}`,title:`${r.call>0?'▶ LONG':'▶ SHORT'}：${nm(coin)}${S.engPass===true?'':S.engPass===false?'（⚠検証では負け・小さめに）':'（未検証）'}`,
       body:`${r.why} ・ 入る ${fmt(r.entry)} ・ 損切り ${fmt(r.sl)} ・ 利確 ${fmt(r.tp)} ・ 入り方：${r.how==='market'?'成行でOK':'指値で '+fmt(r.limit)+' 付近まで待つ'}`,tag:'call-'+coin});
-    if(S.wantEntry!==false&&S.engPass!==false&&!r.call&&before)out.push({key:`end:${coin}:${est.lastT}`,title:`■ 見送りに戻った：${nm(coin)}`,body:`${est.endWhy||''}。新しく入るのは${ENG.DEF.cooldownMin}分待つ（持ってるポジションは下の判断に従う）`,tag:'call-'+coin});
+    if(S.wantEntry!==false&&!r.call&&before)out.push({key:`end:${coin}:${est.lastT}`,title:`■ 見送りに戻った：${nm(coin)}`,body:`${est.endWhy||''}。新しく入るのは${ENG.DEF.cooldownMin}分待つ（持ってるポジションは下の判断に従う）`,tag:'call-'+coin});
     /* reversal score: reference only, and only if the user asked for it */
     if((S.minLevel||2)<=3){const I=RV.prep(T['5m'],S.cfg||{}),N=T['5m'].c.length,t=T['5m'].t[N-1];for(const d of [1,-1]){const s=RV.scoreBar(I,N-1,d),lv=RV.level(s.score,I.C);
       if(lv>=(S.minLevel||2)&&lv>=3)out.push({key:`rv:${coin}:${t}:${d}`,title:`🔴 参考：${nm(coin)} 5分足で${d>0?'上方向':'下方向'}の反転の合図`,body:`${s.score.toFixed(1)}点 ・ ${s.items.map(x=>x.label).slice(0,4).join('・')}（これだけでは逃げない）`,tag:'rv-'+coin})}}
