@@ -504,6 +504,12 @@ body.full .tabbar{opacity:.92}
 .rvrun{margin-top:8px;padding:12px 14px;border-radius:14px;font:900 20px Inter;line-height:1.3}
 .rvrun.l3{background:#ef5a6f;color:#fff;animation:rvblink 1s steps(2,end) infinite}.rvrun.l2{background:rgba(240,150,74,.2);color:#f6b27a;border:1px solid rgba(240,150,74,.6);font-size:17px}
 .rvrun small{display:block;font:700 12.5px Inter;margin-top:4px;opacity:.95}
+
+.labctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.labctl input,.labctl select{font:700 13px Inter;padding:8px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--ink)}.labctl input{width:80px}
+.labhead{margin-top:10px;padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.1)}.labhead.ok{background:rgba(76,195,165,.1);border-color:rgba(76,195,165,.45)}.labhead.ng{background:rgba(255,255,255,.04)}
+.labhead .k{font:700 12px Inter;color:var(--mute)}.labhead .v{font:800 17px Inter;margin-top:3px;line-height:1.35}.labhead .w{font:600 12.5px Inter;margin-top:4px;color:#c9ccd2;line-height:1.45}.labhead .n{font:600 11.5px Inter;color:var(--mute);margin-top:4px}
+.labt{display:grid;grid-template-columns:1.8fr .5fr 1fr 1.2fr .8fr;margin-top:8px;font:600 11.5px Inter}.labt>span{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.07);line-height:1.35}.labt .th{font-weight:800;color:#b9bdc4}
+.labt small{display:block;color:var(--mute);font-size:10px;font-weight:600}.labt .pk{color:#f1d58a}
 </style>
 </head>
 <body>
@@ -558,6 +564,7 @@ body.full .tabbar{opacity:.92}
     <div class="hd"><h2>MACD交差</h2><span class="r"><i></i><span id="wlst">5分足</span><button type="button" class="wled" id="wled" aria-label="監視する銘柄を編集">編集</button></span></div>
     <div id="wl"></div>
   </section>
+  <section class="card labc tb-ana"><div class="hd"><h2>技法ラボ（どの技法が一番勝てるか）</h2></div><div id="labb"><div class="dim">読み込み中…</div></div></section>
   <section class="card expc tb-ana">
     <div class="hd"><h2>今日の取引を分析</h2></div>
     <button type="button" class="expb" id="expb">今日の取引をコピー</button>
@@ -974,7 +981,10 @@ const crTxt=(ci,short)=>{if(!ci)return {a:'—',b:'',k:''};const L=ci.last;
   const b=ci.next?`${ci.next.up?'▲GC':'▼DC'}まで約${ci.next.mins}分`:(ci.state>0?'上向き継続':'下向き継続');
   return {a,b,k:L&&L.ago<=(short?2:6)?(L.up?'up':'dn'):ci.next&&ci.next.mins<=(short?3:10)?'soon':''}};
 /* 今入るなら: strong reversal signal first; otherwise only when the 5m trend (20MA vs 50MA), 5m MACD and 1m MACD all point the same way */
-function entryCall(c){const st=mxState(c),X=MX[c];if(!st||!st['5m']||!X||!X['5m'])return null;const cl=X['5m'].c,n=cl.length;if(n<60)return null;
+function entryCall(c){const LL=window.LABLIVE&&LABLIVE[c];
+  if(LL&&LL.none)return {d:0,why:'技法ラボ：手数料込みで勝てる技法がなかった → 入らない'};
+  if(LL&&LL.A)return LL.sig?{d:LL.sig,why:'採用ルールの合図：'+LL.name}:{d:0,why:'採用ルール（'+LL.name+'）の合図待ち'};
+  const st=mxState(c),X=MX[c];if(!st||!st['5m']||!X||!X['5m'])return null;const cl=X['5m'].c,n=cl.length;if(n<60)return null;
   const ma=k=>{let s=0;for(let i=n-k;i<n;i++)s+=cl[i];return s/k},tr=ma(20)>ma(50)?1:-1,m5=st['5m'].state,m1=st['1m']?st['1m'].state:0,R=window.RVUI&&RVUI.NOW[c];
   if(R&&R.up&&R.dn){if(R.up.level>=2&&R.up.score>R.dn.score)return {d:1,why:'上方向の反転の合図が強い（'+R.up.score.toFixed(1)+'点）'};
     if(R.dn.level>=2&&R.dn.score>R.up.score)return {d:-1,why:'下方向の反転の合図が強い（'+R.dn.score.toFixed(1)+'点）'}}
@@ -1464,6 +1474,7 @@ window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entr
 })();
 </script>
 <script src="rv/reversal.js"></script>
+<script src="rv/lab.js"></script>
 <script src="rv/ui.js"></script>
 </body>
 </html>

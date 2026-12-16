@@ -63,6 +63,7 @@ function render(){const el=$('rvc');if(!el)return;const U=ucfg(),P=allPos();let 
     const prot=opp&&opp.level>=1&&p.upnl>0?`<div class="rvprot">利益を守るか検討（含み益 +$${p.upnl.toFixed(2)}）</div>`:'';
     h+=`<div class="rvp"><div class="rvp1"><b class="${L?'up':'dn'}">${name}</b> ${esc(cname(p.coin))} ${p.lev?p.lev+'x':''} <span class="dim">建値 ${px(p.entry)} · ${esc(p.src)}</span></div>
       <div class="rvp2"><span class="${p.sl?'':'rvnosl'}">${p.sl?'SL '+px(p.sl):'SLなし'}</span>
+      ${p.labLine?`<span style="color:#f1d58a">逃げるライン ${px(p.labLine)}</span>`:''}
       <span class="${liqD!=null&&liqD<1?'rvliq':''}">清算まで ${liqD==null?'—':liqD.toFixed(2)+'%'}</span>
       <span class="${p.upnl>=0?'up':'dn'}">${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)}</span></div>${warn}${prot}</div>`}
   if(!P.length)h+='<div class="dim" style="padding:4px 0">建玉なし（口座のポジションを自動で読む。⚙から手入力もできる）</div>';
@@ -76,6 +77,8 @@ function render(){const el=$('rvc');if(!el)return;const U=ucfg(),P=allPos();let 
 function escapeCall(p,opp,liqD){const why=[];let lv=0;const roe=p.margin?p.upnl/p.margin:null;let mx=null;try{mx=mxState(p.coin)}catch(e){}
   const m1=mx&&mx['1m']?mx['1m'].state:0,m5=mx&&mx['5m']?mx['5m'].state:0,macdAgainst=m1===-p.side&&m5===-p.side;
   if(liqD!=null&&liqD<1){lv=3;why.push('強制決済まで1%未満')}
+  {const LL=window.LABLIVE&&LABLIVE[p.coin],m=+S.mids[p.coin];if(LL&&LL.A&&LL.K&&m){const line=LAB.exitLine(LL.K,LL.A.exit,p.side,p.entry);p.labLine=line;
+    if(p.side>0?m<line:m>line){lv=3;why.push('採用ルールの逃げるライン '+px(line)+' を越えた')}}}
   if(roe!=null&&roe<=-.5){lv=3;why.push('証拠金の'+Math.round(-roe*100)+'%を失ってる')}
   if(opp&&opp.level>=3&&macdAgainst){lv=3;why.push('逆向きの反転が赤（'+opp.score.toFixed(1)+'点）＋MACD 1分・5分とも逆')}
   if(p.sl&&(p.side>0?(+S.mids[p.coin]<p.sl):(+S.mids[p.coin]>p.sl))){lv=3;why.push('損切りの値段を越えたのに残ってる')}
@@ -191,4 +194,54 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   else if(act==='csvlog'){const L=logs().slice().reverse(),q=s=>'"'+String(s).replace(/"/g,'""')+'"';download('reversal_alert_log.csv',['時刻(JST),銘柄,足,方向,価格,スコア,上位足一致,レベル,内訳'].concat(L.map(e=>[new Date(e.t+9*36e5).toISOString().slice(0,19).replace('T',' '),e.coin,e.iv,e.dir>0?'上方向反転':'下方向反転',e.px,e.score,e.htf?'あり':'',LV[e.level],q(e.items.join(' / '))].join(','))).join('\n'))}
 });
 window.RVUI={draw,render,tick,NOW};
+})();
+/* ---------- 技法ラボ: compare every technique on real data, adopt the winner (if any), and use it live ---------- */
+(function(){
+const {S,$,info,store,esc,cname,px}=window.LQ;if(!window.LAB)return;
+const MSL={'5m':3e5,'15m':9e5,'1h':36e5};
+const key=c=>'lq_lab_'+c,load=c=>{try{return JSON.parse(store.get(key(c))||'null')}catch(e){return null}};
+async function hl(coin,iv,n){const ms=MSL[iv],now=Date.now(),r=await info({type:'candleSnapshot',req:{coin,interval:iv,startTime:now-n*ms,endTime:now}});return r.filter(k=>k.t+ms<=now).map(k=>[k.t,+k.o,+k.h,+k.l,+k.c,+k.v])}
+async function bin(coin,iv,pages){if(!/^[A-Z0-9]{2,10}$/.test(coin))return null;const ms=MSL[iv],now=Date.now(),B=1000,st0=now-pages*B*ms;let out=[];
+  for(let k=0;k<pages;k+=5){const part=await Promise.all([0,1,2,3,4].filter(d=>k+d<pages).map(d=>fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${coin}USDT&interval=${iv}&limit=${B}&startTime=${st0+(k+d)*B*ms}`).then(r=>r.ok?r.json():[]).catch(()=>[])));
+    for(const x of part)out=out.concat(x);if(!out.length)return null}
+  const seen=new Set();const rows=out.filter(r=>r[0]+ms<=now&&!seen.has(r[0])&&seen.add(r[0])).sort((a,b)=>a[0]-b[0]).map(r=>[r[0],+r[1],+r[2],+r[3],+r[4],+r[5]]);return rows.length>3000?rows:null}
+const toK=rows=>{const N=rows.length,K={t:new Float64Array(N),o:new Float64Array(N),h:new Float64Array(N),l:new Float64Array(N),c:new Float64Array(N),v:new Float64Array(N)};rows.forEach((r,i)=>{K.t[i]=r[0];K.o[i]=r[1];K.h[i]=r[2];K.l[i]=r[3];K.c[i]=r[4];K.v[i]=r[5]});return K};
+const pct=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%',day=t=>{const d=new Date(t+9*36e5);return `${d.getUTCFullYear()}/${d.getUTCMonth()+1}/${d.getUTCDate()}`};
+let running=false;
+async function run(coin){if(running)return;running=true;const st=$('labst');const say=t=>{if(st)st.textContent=t};const fee=+(store.get('lq_lab_fee')||'.0021');
+  try{const series={},src={};
+    say('5分足を読み込み中…');series['5m']=toK(await hl(coin,'5m',5000));src['5m']='Hyperliquid';
+    say('15分足（約200日）を読み込み中…');let r=await bin(coin,'15m',20);if(r){series['15m']=toK(r);src['15m']='Binance'}else{series['15m']=toK(await hl(coin,'15m',5000));src['15m']='Hyperliquid'}
+    say('1時間足（約2年）を読み込み中…');r=await bin(coin,'1h',18);if(r){series['1h']=toK(r);src['1h']='Binance'}else{series['1h']=toK(await hl(coin,'1h',5000));src['1h']='Hyperliquid'}
+    say('8技法×4つの逃げ方×3つの時間足を計算中…');await new Promise(r=>setTimeout(r,30));
+    const R=LAB.evaluateAll(series,{fee});
+    const rows=[];for(const tf in R.res)for(const x of R.res[tf].rows)rows.push({tf,entry:x.entry,exit:x.exit,sel:x.sel,val:x.val,last:x.last,pick:R.best&&R.best.tf===tf&&R.best.row===x});
+    const meta={};for(const tf in series){const K=series[tf];meta[tf]={bars:K.c.length,from:K.t[0],to:K.t[K.c.length-1],split:R.res[tf].splitT,src:src[tf]}}
+    const out={at:Date.now(),coin,fee,adopted:R.adopted,best:R.best?{tf:R.best.tf,entry:R.best.row.entry,exit:R.best.row.exit,val:R.best.row.val,sel:R.best.row.sel,last:R.best.row.last}:null,
+      rows:rows.sort((a,b)=>b.val.sum-a.val.sum).slice(0,40),meta};
+    store.set(key(coin),JSON.stringify(out));say('');render();live(true)}
+  catch(e){say('失敗：'+e.message)}finally{running=false}}
+function render(){const el=$('labb');if(!el)return;const coin=store.get('lq_lab_coin')||'BTC',L=load(coin),fee=store.get('lq_lab_fee')||'.0021';let h='';
+  h+=`<div class="labctl"><input id="labcoin" value="${esc(coin)}" aria-label="銘柄"><select id="labfee" aria-label="手数料"><option value=".0021" ${fee==='.0021'?'selected':''}>成行（往復0.21%）</option><option value=".0015" ${fee==='.0015'?'selected':''}>指値（往復0.15%）</option></select><button type="button" class="rvbtn pri" id="labrun">学習して比べる</button></div><div class="dim" id="labst"></div>`;
+  if(!L){h+='<div class="dim">まだ実行してない。押すと本物のデータ（5分足17日・15分足約200日・1時間足約2年）で、全部の組み合わせを比べるよ。</div>';el.innerHTML=h;return}
+  const A=L.adopted,B=L.best,nm=r=>`${LAB.ENTRIES[r.entry]}＋${LAB.EXITS[r.exit]}（${r.tf}足）`;
+  if(A)h+=`<div class="labhead ok"><div class="k">採用中のルール</div><div class="v">${esc(nm(A))}</div><div class="w">見てない期間：${A.val.n}回・勝率${Math.round(A.val.win*100)}%・合計${pct(A.val.sum)}・PF${A.val.pf.toFixed(2)} ／ 直近24時間：${A.last.n}回 ${pct(A.last.sum)}</div><div class="n">「今入るなら」と「逃げるライン」はこのルールで出してる（${esc(L.coin)}）</div></div>`;
+  else h+=`<div class="labhead ng"><div class="k">採用なし</div><div class="v">${B&&B.val.sum>0?'プラスはあったけど、偶然と区別できなかった':'手数料込みで勝てる技法がなかった'}</div><div class="w">${B?`一番よかった「${esc(nm(B))}」は、選ぶ時に見てない期間で ${pct(B.val.sum)}（${B.val.n}回・勝率${Math.round(B.val.win*100)}%）。${B.val.sum>0?'でも回数・安定性が合格ラインに届かない。':''}`:''}</div><div class="n">だから今は「入らない」が一番。${esc(L.coin)}の「今入るなら」は見送りになる。</div></div>`;
+  h+=`<div class="dim" style="margin-top:8px">${day(L.at)} ${new Date(L.at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})} に実行 ・ 手数料 往復${(L.fee*100).toFixed(2)}%込み ・ 前半で選んで後半（見てない期間）で確認</div>
+   <div class="labt"><span class="th">技法＋逃げ方</span><span class="th">足</span><span class="th">選んだ期間</span><span class="th">見てない期間</span><span class="th">直近24h</span>
+   ${L.rows.slice(0,12).map(r=>`<span class="${r.pick?'pk':''}">${r.pick?'★ ':''}${esc(LAB.ENTRIES[r.entry])}<small>${esc(LAB.EXITS[r.exit])}</small></span><span>${r.tf}</span><span class="${r.sel.sum>=0?'up':'dn'}">${pct(r.sel.sum)}<small>${r.sel.n}回</small></span><span class="${r.val.sum>=0?'up':'dn'}">${pct(r.val.sum)}<small>${r.val.n}回 勝率${Math.round(r.val.win*100)}%</small></span><span class="${r.last.sum>=0?'up':'dn'}">${r.last.n?pct(r.last.sum):'—'}</span>`).join('')}</div>
+   <div class="dim" style="margin-top:6px">★＝選んだ期間で一番だった組み合わせ。表は見てない期間の成績順（上位12）。データ：${Object.entries(L.meta).map(([tf,m])=>`${tf} ${m.src} ${day(m.from)}〜`).join(' / ')}</div>`;
+  el.innerHTML=h}
+document.addEventListener('click',e=>{if(e.target.id==='labrun'){const c=($('labcoin').value||'BTC').trim().toUpperCase();store.set('lq_lab_coin',c);store.set('lq_lab_fee',$('labfee').value);run(c)}});
+/* live: the adopted rule's signal and exit line, refreshed every minute */
+window.LABLIVE={};
+async function live(force){for(const c of new Set([store.get('lq_lab_coin')||'BTC'])){const L=load(c);if(!L){delete LABLIVE[c];continue}
+  if(!L.adopted){LABLIVE[c]={none:true,best:L.best};continue}
+  const A=L.adopted,X=LABLIVE[c];if(!force&&X&&X.at&&Date.now()-X.at<6e4)continue;
+  try{const K=toK(await hl(c,A.tf,600)),s=LAB.liveSignal(K,A.entry);LABLIVE[c]={at:Date.now(),A,sig:s.dir,K,
+    name:`${LAB.ENTRIES[A.entry]}（${A.tf}足）`,exitName:LAB.EXITS[A.exit]}}catch(e){}}}
+setTimeout(()=>{render();live(true)},3000);setInterval(()=>{live(false)},6e4);
+/* run automatically once a day */
+setTimeout(()=>{const c=store.get('lq_lab_coin')||'BTC',L=load(c);if(!L||Date.now()-L.at>864e5)run(c)},25000);
+window.LABUI={run,render,live};
 })();
