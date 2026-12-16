@@ -44,7 +44,7 @@ async function tick(){if(busy||!S.state)return;busy=true;const C=cfg(),U=ucfg(),
       NOW[coin]={up:pick(1),dn:pick(-1),iv,t:K.t[N-1]};
       for(const a of res){if(!a.level)continue;const e={k:coin+'|'+iv+'|'+a.t+'|'+a.dir,t:a.t,coin,iv,dir:a.dir,px:a.px,score:+a.score.toFixed(2),level:a.level,htf:a.htf,items:a.items.map(x=>x.label+'+'+x.pts)};
         if(pushLog(e)&&Date.now()-(a.t+ms)<3*ms){const pos=allPos().find(p=>p.coin===coin),against=pos&&pos.side===-a.dir;
-          const msg=`${cname(coin)} ${iv}：${a.dir>0?'上方向':'下方向'}の${LVT[a.level]}（${e.score}点）`+(against?` ・${pos.side>0?'ロング':'ショート'}に危険`:'');
+          const msg=`${cname(coin)} ${iv}：${a.dir>0?'上方向':'下方向'}の${LVT[a.level]}（${e.score}点）`+(against?` ・あなたの${cname(coin)}${pos.side>0?'ロング':'ショート'}（建値${px(pos.entry)}）に危険`:'');
           if(a.level>=2||against)beep(Math.max(a.level,against?3:0));if(a.level>=3||(against&&a.level>=2))notifyOS('反転アラート',msg);S.rvFlash={msg,lv:against?3:a.level,at:Date.now()}}}}
   }catch(e){S.rvErr=e.message}finally{busy=false;render()}}
 setTimeout(tick,4000);setInterval(tick,15000);
@@ -55,17 +55,25 @@ function render(){const el=$('rvc');if(!el)return;const U=ucfg(),P=allPos();let 
   const fl=S.rvFlash&&Date.now()-S.rvFlash.at<5*6e4?S.rvFlash:null;
   if(fl)h+=`<div class="rvflash l${fl.lv}">${esc(fl.msg)}</div>`;
   {const c=S.view||(WL()[0])||'BTC',e=entryCall&&entryCall(c);if(e)h=`<div class="rvent"><div class="k">${esc(cname(c))}：今入るなら</div><div class="v ${e.d>0?'L':e.d<0?'S':'N'}">${e.d>0?'▶ LONG（買い）':e.d<0?'▶ SHORT（売り）':'■ 見送り'}</div><div class="w">${esc(e.why)}</div><div class="n">5分足の流れ・MACD（1分/5分）・反転アラートから出した目安。当たるかはまだ検証前</div></div>`+h}
-  for(const p of P){const n=NOW[p.coin],opp=n?(p.side>0?n.dn:n.up):null,mid=+S.mids[p.coin]||p.entry,L=p.side>0,name=L?'ロング':'ショート';
+  const SUM=[];
+  for(const p of P){const n=NOW[p.coin],opp=n?(p.side>0?n.dn:n.up):null,mid=+S.mids[p.coin]||p.entry,L=p.side>0,name=`${cname(p.coin)}の${L?'ロング':'ショート'}（建値${px(p.entry)}）`;
     const liqD=p.liq?Math.abs(mid-p.liq)/mid*100:null;
-    let warn='';if(opp&&opp.level>=2)warn=`<div class="rvbig l${opp.level}">⚠ ${name}に危険：反転の可能性（${opp.score.toFixed(1)}点・${LV[opp.level]}）</div>`;
-    else if(opp&&opp.level===1)warn=`<div class="rvmid">△ ${name}と逆向きの反転の兆し（${opp.score.toFixed(1)}点）</div>`;
-    const run=escapeCall(p,opp,liqD);if(run){warn=`<div class="rvrun l${run.lv}">${run.profit?(run.lv>=3?'⚡ 今すぐ成行で利確（逃げる）':'△ 利益を守る準備（一部利確／損切りを建値より有利に）'):(run.lv>=3?'⚡ 今すぐ成行で逃げる合図':'△ 逃げる準備（損切りを近づける／一部決済）')}<small>${esc(run.why.join('・'))}</small></div>`+warn;alertRun(p,run)}
-    const prot=opp&&opp.level>=1&&p.upnl>0?`<div class="rvprot">利益を守るか検討（含み益 +$${p.upnl.toFixed(2)}）</div>`:'';
-    h+=`<div class="rvp"><div class="rvp1"><b class="${L?'up':'dn'}">${name}</b> ${esc(cname(p.coin))} ${p.lev?p.lev+'x':''} <span class="dim">建値 ${px(p.entry)} · ${esc(p.src)}</span></div>
+    let warn='';if(opp&&opp.level>=2)warn=`<div class="rvbig l${opp.level}">⚠ ${esc(name)}に危険：${L?'下がる':'上がる'}反転の可能性（${opp.score.toFixed(1)}点・${LV[opp.level]}）</div>`;
+    else if(opp&&opp.level===1)warn=`<div class="rvmid">△ ${esc(name)}：${L?'下がる':'上がる'}反転の兆し（${opp.score.toFixed(1)}点）</div>`;
+    const run=escapeCall(p,opp,liqD);if(run){warn=`<div class="rvrun l${run.lv}"><span class="rvwho">${esc(name)}</span>${run.profit?(run.lv>=3?'⚡ 今すぐ成行で利確（逃げる）':'△ 利益を守る準備（一部利確／損切りを建値より有利に）'):(run.lv>=3?'⚡ 今すぐ成行で逃げる合図':'△ 逃げる準備（損切りを近づける／一部決済）')}<small>${esc(run.why.join('・'))}</small></div>`+warn;alertRun(p,run)}
+    const prot=opp&&opp.level>=1&&p.upnl>0?`<div class="rvprot">${esc(name)}：利益を守るか検討（含み益 +$${p.upnl.toFixed(2)}）</div>`:'';
+    /* one line per position for the always-visible summary */
+    {const lv=run?run.lv+1:opp&&opp.level>=2?3:opp&&opp.level===1?1:(!p.sl?1:0);
+     const what=run?(run.profit?(run.lv>=3?'今すぐ成行で利確':'利益を守る準備'):(run.lv>=3?'今すぐ成行で逃げる':'逃げる準備'))+'：'+run.why[0]:opp&&opp.level>=1?`${L?'下がる':'上がる'}反転の${opp.level>=2?'可能性':'兆し'}（${opp.score.toFixed(1)}点）`:(!p.sl?'損切り（SL）が置かれていない':'問題なし');
+     SUM.push({lv:Math.min(lv,4),coin:p.coin,side:p.side,entry:p.entry,what,upnl:p.upnl})}
+    h+=`<div class="rvp"><div class="rvp1"><b class="${L?'up':'dn'}">${L?'ロング':'ショート'}</b> ${esc(cname(p.coin))} ${p.lev?p.lev+'x':''} <span class="dim">建値 ${px(p.entry)} · ${esc(p.src)}</span></div>
       <div class="rvp2"><span class="${p.sl?'':'rvnosl'}">${p.sl?'SL '+px(p.sl):'SLなし'}</span>
       ${p.labLine?`<span style="color:#f1d58a">逃げるライン ${px(p.labLine)}</span>`:''}
       <span class="${liqD!=null&&liqD<1?'rvliq':''}">清算まで ${liqD==null?'—':liqD.toFixed(2)+'%'}</span>
       <span class="${p.upnl>=0?'up':'dn'}">${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)}</span></div>${warn}${prot}</div>`}
+  if(SUM.length){SUM.sort((a,b)=>b.lv-a.lv);const ico=['🟢','🟡','🟡','🟠','🔴'];
+    h=`<div class="rvsum"><div class="k">今の危険（ポジションごと）</div>${SUM.map(x=>`<div class="rvsr l${x.lv}"><span>${ico[x.lv]}</span><b>${esc(cname(x.coin))} ${x.side>0?'ロング':'ショート'}</b><small>建値${px(x.entry)}</small><em>${esc(x.what)}</em></div>`).join('')}</div>`+h}
+  S.rvSum=SUM;
   if(!P.length)h+='<div class="dim" style="padding:4px 0">建玉なし（口座のポジションを自動で読む。⚙から手入力もできる）</div>';
   const v=S.view&&NOW[S.view];if(v)h+=`<div class="rvms"><div class="dim">${esc(cname(S.view))} ${esc(v.iv)} の今のスコア（確定足）</div>${meter(v.up,'↑上方向')}${meter(v.dn,'↓下方向')}</div>`;
   const L=logs().slice(0,8);h+=`<details class="rvhist"><summary>アラート履歴（${logs().length}件）</summary>${L.map(e=>`<div class="rvh"><b style="color:${LVC[e.level]}">${LV[e.level]}</b> ${jst(e.t)} ${esc(cname(e.coin))} ${e.iv} ${e.dir>0?'↑':'↓'} ${px(e.px)} <b>${e.score}点</b>${e.htf?' ×上位足':''}<div class="dim">${esc(e.items.join(' / '))}</div></div>`).join('')||'<div class="dim">まだなし</div>'}
@@ -103,7 +111,12 @@ function escapeCall(p,opp,liqD){const why=[];let lv=0;const roe=p.margin?p.upnl/
 const RUNSEEN={},PEAK=(()=>{try{return JSON.parse(store.get('lq_rv_peak')||'{}')}catch(e){return {}}})();
 setInterval(()=>{const keep={};for(const p of allPos()){const k=p.coin+'|'+p.side;if(PEAK[k])keep[k]=PEAK[k]}store.set('lq_rv_peak',JSON.stringify(keep))},5000);
 function alertRun(p,run){const k=p.coin+'|'+p.side+'|'+run.lv+'|'+(run.profit?1:0);if(RUNSEEN[k]&&Date.now()-RUNSEEN[k]<10*6e4)return;RUNSEEN[k]=Date.now();
-  const msg=`${cname(p.coin)}の${p.side>0?'ロング':'ショート'}：${run.profit?(run.lv>=3?'成行で利確の合図':'利益を守る準備'):(run.lv>=3?'成行で逃げる合図':'逃げる準備')}（${run.why[0]}）`;S.rvFlash={msg,lv:run.lv,at:Date.now()};beep(run.lv);if(run.lv>=3)notifyOS('⚡ 逃げる合図',msg)}
+  const msg=`${cname(p.coin)}の${p.side>0?'ロング':'ショート'}（建値${px(p.entry)}）：${run.profit?(run.lv>=3?'成行で利確の合図':'利益を守る準備'):(run.lv>=3?'成行で逃げる合図':'逃げる準備')}（${run.why[0]}）`;S.rvFlash={msg,lv:run.lv,at:Date.now()};beep(run.lv);if(run.lv>=3)notifyOS('⚡ 逃げる合図',msg)}
+function rvBar(){let b=$('rvbar');if(!b){b=document.createElement('button');b.type='button';b.id='rvbar';b.className='rvbar';document.body.appendChild(b);b.addEventListener('click',()=>{if(window.setTab)window.setTab('alert')})}
+  const L=(S.rvSum||[]).filter(x=>x.lv>=2);if(!L.length||(document.body.dataset.tab==='alert')){b.classList.remove('on');return}
+  const w=L[0],ico=['','','🟡','🟠','🔴'][w.lv];const t=`${ico} ${cname(w.coin)} ${w.side>0?'ロング':'ショート'}（建値${px(w.entry)}）：${w.what}${L.length>1?`　ほか${L.length-1}件`:''}`;
+  if(b.textContent!==t)b.textContent=t;b.className='rvbar on l'+w.lv}
+setInterval(rvBar,1000);
 const jst=t=>{const d=new Date(t+9*36e5);return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`};
 setInterval(render,2000);
 /* ---------- chart overlay: pivots, 20/50MA, markers, meter, tap for details ---------- */

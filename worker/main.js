@@ -73,7 +73,7 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
     /* reversal alerts (orange or red, or anything against a position) */
     for(const d of [1,-1]){const s=sc[d];if(!s.level)continue;const p=pos.find(q=>q.coin===coin&&q.side===-d);
       if(s.level>=(S.minLevel||2)||p)out.push({key:`rv:${coin}:${t}:${d}`,title:`${['','🟡','🟠','🔴'][s.level]} ${nm(coin)} ${iv}：${d>0?'上方向':'下方向'}の${LVW[s.level]}`,
-        body:(p?`あなたの${p.side>0?'ロング':'ショート'}と逆向き！ `:'')+`${s.score.toFixed(1)}点 ・ `+s.items.map(x=>x.label).slice(0,4).join('・'),tag:'rv-'+coin})}
+        body:(p?`あなたの${nm(coin)}${p.side>0?'ロング':'ショート'}（建値${fmt(p.entry)}）と逆向き！ `:'')+`${s.score.toFixed(1)}点 ・ `+s.items.map(x=>x.label).slice(0,4).join('・'),tag:'rv-'+coin})}
     /* escape calls for positions (loss and profit) */
     for(const p of pos.filter(q=>q.coin===coin)){const opp=sc[-p.side],roe=p.margin?p.upnl/p.margin:null,liqD=p.liq?Math.abs(mid-p.liq)/mid*100:null,why2=[];let lv=0;
       const pk=state.peak[coin+'|'+p.side]||0;if(p.upnl>pk*1.1+0.01){state.peak[coin+'|'+p.side]=p.upnl;state.dirty=true}
@@ -86,7 +86,7 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
       if(!lv){if(opp.level>=2)why2.push(`逆向きの反転が${['','黄','オレンジ','赤'][opp.level]}`);if(call===-p.side)why2.push('今入るなら逆向き');if(roe!=null&&roe<=-.3)why2.push(`証拠金の${Math.round(-roe*100)}%を失ってる`);
         if(p.upnl>0&&peak>=2*fee&&gave>=.3)why2.push(`含み益が最高から${Math.round(gave*100)}%減った`);if(p.upnl>0&&against)why2.push('MACD 1分・5分とも逆');if(why2.length)lv=2}
       if(lv){const profit=p.upnl>0,side=p.side>0?'ロング':'ショート';
-        out.push({key:`esc:${coin}:${p.side}:${lv}:${profit?1:0}`,ttl:600,title:lv>=3?(profit?`⚡ 今すぐ成行で利確：${nm(coin)}の${side}`:`⚡ 今すぐ成行で逃げる：${nm(coin)}の${side}`):(profit?`△ 利益を守る準備：${nm(coin)}の${side}`:`△ 逃げる準備：${nm(coin)}の${side}`),
+        out.push({key:`esc:${coin}:${p.side}:${lv}:${profit?1:0}`,ttl:600,title:(lv>=3?(profit?'⚡ 今すぐ成行で利確':'⚡ 今すぐ成行で逃げる'):(profit?'△ 利益を守る準備':'△ 逃げる準備'))+`：${nm(coin)}の${side}（建値${fmt(p.entry)}）`,
           body:`${why2.join('・')} ・ 損益 ${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)} ・ ${fmt(mid)}`,tag:'esc-'+coin,urgent:lv>=3})}}}
   for(const k in state.peak){const [c,s]=k.split('|');if(!pos.some(p=>p.coin===c&&String(p.side)===s)){delete state.peak[k];state.dirty=true}}
   return out}
