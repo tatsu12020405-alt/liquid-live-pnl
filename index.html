@@ -7,6 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Liquid Bot Live</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: night-shift trading terminal, quiet and confident
@@ -510,6 +512,11 @@ body.full .tabbar{opacity:.92}
 .labhead .k{font:700 12px Inter;color:var(--mute)}.labhead .v{font:800 17px Inter;margin-top:3px;line-height:1.35}.labhead .w{font:600 12.5px Inter;margin-top:4px;color:#c9ccd2;line-height:1.45}.labhead .n{font:600 11.5px Inter;color:var(--mute);margin-top:4px}
 .labt{display:grid;grid-template-columns:1.8fr .5fr 1fr 1.2fr .8fr;margin-top:8px;font:600 11.5px Inter}.labt>span{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.07);line-height:1.35}.labt .th{font-weight:800;color:#b9bdc4}
 .labt small{display:block;color:var(--mute);font-size:10px;font-weight:600}.labt .pk{color:#f1d58a}
+
+.pushc ol{margin:6px 0 0 18px;padding:0;font:600 13px Inter;line-height:1.6}.pushc .st{margin-top:8px;font:700 13.5px Inter}.pushc .st.ok{color:#7fd8c0}.pushc .st.ng{color:#ee9aab}
+.pushc .row{display:flex;flex-wrap:wrap;gap:0}.pushc label{display:flex;align-items:center;gap:6px;font:600 13px Inter;margin-top:8px}
+.pushc input[type=checkbox]{width:20px!important;height:20px;flex:none;padding:0!important;box-shadow:none!important;accent-color:#4cc3a5}
+.pushc label{flex-wrap:nowrap}.pushc select{width:auto!important;flex:none;font:700 13px Inter;padding:6px 10px!important;border-radius:10px}
 </style>
 </head>
 <body>
@@ -564,6 +571,7 @@ body.full .tabbar{opacity:.92}
     <div class="hd"><h2>MACD交差</h2><span class="r"><i></i><span id="wlst">5分足</span><button type="button" class="wled" id="wled" aria-label="監視する銘柄を編集">編集</button></span></div>
     <div id="wl"></div>
   </section>
+  <section class="card pushc tb-ana"><div class="hd"><h2>スマホを閉じても通知</h2></div><div id="pushb"><div class="dim">読み込み中…</div></div></section>
   <section class="card labc tb-ana"><div class="hd"><h2>技法ラボ（どの技法が一番勝てるか）</h2></div><div id="labb"><div class="dim">読み込み中…</div></div></section>
   <section class="card expc tb-ana">
     <div class="hd"><h2>今日の取引を分析</h2></div>
@@ -1476,5 +1484,6 @@ window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entr
 <script src="rv/reversal.js"></script>
 <script src="rv/lab.js"></script>
 <script src="rv/ui.js"></script>
+<script src="push.js"></script>
 </body>
 </html>
