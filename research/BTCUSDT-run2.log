@@ -1,0 +1,23 @@
+[86s] BTCUSDT: 112 months
+[94s] 30分・手数料なし（素の予測力）: study-passed 108, adopted 5
+[94s]   PASS 買い：20MAから1ATR以上下に離れた＋直近30分で2ATR以上の急落 | study n12467 avg0.023% t4.0 | check n12912 win57% avg0.021% t3.2 years 9/10
+[94s]   PASS 買い：RSI30以下＋20MAから1ATR以上下に離れた | study n5297 avg0.042% t3.9 | check n5447 win58% avg0.035% t2.6 years 8/10
+[94s]   PASS 買い：RSI30以下＋20MAから1ATR以上下に離れた＋VWAP（4時間）から1ATR以上下 | study n5296 avg0.042% t3.9 | check n5447 win58% avg0.035% t2.6 years 8/10
+[94s]   PASS 買い：RSI30以下＋VWAP（4時間）から1ATR以上下 | study n5296 avg0.042% t3.9 | check n5447 win58% avg0.035% t2.6 years 8/10
+[94s]   fail 売り：20MAから1ATR以上上に離れた＋5分足の流れが下（20MA<50MA）＋高値の切り下げ（ダウ） | study n1360 avg0.051% t3.9 | check n1439 win54% avg0.007% t0.5 years 5/10
+[94s]   fail 買い：値幅が縮んでいた（エネルギー溜め）＋ボリンジャー下限の外＋直近30分で2ATR以上の急落 | study n347 avg0.077% t3.7 | check n334 win54% avg-0.053% t-1.3 years 4/10
+[101s] 30分・指値想定0.03%: study-passed 4, adopted 0
+[101s]   fail 買い：値幅が縮んでいた（エネルギー溜め）＋ボリンジャー下限の外＋直近30分で2ATR以上の急落 | study n347 avg0.047% t2.3 | check n334 win46% avg-0.083% t-2.0 years 3/10
+[101s]   fail 買い：5分足の流れが上（20MA>50MA）＋急増した出来高の次の足が小さい（吸収）＋ボリンジャー幅が最小圏から拡大 | study n40 avg0.119% t2.2 | check n45 win20% avg-0.066% t-0.7 years 3/10
+[101s]   fail 買い：RSI30以下＋15分足相当の流れが上＋安値の切り上げ（ダウ） | study n219 avg0.077% t2.2 | check n192 win58% avg0.048% t1.4 years 7/10
+[101s]   fail 買い：長い下ヒゲ（買い戻し）＋RSI30以下＋MACDヒストグラムが底打ち | study n362 avg0.079% t2.1 | check n363 win52% avg0.040% t0.6 years 5/10
+[109s] 2時間・成行0.21%: study-passed 0, adopted 0
+[115s] 4時間・成行0.21%: study-passed 0, adopted 0
+[121s] 1日・成行0.21%: study-passed 8, adopted 0
+[121s]   fail 買い：前の足の高値を終値で超えた＋RSI30以下＋15分足相当の流れが上 | study n59 avg0.905% t3.0 | check n58 win59% avg0.336% t0.9 years 8/10
+[121s]   fail 買い：3本連続の逆行足（売られすぎ）＋12本の高値ブレイク＋15分足相当の流れが上 | study n148 avg0.677% t2.5 | check n149 win49% avg-0.127% t-0.5 years 4/10
+[121s]   fail 買い：値幅が縮んでいた（エネルギー溜め）＋VWAP（4時間）から1ATR以上下＋急増した出来高の次の足が小さい（吸収） | study n44 avg1.042% t2.4 | check n49 win53% avg-0.538% t-0.7 years 4/9
+[121s]   fail 買い：出来高が平均の2倍＋前の足の高値を終値で超えた＋直近30分で2ATR以上の急落 | study n96 avg0.815% t2.4 | check n111 win41% avg-0.784% t-2.3 years 4/10
+[121s]   fail 買い：RSIが50を上抜け＋急増した出来高の次の足が小さい（吸収）＋安値の切り上げ（ダウ） | study n83 avg0.846% t2.3 | check n90 win50% avg-0.533% t-1.6 years 4/10
+[121s]   fail 買い：出来高が平均の2倍＋前の足の高値を終値で超えた＋20MAから1ATR以上下に離れた | study n187 avg0.443% t2.2 | check n236 win50% avg-0.209% t-0.9 years 6/10
+[121s] done
