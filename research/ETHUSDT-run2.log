@@ -1,0 +1,20 @@
+[59s] ETHUSDT: 112 months
+[67s] 30分・手数料なし（素の予測力）: study-passed 95, adopted 5
+[67s]   fail 売り：20MAから1ATR以上上に離れた＋ボリンジャー上限の外＋同じ値で2回止まった（二番天井） | study n69 avg0.206% t4.1 | check n85 win49% avg0.018% t0.2 years 5/10
+[67s]   fail 売り：ボリンジャー上限の外＋同じ値で2回止まった（二番天井） | study n80 avg0.174% t3.8 | check n94 win48% avg-0.003% t-0.0 years 5/10
+[67s]   PASS 買い：出来高が平均の2倍＋12本の高値ブレイク＋終値が足の上側1/4 | study n4354 avg0.046% t3.8 | check n4469 win46% avg0.041% t3.4 years 7/10
+[67s]   PASS 買い：出来高が平均の2倍＋前の足の高値を終値で超えた＋12本の高値ブレイク | study n6911 avg0.033% t3.7 | check n7141 win45% avg0.021% t2.4 years 5/10
+[67s]   PASS 買い：出来高が平均の2倍＋12本の高値ブレイク | study n6911 avg0.033% t3.7 | check n7141 win45% avg0.021% t2.4 years 5/10
+[67s]   PASS 買い：出来高が平均の2倍＋12本の高値ブレイク＋5分足の流れが上（20MA>50MA） | study n5383 avg0.036% t3.4 | check n5623 win45% avg0.025% t2.5 years 6/10
+[75s] 30分・指値想定0.03%: study-passed 7, adopted 0
+[75s]   fail 売り：20MAから1ATR以上上に離れた＋ボリンジャー上限の外＋同じ値で2回止まった（二番天井） | study n69 avg0.176% t3.5 | check n85 win46% avg-0.012% t-0.2 years 5/10
+[75s]   fail 売り：ボリンジャー上限の外＋同じ値で2回止まった（二番天井） | study n80 avg0.144% t3.2 | check n94 win45% avg-0.033% t-0.5 years 5/10
+[75s]   fail 売り：ボリンジャー上限の外＋VWAP（4時間）から1ATR以上上＋同じ値で2回止まった（二番天井） | study n42 avg0.146% t2.4 | check n64 win42% avg-0.127% t-1.4 years 3/10
+[75s]   fail 売り：5分足の流れが下（20MA<50MA）＋ボリンジャー上限の外＋同じ値で2回止まった（二番天井） | study n46 avg0.122% t2.3 | check n44 win45% avg0.012% t0.1 years 5/10
+[75s]   fail 売り：3本連続の逆行足（買われすぎ）＋ボリンジャー上限の外＋同じ値で2回止まった（二番天井） | study n42 avg0.124% t2.1 | check n53 win45% avg-0.057% t-0.6 years 4/10
+[75s]   fail 売り：15分足相当の流れが下＋ボリンジャー上限の外＋同じ値で2回止まった（二番天井） | study n44 avg0.114% t2.1 | check n45 win44% avg-0.037% t-0.4 years 4/10
+[82s] 2時間・成行0.21%: study-passed 0, adopted 0
+[89s] 4時間・成行0.21%: study-passed 0, adopted 0
+[95s] 1日・成行0.21%: study-passed 1, adopted 0
+[95s]   fail 売り：出来高が平均の2倍＋RSI70以上＋高値の切り下げ（ダウ） | study n41 avg1.190% t2.9 | check n50 win50% avg0.007% t0.0 years 5/10
+[95s] done
