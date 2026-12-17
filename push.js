@@ -9,8 +9,8 @@ async function workerURL(){if(URLW)return URLW;try{const j=await fetch('push.jso
 async function swReg(){if(!('serviceWorker' in navigator))return null;try{reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready}catch(e){reg=null}return reg}
 function settings(){let lab=null;try{const c=store.get('lq_lab_coin')||'BTC',l=JSON.parse(store.get('lq_lab_'+c)||'null');if(l)lab=l.adopted?{coin:c,tf:l.adopted.tf,entry:l.adopted.entry,exit:l.adopted.exit}:{coin:c,none:true}}catch(e){}
   let cfg={},ui={};try{cfg=JSON.parse(store.get('lq_rv_cfg')||'{}');ui=JSON.parse(store.get('lq_rv_ui')||'{}')}catch(e){}
-  let engPass=null,engOpt=null;try{const c=store.get('lq_lab_coin')||'BTC',l=JSON.parse(store.get('lq_lab_'+c)||'null');if(l&&l.engine&&l.engine.v===2&&l.engine.n>=8){engPass=!!l.engine.pass;if(l.engine.pass&&l.engine.opt)engOpt=l.engine.opt}}catch(e){}
-  return {engPass,engOpt,addr:S.addr||'',coins:(L.WL?L.WL():['BTC']),iv:ui.alertIv||'5m',cfg,lab,minLevel:+(store.get('lq_push_min')||'2'),wantEntry:store.get('lq_push_entry')!=='0'}}
+  let engPass=null,engOpt=null;const mode=store.get('lq_mode')||'normal';try{const E=window.engLab&&engLab();if(E&&E.v===2&&E.n>=8){engPass=!!E.pass;if(E.pass&&E.opt)engOpt=E.opt}}catch(e){}
+  return {mode,engPass,engOpt,addr:S.addr||'',coins:(L.WL?L.WL():['BTC']),iv:ui.alertIv||'5m',cfg,lab,minLevel:+(store.get('lq_push_min')||'2'),wantEntry:store.get('lq_push_entry')!=='0'}}
 async function send(sub){const u=await workerURL();if(!u)throw new Error('通知サーバーがまだ準備できていない');
   const r=await fetch(u+'/subscribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({sub:sub.toJSON()},settings()))});const j=await r.json();if(!j.ok)throw new Error(j.error||'登録できなかった');return j}
 async function enable(){const st=$('pushst');const say=(t,c)=>{st.textContent=t;st.className='st '+(c||'')};
@@ -38,5 +38,5 @@ document.addEventListener('click',e=>{if(e.target.id==='pon')enable();else if(e.
 document.addEventListener('change',e=>{if(e.target.id==='pmin')store.set('lq_push_min',e.target.value);if(e.target.id==='pentry')store.set('lq_push_entry',e.target.checked?'1':'0')});
 /* keep the server's copy of the settings (watch list, lab rule, thresholds) fresh */
 async function resync(){if(store.get('lq_push_on')!=='1')return;try{const r=await swReg(),sub=r&&await r.pushManager.getSubscription();if(sub)await send(sub)}catch(e){}}
-setTimeout(()=>{swReg();render();resync()},2500);setInterval(resync,10*6e4);
+window.pushResync=resync;setTimeout(()=>{swReg();render();resync()},2500);setInterval(resync,10*6e4);
 })();

@@ -530,6 +530,7 @@ body.full .tabbar{opacity:.92}
 .rvtrack{margin-top:8px;font:700 12.5px Inter;color:#c9ccd2}
 .rvpm{margin-top:8px;font:600 12.5px Inter;color:#d7d9de;line-height:1.5}
 .rvent .v small{font-size:.45em;font-weight:700;opacity:.75;margin-left:6px}
+.modes{display:flex;gap:6px;margin:6px 0 2px}.md{font:700 12px Inter;padding:5px 12px;border-radius:99px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#b9bdc4}.md.on{background:#e8eaee;color:#111;border-color:#e8eaee}
 </style>
 </head>
 <body>
@@ -1004,7 +1005,7 @@ const crTxt=(ci,short)=>{if(!ci)return {a:'—',b:'',k:''};const L=ci.last;
 /* 今入るなら: strong reversal signal first; otherwise only when the 5m trend (20MA vs 50MA), 5m MACD and 1m MACD all point the same way */
 /* 今入るなら — from the one engine. Only shown as an actual call if the engine passed the real-data check in 技法ラボ.
    Every call carries its stop, target and a size that risks 1% of the account. */
-function engCheck(c){try{const L=JSON.parse(store.get('lq_lab_'+(store.get('lq_lab_coin')||'BTC'))||'null');return L&&L.engine&&L.engine.v===2&&L.engine.n>=8?L.engine:null}catch(e){return null}}
+function engCheck(c){const E=window.engLab&&engLab();return E&&E.v===2&&E.n>=8?E:null}
 function entryCall(c){const E=window.ENGNOW&&ENGNOW[c];if(!E||!E.d)return null;const d=E.d,chk=engCheck(c);
   const sz=d.call&&d.sl?ENGsize(d.entry,d.sl):null,base={why:d.why,sl:d.sl,tp:d.tp,entry:d.entry,size:sz,chk};
   return Object.assign(base,{d:d.call||0,unverified:!chk,failed:!!(chk&&!chk.pass),how:d.call?(d.how==='market'?'成行でOK':'指値で '+px(d.limit)+' 付近まで待つ'):null})}
