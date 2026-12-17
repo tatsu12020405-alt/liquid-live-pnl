@@ -1,0 +1,29 @@
+[66s] SOLUSDT: 76 months
+[71s] 30分・手数料なし（素の予測力）: study-passed 114, adopted 5
+[71s]   fail 買い：長い下ヒゲ（買い戻し）＋出来高が平均の2倍 | study n2813 avg0.072% t3.8 | check n2789 win49% avg0.006% t0.3 years 4/7
+[71s]   PASS 買い：RSI30以下＋20MAから1ATR以上下に離れた＋VWAP（4時間）から1ATR以上下 | study n4145 avg0.064% t3.5 | check n4108 win57% avg0.080% t3.9 years 7/7
+[71s]   PASS 買い：RSI30以下＋VWAP（4時間）から1ATR以上下 | study n4145 avg0.064% t3.5 | check n4108 win57% avg0.080% t3.9 years 7/7
+[71s]   PASS 買い：RSI30以下＋20MAから1ATR以上下に離れた | study n4146 avg0.063% t3.4 | check n4111 win57% avg0.080% t3.9 years 7/7
+[71s]   fail 買い：出来高が平均の2倍＋急増した出来高の次の足が小さい（吸収）＋安値の切り上げ（ダウ） | study n713 avg0.157% t3.4 | check n752 win47% avg0.045% t1.0 years 4/7
+[71s]   PASS 買い：RSI30以下＋ボリンジャー下限の外＋VWAP（4時間）から1ATR以上下 | study n2888 avg0.074% t3.3 | check n2905 win57% avg0.090% t3.8 years 6/7
+[76s] 30分・指値想定0.03%: study-passed 14, adopted 1
+[76s]   fail 買い：出来高が平均の2倍＋急増した出来高の次の足が小さい（吸収）＋安値の切り上げ（ダウ） | study n713 avg0.127% t2.7 | check n752 win46% avg0.015% t0.3 years 4/7
+[76s]   fail 買い：前の足の高値を終値で超えた＋MACDヒストグラムが底打ち＋ボリンジャー幅が最小圏から拡大 | study n50 avg0.462% t2.6 | check n43 win40% avg-0.031% t-0.2 years 3/7
+[76s]   fail 買い：出来高が平均の2倍＋前の足の高値を終値で超えた＋急増した出来高の次の足が小さい（吸収） | study n192 avg0.189% t2.4 | check n262 win47% avg-0.028% t-0.3 years 3/7
+[76s]   fail 買い：出来高が平均の2倍＋値幅が縮んでいた（エネルギー溜め）＋直近30分で2ATR以上の急落 | study n62 avg0.222% t2.3 | check n62 win50% avg0.164% t1.0 years 5/7
+[76s]   fail 買い：5分足の流れが上（20MA>50MA）＋MACDヒストグラムが底打ち＋ボリンジャー幅が最小圏から拡大 | study n52 avg0.405% t2.2 | check n43 win40% avg-0.031% t-0.2 years 3/7
+[76s]   fail 買い：MACDヒストグラムが底打ち＋ボリンジャー幅が最小圏から拡大 | study n52 avg0.405% t2.2 | check n43 win40% avg-0.031% t-0.2 years 3/7
+[80s] 2時間・成行0.21%: study-passed 1, adopted 0
+[80s]   fail 売り：長い上ヒゲ（売り戻し）＋前の足の安値を終値で割った＋値幅が縮んでいた（エネルギー溜め） | study n75 avg0.465% t2.2 | check n58 win57% avg0.191% t0.5 years 3/7
+[84s] 4時間・成行0.21%: study-passed 3, adopted 0
+[84s]   fail 買い：12本の高値ブレイク＋RSIが50を上抜け＋同じ値で2回止まった（二番底） | study n53 avg0.904% t2.7 | check n58 win47% avg-0.220% t-0.5 years 3/7
+[84s]   fail 売り：出来高が平均の2倍＋RSIが50を下抜け＋同じ値で2回止まった（二番天井） | study n140 avg0.478% t2.7 | check n168 win48% avg-0.085% t-0.4 years 4/7
+[84s]   fail 売り：出来高が平均の2倍＋前の足の安値を終値で割った＋同じ値で2回止まった（二番天井） | study n266 avg0.287% t2.1 | check n292 win46% avg-0.096% t-0.6 years 3/7
+[87s] 1日・成行0.21%: study-passed 7, adopted 0
+[87s]   fail 買い：3本連続の逆行足（売られすぎ）＋前の足の高値を終値で超えた＋RSI30以下 | study n69 avg2.520% t2.4 | check n82 win50% avg0.711% t0.8 years 5/7
+[87s]   fail 買い：3本連続の逆行足（売られすぎ）＋出来高が平均の2倍＋15分足相当の流れが上 | study n539 avg0.599% t2.4 | check n586 win49% avg0.033% t0.1 years 3/7
+[87s]   fail 買い：前の足の高値を終値で超えた＋20MAから1ATR以上下に離れた＋急増した出来高の次の足が小さい（吸収） | study n100 avg1.421% t2.3 | check n108 win53% avg0.366% t0.8 years 5/7
+[87s]   fail 買い：前の足の高値を終値で超えた＋RSI30以下＋MACDヒストグラムが底打ち | study n109 avg1.684% t2.3 | check n94 win45% avg-0.789% t-1.0 years 3/7
+[87s]   fail 買い：出来高が平均の2倍＋前の足の高値を終値で超えた＋20MAから1ATR以上下に離れた | study n176 avg1.088% t2.2 | check n168 win50% avg0.207% t0.4 years 4/7
+[87s]   fail 買い：前の足の高値を終値で超えた＋RSI30以下＋安値の切り上げ（ダウ） | study n54 avg2.329% t2.2 | check n43 win47% avg0.147% t0.1 years 5/7
+[87s] done
