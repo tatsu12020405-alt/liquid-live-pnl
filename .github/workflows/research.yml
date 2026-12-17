@@ -2,13 +2,13 @@ name: research-10y
 on:
   push:
     branches: [main]
-    paths: ['research/run.js', 'research/run2.js', 'research/run3.js', 'research/trigger', '.github/workflows/research.yml']
+    paths: ['research/run.js', 'research/run2.js', 'research/run3.js', 'research/run4.js', 'rv/outlook.js', 'research/trigger', '.github/workflows/research.yml']
   workflow_dispatch:
 permissions:
   contents: write
 concurrency: { group: research, cancel-in-progress: true }
 env:
-  SCRIPT: run3
+  SCRIPT: run4
 jobs:
   run:
     runs-on: ubuntu-latest
