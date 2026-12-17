@@ -44,7 +44,9 @@ function raw(T,o){const m15=read(T['15m']),m5=read(T['5m']),m1=read(T['1m']),h1=
   const K=T['5m'],N=K.c.length,I=RVm.prep(K,{}),sc=RVm.scoreBar(I,N-1,d),fam={};
   for(let q=Math.max(0,N-3);q<N;q++){const f=families(q===N-1?sc:RVm.scoreBar(I,q,d));for(const k in f)fam[k]=[...new Set([...(fam[k]||[]),...f[k]])]}
   /* 独自技法: rules found and proven on 10 years of data (rv/discover.js) */
-  let own=[];if(DISCm&&o.custom&&o.custom.length){try{own=DISCm.live(K,o.custom)}catch(e){}}const ownD=own.filter(x=>x.dir===d);if(ownD.length)fam['独自技法']=ownD.map(x=>x.name.replace(/^(買い|売り)：/,''));
+  let own=[];if(DISCm&&o.custom&&o.custom.length){try{own=DISCm.live(K,o.custom)}catch(e){}}/* rules proven on 10 years before fees (raw): too small to pay fees alone, but they say which way the next 30 min leans → never enter against them */
+  const against=own.filter(x=>x.dir===-d&&x.raw);if(against.length)return {dir:0,why:`10年の実データで「ここから30分は${d>0?'下がり':'上がり'}やすい」と出た合図が点灯中（${against[0].name.replace(/^(買い|売り)：/,'')}・当たり${Math.round(against[0].val.win*100)}%）→ ${d>0?'LONG':'SHORT'}は入らない`,tf,bias};
+  const ownD=own.filter(x=>x.dir===d&&!x.raw);if(ownD.length)fam['独自技法']=ownD.map(x=>x.name.replace(/^(買い|売り)：/,''));
   const pmd=o.pmDir||0,nf=Object.keys(fam).length,need=Math.max(1,(o.fcDir===d?-1:0)+Math.max(o.minFam,(with1h?o.minFam:o.minFam+1)+(pmd===d?-1:pmd===-d?1:0))),nowLit=Object.keys(families(sc)).length>0||ownD.length>0;
   if((nf<need||!nowLit)&&o.ride&&with1h){const c=K.c,h=K.h,l=K.l,dist=d*(m5.close-m5.e20)/m5.atr;let brk=true;
     for(let q=N-4;q<N-1;q++)if(d>0?h[N-1]<=h[q]:l[N-1]>=l[q])brk=false;
