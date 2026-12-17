@@ -9,12 +9,13 @@
    DOMなし。ブラウザ・node・Cloudflareで同じものを使う。 */
 (function(root){
 'use strict';
+const DISCm=root.DISC||(typeof require!=='undefined'?(()=>{try{return require('./discover.js')}catch(e){return null}})():null);
 const RVm=root.RV||(typeof require!=='undefined'?require('./reversal.js'):null);
 const DEF={stretch:false,ride:true,maxHoldMin:0,confirm:true,tpFeeX:3,rr:2,strict1h:false,minFam:2,fee:.0021,confirmBars:2,cooldownMin:15,minHoldMin:10,extATR:2.5,minMoveFeeX:2,giveBack:.5,peakFeeX:3,trigPts:3,exitPts:5};
 const techs=s=>s.items.map(x=>x.label).join('＋');
 /* the five techniques the user trades with */
 const FAM={candle:'ロウソク足',candleVol:'ロウソク足',devBounce:'グランビル',maCross:'グランビル',pivNear:'ピボット',pivReclaim:'ピボット',histShrink:'MACD',macdCross:'MACD',macdDiv:'MACD',rsiCross:'RSI',rsiDiv:'RSI'};
-const FAMS=['ロウソク足','グランビル','ピボット','MACD','RSI'];
+const FAMS=['ロウソク足','グランビル','ピボット','MACD','RSI','独自技法'];
 function families(sc){const f={};for(const x of sc.items){const k=FAM[x.k];if(k)(f[k]=f[k]||[]).push(x.label)}return f}
 const TFMS={'1m':6e4,'5m':3e5,'15m':9e5};
 
@@ -42,7 +43,9 @@ function raw(T,o){const m15=read(T['15m']),m5=read(T['5m']),m1=read(T['1m']),h1=
      with at least one of them on the newest bar */
   const K=T['5m'],N=K.c.length,I=RVm.prep(K,{}),sc=RVm.scoreBar(I,N-1,d),fam={};
   for(let q=Math.max(0,N-3);q<N;q++){const f=families(q===N-1?sc:RVm.scoreBar(I,q,d));for(const k in f)fam[k]=[...new Set([...(fam[k]||[]),...f[k]])]}
-  const pmd=o.pmDir||0,nf=Object.keys(fam).length,need=Math.max(1,(o.fcDir===d?-1:0)+Math.max(o.minFam,(with1h?o.minFam:o.minFam+1)+(pmd===d?-1:pmd===-d?1:0))),nowLit=Object.keys(families(sc)).length>0;
+  /* 独自技法: rules found and proven on 10 years of data (rv/discover.js) */
+  let own=[];if(DISCm&&o.custom&&o.custom.length){try{own=DISCm.live(K,o.custom)}catch(e){}}const ownD=own.filter(x=>x.dir===d);if(ownD.length)fam['独自技法']=ownD.map(x=>x.name.replace(/^(買い|売り)：/,''));
+  const pmd=o.pmDir||0,nf=Object.keys(fam).length,need=Math.max(1,(o.fcDir===d?-1:0)+Math.max(o.minFam,(with1h?o.minFam:o.minFam+1)+(pmd===d?-1:pmd===-d?1:0))),nowLit=Object.keys(families(sc)).length>0||ownD.length>0;
   if((nf<need||!nowLit)&&o.ride&&with1h){const c=K.c,h=K.h,l=K.l,dist=d*(m5.close-m5.e20)/m5.atr;let brk=true;
     for(let q=N-4;q<N-1;q++)if(d>0?h[N-1]<=h[q]:l[N-1]>=l[q])brk=false;
     const body=d*(c[N-1]-K.o[N-1])>0,rsiOk=d>0?m5.rsi>50&&m5.rsi<75:m5.rsi<50&&m5.rsi>25;

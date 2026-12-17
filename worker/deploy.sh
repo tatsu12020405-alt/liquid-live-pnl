@@ -6,7 +6,7 @@ AUTH=(-H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: appli
 js(){ node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{let j={};try{j=JSON.parse(d)}catch(e){};if(j.success===false){console.error(JSON.stringify(j.errors));}process.stdout.write(String(($1)||''))})"; }
 
 mkdir -p dist
-cat rv/reversal.js rv/lab.js rv/engine.js worker/main.js | sed "s#require('./reversal.js')#null#g" > dist/worker.js
+cat rv/reversal.js rv/lab.js rv/discover.js rv/engine.js worker/main.js | sed -e "s#require('./reversal.js')#null#g" -e "s#require('./discover.js')#null#g" > dist/worker.js
 
 # storage for subscriptions (created once)
 KV=$(curl -s "${AUTH[@]}" "$API/storage/kv/namespaces?per_page=100" | js "(j.result||[]).filter(x=>x.title==='liquid-alert-kv').map(x=>x.id)[0]")

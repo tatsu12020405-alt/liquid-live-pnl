@@ -1,6 +1,6 @@
 /* Heavy number crunching off the main thread, so the screen never freezes:
    engine backtests (chart ▲▼), the lab's settings search, the technique lab, and the 30-minute forecast model. */
-importScripts('reversal.js','lab.js','engine.js','../predict/core.js');
+importScripts('reversal.js','lab.js','discover.js','engine.js','../predict/core.js');
 const FCM={};/* per coin: trained 30-minute model (kept here; functions can't leave the worker) */
 function fcStats(R){const T=R.testRows;let n=0,a=0,nC=0,aC=0;T.p.forEach((p,j)=>{const r=T.ret[j];if(!r)return;const ok=(p>=.5)===(r>0);n++;if(ok)a++;if(Math.abs(p-.5)>=.06){nC++;if(ok)aC++}});
   const base=R.baselines?R.baselines.alwaysUp:.5,acc=n?a/n:.5,accC=nC?aC/nC:.5,z=n?(acc-base)/Math.sqrt(base*(1-base)/n):0,zC=nC?(accC-base)/Math.sqrt(base*(1-base)/nC):0;
@@ -25,6 +25,7 @@ onmessage=async e=>{const {id,op,a}=e.data;try{let r;
   else if(op==='evaluateAll')r=LAB.evaluateAll(a[0],a[1]);
   else if(op==='scan')r=RV.scan(...a);
   else if(op==='study10')r=study10(a[0],a[1],a[2],(t)=>postMessage({id,progress:[t]}));
+  else if(op==='discover')r=DISC.discover(a[0],a[1],a[2],t=>postMessage({id,progress:[t]}));
   else if(op==='fcTrain'){const [coin,K,h]=a;const R=await CORE.run(K,{h,lite:true,fee:0});FCM[coin]={R,at:Date.now()};r=Object.assign(fcStats(R),{p:fcLive(coin,K),at:Date.now(),h})}
   else if(op==='fcPredict'){r=fcLive(a[0],a[1])}
   else throw new Error('unknown op '+op);

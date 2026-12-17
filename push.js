@@ -10,7 +10,7 @@ async function swReg(){if(!('serviceWorker' in navigator))return null;try{reg=aw
 function settings(){let lab=null;try{const c=store.get('lq_lab_coin')||'BTC',l=JSON.parse(store.get('lq_lab_'+c)||'null');if(l)lab=l.adopted?{coin:c,tf:l.adopted.tf,entry:l.adopted.entry,exit:l.adopted.exit}:{coin:c,none:true}}catch(e){}
   let cfg={},ui={};try{cfg=JSON.parse(store.get('lq_rv_cfg')||'{}');ui=JSON.parse(store.get('lq_rv_ui')||'{}')}catch(e){}
   let engPass=null,engOpt=null;const mode=store.get('lq_mode')||'normal';try{const E=window.engLab&&engLab();if(E&&E.v===2&&E.n>=8){engPass=!!E.pass;if(E.pass&&E.opt)engOpt=E.opt}}catch(e){}
-  return {mode,engPass,engOpt,addr:S.addr||'',coins:(L.WL?L.WL():['BTC']),iv:ui.alertIv||'5m',cfg,lab,minLevel:+(store.get('lq_push_min')||'2'),wantEntry:store.get('lq_push_entry')!=='0'}}
+  return {custom:(window.engCustom&&engCustom())||[],mode,engPass,engOpt,addr:S.addr||'',coins:(L.WL?L.WL():['BTC']),iv:ui.alertIv||'5m',cfg,lab,minLevel:+(store.get('lq_push_min')||'2'),wantEntry:store.get('lq_push_entry')!=='0'}}
 async function send(sub){const u=await workerURL();if(!u)throw new Error('通知サーバーがまだ準備できていない');
   const r=await fetch(u+'/subscribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({sub:sub.toJSON()},settings()))});const j=await r.json();if(!j.ok)throw new Error(j.error||'登録できなかった');return j}
 async function enable(){const st=$('pushst');const say=(t,c)=>{st.textContent=t;st.className='st '+(c||'')};
