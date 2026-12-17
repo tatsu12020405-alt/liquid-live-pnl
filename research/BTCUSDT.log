@@ -1,0 +1,24 @@
+[72s] BTCUSDT: 112 months 2017-08..2026-11, 975433 bars
+[75s] 独自技法を探してる… 400/2660
+[76s] 独自技法を探してる… 800/2660
+[78s] 独自技法を探してる… 1200/2660
+[79s] 独自技法を探してる… 1600/2660
+[80s] 独自技法を探してる… 2000/2660
+[81s] 独自技法を探してる… 2400/2660
+[83s] discover: tested 2660, study-passed 0, adopted 0
+[96s] safe rr1.5 ridetrue: n1748 win34% sum-314.1%
+[109s] safe rr1.5 ridefalse: n764 win32% sum-149.7%
+[123s] safe rr2.5 ridetrue: n2140 win24% sum-438.9%
+[136s] safe rr2.5 ridefalse: n1048 win23% sum-220.1%
+[149s] safe CHECK: {"n":844,"win":0.31635071090047395,"sum":-1.5678278194507782,"pf":0.5973349194944672,"pass":false}
+[165s] normal rr1.5 ridetrue: n2225 win33% sum-445.7%
+[180s] normal rr1.5 ridefalse: n1509 win33% sum-301.4%
+[196s] normal rr2.5 ridetrue: n2852 win24% sum-591.0%
+[212s] normal rr2.5 ridefalse: n2099 win24% sum-421.3%
+[227s] normal CHECK: {"n":1610,"win":0.31801242236024846,"sum":-3.203583853005921,"pf":0.5727114428448234,"pass":false}
+[244s] active rr1.5 ridetrue: n5764 win29% sum-1144.9%
+[261s] active rr1.5 ridefalse: n5073 win27% sum-1016.6%
+[277s] active rr2.5 ridetrue: n5438 win22% sum-1085.6%
+[294s] active rr2.5 ridefalse: n4791 win22% sum-960.7%
+[311s] active CHECK: {"n":4884,"win":0.21826371826371826,"sum":-10.261660462712939,"pf":0.36754257665161594,"pass":false}
+[311s] done
