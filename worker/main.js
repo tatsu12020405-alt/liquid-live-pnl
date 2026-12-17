@@ -2,7 +2,7 @@
    Built by concatenating rv/reversal.js + rv/lab.js + this file (see .github/workflows/worker.yml).
    Display/notify only: it never places orders. */
 const HL='https://api.hyperliquid.xyz/info';
-const MS={'1m':6e4,'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5};const HTF={'1m':'5m','5m':'15m','15m':'1h','1h':'4h'};
+const MS={'1m':6e4,'5m':3e5,'15m':9e5,'30m':18e5,'1h':36e5,'4h':144e5};const HTF={'1m':'5m','5m':'15m','15m':'1h','1h':'4h'};
 const LVW=['','反転の兆し','反転の可能性が高い','反転の危険'];
 const SITE='https://tatsu12020405-alt.github.io';
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'content-type'};
@@ -55,7 +55,7 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
   if(S.addr){try{const cs=await info({type:'clearinghouseState',user:S.addr});pos=(cs.assetPositions||[]).map(a=>a.position).filter(p=>+p.szi!==0).map(p=>({coin:p.coin,side:+p.szi>0?1:-1,entry:+p.entryPx,size:Math.abs(+p.szi),upnl:+p.unrealizedPnl,margin:+p.marginUsed,liq:+p.liquidationPx||null}))}catch(e){}}
   const coins=[...new Set([...(S.coins||['BTC']),...pos.map(p=>p.coin)])].slice(0,6);state.eng=state.eng||{};
   let PML=null;
-  for(const coin of coins){let T;try{const [a,b,c,d]=await Promise.all([bars(coin,'1m',150),bars(coin,'5m',150),bars(coin,'15m',150),bars(coin,'1h',150)]);T={'1m':a,'5m':b,'15m':c,'1h':d}}catch(e){continue}
+  for(const coin of coins){let T;try{const [a,b,c,d]=await Promise.all([bars(coin,'1m',150),bars(coin,'5m',150),bars(coin,'15m',150),bars(coin,'30m',150)]);T={'1m':a,'5m':b,'15m':c,'30m':d}}catch(e){continue}
     if(T['5m'].c.length<80)continue;const mid=T['1m'].c[T['1m'].c.length-1]||T['5m'].c[T['5m'].c.length-1];
     /* the same engine as the site: one decision, no flip-flopping */
     let pm=null;try{if(!PML)PML=ENG.pmParse(await info({type:'outcomeMeta'}));const m=ENG.pmPick(PML,coin,Date.now());if(m){const b=await info({type:'l2Book',coin:m.yes}),L=b&&b.levels,bid=L&&L[0]&&L[0][0]?+L[0][0].px:null,ask=L&&L[1]&&L[1][0]?+L[1][0].px:null;

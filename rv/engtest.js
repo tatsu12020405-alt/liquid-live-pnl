@@ -4,7 +4,7 @@ const ENG=require('./engine.js');let pass=0,fail=0;const ok=(c,n)=>{if(c)pass++;
 function agg(one,m){const out={t:[],o:[],h:[],l:[],c:[]};for(let i=0;i+m<=one.c.length;i+=m){out.t.push(one.t[i]);out.o.push(one.o[i]);out.c.push(one.c[i+m-1]);let h=-1e18,l=1e18;for(let q=i;q<i+m;q++){h=Math.max(h,one.h[q]);l=Math.min(l,one.l[q])}out.h.push(h);out.l.push(l)}return out}
 function series(path){const one={t:[],o:[],h:[],l:[],c:[]};let p=50000;const t0=Date.UTC(2026,0,1);path.forEach((r,i)=>{const o=p;p*=1+r;one.t.push(t0+i*6e4);one.o.push(o);one.c.push(p);one.h.push(Math.max(o,p)*1.0002);one.l.push(Math.min(o,p)*.9998)});return one}
 const cut=(one,n)=>{const o={};for(const k in one)o[k]=one[k].slice(0,n);return o};
-const tfs=one=>({'1m':cut(one,one.c.length).c.length>300?(()=>{const o={};for(const k in one)o[k]=one[k].slice(-300);return o})():one,'5m':agg(one,5),'15m':agg(one,15),'1h':agg(one,60)});
+const tfs=one=>({'1m':cut(one,one.c.length).c.length>300?(()=>{const o={};for(const k in one)o[k]=one[k].slice(-300);return o})():one,'5m':agg(one,5),'15m':agg(one,15),'30m':agg(one,30)});
 /* a long steady climb with gentle waves (so ATR is big enough vs fees) */
 function climb(n,drift=.00008,wave=.0012){const a=[];for(let i=0;i<n;i++)a.push(drift+wave*Math.sin(i/12));return a}
 
