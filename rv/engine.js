@@ -10,7 +10,7 @@
 (function(root){
 'use strict';
 const RVm=root.RV||(typeof require!=='undefined'?require('./reversal.js'):null);
-const DEF={ride:true,maxHoldMin:0,confirm:true,tpFeeX:3,rr:2,strict1h:false,minFam:2,fee:.0021,confirmBars:2,cooldownMin:15,minHoldMin:10,extATR:2.5,minMoveFeeX:2,giveBack:.5,peakFeeX:3,trigPts:3,exitPts:5};
+const DEF={stretch:false,ride:true,maxHoldMin:0,confirm:true,tpFeeX:3,rr:2,strict1h:false,minFam:2,fee:.0021,confirmBars:2,cooldownMin:15,minHoldMin:10,extATR:2.5,minMoveFeeX:2,giveBack:.5,peakFeeX:3,trigPts:3,exitPts:5};
 const techs=s=>s.items.map(x=>x.label).join('＋');
 /* the five techniques the user trades with */
 const FAM={candle:'ロウソク足',candleVol:'ロウソク足',devBounce:'グランビル',maCross:'グランビル',pivNear:'ピボット',pivReclaim:'ピボット',histShrink:'MACD',macdCross:'MACD',macdDiv:'MACD',rsiCross:'RSI',rsiDiv:'RSI'};
@@ -71,6 +71,11 @@ function pmJudge(m,prob,px,K1,now){if(!m||!(prob>=0&&prob<=1)||!px)return null;c
   return {target:m.target,expiry:m.expiry,period:m.period,prob,model,lean,dir,mins,text}}
 
 /* the decision with memory: state = {call, since, pend, pendN, pendT, cool, lastT} (keep it per coin) */
+function checklist(T,o){o=Object.assign({},DEF,o||{});const h1=read(T['1h']),m15=read(T['15m']),m5=read(T['5m']);if(!h1||!m15||!m5)return null;const d=m15.trend,K=T['5m'],N=K.c.length,L=[];
+  const dist=d*(m5.close-m5.e20)/m5.atr;let brk=true;for(let q=N-4;q<N-1;q++)if(d>0?K.h[N-1]<=K.h[q]:K.l[N-1]>=K.l[q])brk=false;
+  L.push([`15分足の流れ：${d>0?'上':'下'}`,true],[`1時間足も同じ向き`,h1.trend===d]);
+  const ride=[[`5分足も${d>0?'上':'下'}向き（20MA>50MA）`,m5.trend===d],[`MACDが${d>0?'上':'下'}向き`,m5.macd===d],[`確定足が${d>0?'陽線で直前3本の高値を更新':'陰線で直前3本の安値を更新'}`,brk&&d*(K.c[N-1]-K.o[N-1])>0],[`RSI ${m5.rsi.toFixed(0)}（${d>0?'50〜75':'25〜50'}）`,d>0?m5.rsi>50&&m5.rsi<75:m5.rsi<50&&m5.rsi>25],[`20MAから離れすぎてない（${dist.toFixed(1)}/1.5）`,dist>0&&dist<=1.5]];
+  return {dir:d,base:L,ride}}
 function decide(T,st,opt){const o=Object.assign({},DEF,opt||{});st=st||{};const r=raw(T,o),now=r.tf&&r.tf.m5?r.tf.m5.t:0,out={...r,state:st};
   if(!r.tf||!r.tf.m5){out.call=st.call||0;out.why=r.why;return out}
   const newBar=now!==st.lastT;
@@ -85,8 +90,9 @@ function decide(T,st,opt){const o=Object.assign({},DEF,opt||{});st=st||{};const 
     const make=(g,note)=>{const A=r.tf.m5.atr;let ext=g.dir>0?g.low:g.high;for(let q=Math.max(0,N-6);q<N;q++)ext=g.dir>0?Math.min(ext,K.l[q]):Math.max(ext,K.h[q]);
       let sl=ext-g.dir*.2*A;if(Math.abs(c-sl)<.5*A)sl=c-g.dir*.5*A;let risk=Math.abs(c-sl);
       if(risk*o.rr/c<o.tpFeeX*o.fee){const K15=T['15m'];if(K15){let e2=ext;for(let q=Math.max(0,K15.c.length-4);q<K15.c.length;q++)e2=g.dir>0?Math.min(e2,K15.l[q]):Math.max(e2,K15.h[q]);sl=e2-g.dir*.2*A;risk=Math.abs(c-sl)}}
-      if(risk*o.rr/c<o.tpFeeX*o.fee){st.failWhy=`利確までの幅が手数料の${o.tpFeeX}倍に届かない（動きが小さい）`;return false}
-      st.call=g.dir;st.since=now;st.be=0;st.why=g.why+note;st.trig=null;st.entry=c;st.sl=sl;st.tp=c+g.dir*o.rr*risk;return true};
+      let tpd=o.rr*risk;const a15=r.tf.m15.atr;if(tpd<o.tpFeeX*o.fee*c){if(!o.stretch){st.failWhy=`利確までの幅が手数料の${o.tpFeeX}倍に届かない（動きが小さい）→ 積極モードなら利確を遠くして入る`;return false}tpd=o.tpFeeX*o.fee*c}
+      if(o.stretch&&tpd>3*a15){st.failWhy=`手数料に勝つには${(tpd/c*100).toFixed(2)}%動く必要があるけど、今の15分足の動きでは届きそうにない`;return false}
+      st.call=g.dir;st.since=now;st.be=0;st.why=g.why+note;st.trig=null;st.entry=c;st.sl=sl;st.tp=c+g.dir*tpd;return true};
     const free=!st.cool||now>=st.cool;
     /* confirm the previous signal bar with this closed bar: no new low (long) / no new high (short) */
     if(!st.call&&st.trig&&st.trig.t===prevT){const g=st.trig,okL=g.dir>0&&K.l[N-1]>g.low,okS=g.dir<0&&K.h[N-1]<g.high;
@@ -145,7 +151,7 @@ function backtest(K5,opt){const o=Object.assign({},DEF,opt||{}),N=K5.c.length,ou
   const stat={p60:n?out.filter(t=>t.p60>0).length/n:0,n,w,win:n?w/n:0,sum,avg,pf:gl?gw/gl:(gw?9:0),tstat:sd?avg/(sd/Math.sqrt(n)):0,first:fs,second:hs};
   stat.pass=n>=15&&sum>0&&stat.pf>=1.25&&stat.tstat>=1.7&&fs>0&&hs>0;return {trades:out,stat}}
 /* how often to trade: 慎重 = fewer, stricter calls; 積極 = one technique is enough, enter on the signal bar, short cooldown */
-const MODES={safe:{name:'慎重',strict1h:true,minFam:3,confirm:true,cooldownMin:15,tpFeeX:3},normal:{name:'普通',minFam:2,confirm:true,cooldownMin:15,tpFeeX:3},active:{name:'積極',minFam:1,confirm:false,cooldownMin:0,tpFeeX:2}};
+const MODES={safe:{name:'慎重',strict1h:true,minFam:3,confirm:true,cooldownMin:15,tpFeeX:3},normal:{name:'普通',minFam:2,confirm:true,cooldownMin:15,tpFeeX:3},active:{name:'積極',stretch:true,minFam:1,confirm:false,cooldownMin:0,tpFeeX:2}};
 function modeOpt(m){const x=Object.assign({},MODES[m]||MODES.normal);delete x.name;return x}
 function tune(K5,base,onStep,mode){const grid=[];for(const rr of [1,1.5,2.5])for(const ride of [true,false])grid.push(Object.assign(modeOpt(mode),{rr,ride}));
   const cut=K5.t[Math.floor(K5.t.length*.6)],st=L=>{const n=L.length,w=L.filter(t=>t.ret>0).length,sum=L.reduce((a,t)=>a+t.ret,0),gw=L.filter(t=>t.ret>0).reduce((a,t)=>a+t.ret,0),gl=-L.filter(t=>t.ret<=0).reduce((a,t)=>a+t.ret,0);
@@ -155,6 +161,6 @@ function tune(K5,base,onStep,mode){const grid=[];for(const rr of [1,1.5,2.5])for
   const ok=rows.filter(r=>r.sel.n>=10).sort((a,b)=>b.sel.sum-a.sel.sum),best=ok[0]||null;
   const pass=!!(best&&best.sel.sum>0&&best.val.n>=8&&best.val.sum>0&&best.val.pf>=1.1);
   return {rows:rows.map(r=>({opt:r.opt,all:r.all,sel:r.sel,val:r.val})),best:best?{opt:best.opt,sel:best.sel,val:best.val,all:best.all,trades:best.trades}:null,pass,cut}}
-const ENG={MODES,modeOpt,tune,DEF,TFMS,FAMS,pmParse,pmPick,pmJudge,families,read,raw,decide,hold,size,backtest};
+const ENG={checklist,MODES,modeOpt,tune,DEF,TFMS,FAMS,pmParse,pmPick,pmJudge,families,read,raw,decide,hold,size,backtest};
 if(typeof module!=='undefined')module.exports=ENG;else root.ENG=ENG;
 })(typeof self!=='undefined'?self:this);
