@@ -237,17 +237,29 @@ const OLT={};function olt(c){const k=['BTC','ETH','SOL'].includes(c)?c:'BTC';if(
 function liveK(c,K0){if(!K0||!K0.c.length)return K0;const m=+(S.mids&&S.mids[c]);if(!m)return K0;const K={},n=K0.c.length;for(const k in K0)K[k]=Array.from(K0[k]);
   const ms=3e5,cur=Math.floor(Date.now()/ms)*ms;if(K.t[n-1]<cur){/* a new 5m bar has started but the candles haven't caught up: open it */K.t.push(cur);K.o.push(K.c[n-1]);K.h.push(m);K.l.push(m);K.c.push(m);K.v.push(0)}
   else{K.c[n-1]=m;K.h[n-1]=Math.max(K.h[n-1],m);K.l[n-1]=Math.min(K.l[n-1],m)}return K}
-function outlookHTML(c){const T=olt(c),E=window.ENGNOW&&ENGNOW[c],K=liveK(c,E&&E.T&&E.T['5m']);if(!T)return '';if(!K||!window.OUT)return '<div class="olk"><div class="olh">相場の見通し</div><div class="n">読み込み中…</div></div>';
-  const r=OUT.read(T,K);if(!r||!r.c)return '<div class="olk"><div class="olh">相場の見通し</div><div class="n">今の形は10年分でも数が少なく、確かなことが言えない</div></div>';
-  const s=r.s,x=r.c,pc=v=>Math.round(v*100)+'%',sub=c!=='BTC'&&c!=='ETH'&&c!=='SOL'?`（${esc(c)}は10年分のデータがないのでBTCの数字）`:'';let h=`<div class="olk" data-c="${esc(c)}"><div class="olh">相場の見通し<span>10年の実データ・答え合わせ済み${sub}</span><i class="oll">● LIVE ${new Date().toLocaleTimeString('ja-JP')}・今の値 ${px(+S.mids[c]||K.c[K.c.length-1])}</i></div>`;
-  const now=s.d>0?`直近1時間は上げ（${s.mv.toFixed(1)}ATR）`:s.d<0?`直近1時間は下げ（${(-s.mv).toFixed(1)}ATR）`:'直近1時間はもみ合い';
-  h+=`<div class="n">${now} ・ RSI ${s.rsi.toFixed(0)} ・ 20MAから${Math.abs(s.dist).toFixed(1)}ATR ・ 出来高 ${s.v3.toFixed(1)}倍</div>`;
-  if(s.d){const b=T.revDir,lv=x.rev>=b+.08?'hi':x.rev<=b-.04?'lo':'';h+=`<div class="olr ${lv}"><b>${lv==='hi'?'⚠ ':''}30分以内に急に${s.d>0?'下':'上'}へ跳ね返る確率 ${pc(x.rev)}</b><span>普段 ${pc(b)}${lv==='hi'?' → 危ない。高め':lv==='lo'?' → 落ち着いてる。低め':' → いつも通り'}</span></div>`}
-  else h+=`<div class="olr ${x.rev>=T.revFlat+.06?'hi':''}"><b>30分以内にどちらかへ急に動く確率 ${pc(x.rev)}</b><span>もみ合いの時の普段 ${pc(T.revFlat)}</span></div>`;
-  const u4=x.up4,b4=T.base.up4,d4=u4-b4;h+=`<div class="olr ${Math.abs(d4)>=.05?(d4>0?'up':'dn'):''}"><b>4時間後に今より上にいる確率 ${pc(u4)}</b><span>普段 ${pc(b4)}${Math.abs(d4)>=.05?(d4>0?' → 上寄り':' → 下寄り'):' → どちらとも言えない'}</span></div>`;
-  h+=`<div class="olr"><b>${s.d?`この${s.d>0?'上げ':'下げ'}が数時間続くか`:'このあと数時間の流れ'}</b><span>10年分で調べても予測できなかった（どんな形でも約${pc(T.base.cont)}で変わらない）。「続く」とは言わない</span></div>`;
-  const cb=T.check&&T.check.rev&&T.check.rev.bins,top=cb&&cb.slice().sort((a,b)=>Math.abs(a.pred-x.rev)-Math.abs(b.pred-x.rev))[0];if(top)h+=`<div class="n">信用度：「急に跳ね返る確率」は、使ってない月で答え合わせすると、${pc(top.pred)}と言った場面で実際に${pc(top.real)}起きた（${top.n.toLocaleString()}回）。数字はそのまま信じていい精度</div>`;
-  return h+'</div>'}
+function outlookHTML(c){const T=olt(c),E=window.ENGNOW&&ENGNOW[c],K=liveK(c,E&&E.T&&E.T['5m']);if(!T)return '';
+  const box=(inner)=>`<div class="olk" data-c="${esc(c)}">${inner}</div>`;
+  if(!K||!window.OUT)return box('<div class="olh">今の相場</div><div class="n">読み込み中…</div>');
+  const r=OUT.read(T,K);if(!r||!r.c)return box('<div class="olh">今の相場</div><div class="n">めったにない形なので、はっきりしたことは言えない</div>');
+  const s=r.s,x=r.c,ten=v=>Math.round(v*10),pc=v=>Math.round(v*100)+'%',sub=['BTC','ETH','SOL'].includes(c)?'':`（${esc(c)}はBTCのデータで代用）`;
+  /* 1) sharp move back */
+  const base=s.d?T.revDir:T.revFlat,hi=x.rev>=base+(s.d?.08:.06),lo=s.d&&x.rev<=base-.04,dir=s.d>0?'下':'上';
+  const why=[];if(s.rsi>=70)why.push('買われすぎ');if(s.rsi<=30)why.push('売られすぎ');if(Math.abs(s.dist)>=2)why.push('平均線から遠い');if(s.v3>=2)why.push('出来高が急増');if(Math.abs(s.mv)>=4)why.push('1時間で大きく動いた');
+  let tone,head,body;
+  if(!s.d){tone=hi?'warn':'calm';head=hi?'⚡ もうすぐ大きく動きそう':'😐 もみ合い中';body=`30分以内にどちらかへ急に動くのは<b>10回中${ten(x.rev)}回</b>（もみ合いの時の普段は${ten(base)}回）。どっちに動くかは分からない`}
+  else if(hi){tone='warn';head=`⚠ 急な${dir}げ戻しに注意`;body=`今は${s.d>0?'上げ':'下げ'}の勢いが強い${why.length?'（'+why.join('・')+'）':''}。30分以内に急に${dir}へ跳ね返るのは<b>10回中${ten(x.rev)}回</b>。普段（${ten(base)}回）より多い`}
+  else if(lo){tone='calm';head=`🟢 落ち着いた${s.d>0?'上げ':'下げ'}`;body=`急に${dir}へ跳ね返るのは<b>10回中${ten(x.rev)}回</b>だけ。普段（${ten(base)}回）より少ない`}
+  else{tone='norm';head=`⚪ ふつうの${s.d>0?'上げ':'下げ'}`;body=`急に${dir}へ跳ね返るのは10回中${ten(x.rev)}回。いつも通り`}
+  /* 2) 4 hours later */
+  const u=x.up4,b4=T.base.up4,lean=u-b4>=.05?'up':b4-u>=.05?'dn':'';
+  const later=lean==='up'?`4時間後は<b class="up">上にいることが多い</b>（10回中${ten(u)}回）`:lean==='dn'?`4時間後は<b class="dn">下にいることが多い</b>（上は10回中${ten(u)}回）`:`4時間後に上か下かは<b>五分五分</b>（10回中${ten(u)}回が上）`;
+  const meter=(v,b,cls)=>`<div class="olm ${cls}"><i style="width:${Math.round(v*100)}%"></i><u style="left:${Math.round(b*100)}%"></u></div>`;
+  return box(`<div class="olh">今の相場<i class="oll">● LIVE ${new Date().toLocaleTimeString('ja-JP')}</i></div>
+   <div class="olv ${tone}">${head}</div><div class="olb">${body}</div>${meter(x.rev,base,tone)}<div class="olk2"><span>急に跳ね返る ${pc(x.rev)}</span><span>｜ 線＝普段</span></div>
+   <div class="olb" style="margin-top:10px">${later}</div>
+   <div class="olb dim">この流れが何時間も続くかは、10年分調べても当てられなかった。だから「続く」とは言わない</div>
+   <details class="old"><summary>くわしく</summary><div class="n">直近1時間 ${s.mv>=0?'+':''}${s.mv.toFixed(1)}ATR ・ RSI ${s.rsi.toFixed(0)} ・ 平均線から ${Math.abs(s.dist).toFixed(1)}ATR ・ 出来高 ${s.v3.toFixed(1)}倍 ・ 今の値 ${px(+S.mids[c]||K.c[K.c.length-1])}</div>
+   <div class="n">数字はBTC・ETH・SOLの10年分（2017〜2026年）の5分足から。表を作るのに使ってない月で確かめると、「10回中4回」と言った場面では実際にほぼ4回起きていた${sub}</div></details>`)}
 function resHTML(c){const R=resFor(c),M=R&&R.modes&&R.modes[engMode()];if(!R)return '';
   return `<div class="rvres"><b>10年の実データ検証（${esc(R.from)}〜${esc(R.to)}・${c}・手数料0.21%込み）</b><br>この「入る/入らない」の判断方法（${ENG.MODES[engMode()].name}モード）：${M.n}回 勝率${Math.round(M.win*100)}% ・ 1回平均 <span class="dn">${(M.avg*100).toFixed(2)}%</span> → <b class="dn">手数料に負けている</b>。予測の当たりはほぼ五分五分で、毎回の手数料0.21%がそのまま負けになる</div>`}
 function ownHTML(c){const R=engCustom(c);if(!R.length)return '';const E=window.ENGNOW&&ENGNOW[c];const K=E&&E.T&&E.T['5m'];let f=[];try{f=DISC.live(K,R)}catch(e){}
@@ -286,7 +298,7 @@ function maxLevHTML(c,e){const L=MAXLEV[c];if(!L||!e||!e.d||!e.sl||!e.size)retur
   return `<div class="rvlev">最大${L}倍で入る場合：証拠金 <b>$${margin.toFixed(2)}</b> ・ 清算 約<b>${px(liq)}</b>（${(liqD*100).toFixed(2)}%逆行・分離マージンの目安）<br>${slD<liqD*.8?'<span class="up">✓ 損切りが清算より手前にある</span>':'<span class="dn">✗ 損切りより先に清算される → 数量を減らすかこの判断は見送り</span>'} ・ 数量は上の通り（レバを上げても数量は増やさない）</div>`}
 /* the checklist re-renders every 5 s, so remember whether it is open */
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('ckbox'))store.set('lq_ck_open',e.target.open?'1':'0')},true);
-setInterval(()=>{const el=document.querySelector('.olk[data-c]');if(!el||el.offsetParent===null)return;try{const html=outlookHTML(el.dataset.c);if(html){const t=document.createElement('div');t.innerHTML=html;const n=t.firstElementChild;if(n)el.replaceWith(n)}}catch(e){}},1000);
+setInterval(()=>{const el=document.querySelector('.olk[data-c]');if(!el||el.offsetParent===null)return;try{const open=!!el.querySelector('details[open]');const html=outlookHTML(el.dataset.c);if(html){const t=document.createElement('div');t.innerHTML=html;const n=t.firstElementChild;if(n){if(open){const d=n.querySelector('details');if(d)d.open=true}el.replaceWith(n)}}}catch(e){}},1000);
 window.RVUI={draw,render,tick,NOW};
 })();
 /* ---------- 技法ラボ: compare every technique on real data, adopt the winner (if any), and use it live ---------- */
