@@ -10,7 +10,7 @@
 (function(root){
 'use strict';
 const RVm=root.RV||(typeof require!=='undefined'?require('./reversal.js'):null);
-const DEF={minFam:2,fee:.0021,confirmBars:2,cooldownMin:15,minHoldMin:10,extATR:2.5,minMoveFeeX:2,giveBack:.5,peakFeeX:3,trigPts:3,exitPts:5};
+const DEF={rr:2,strict1h:false,minFam:2,fee:.0021,confirmBars:2,cooldownMin:15,minHoldMin:10,extATR:2.5,minMoveFeeX:2,giveBack:.5,peakFeeX:3,trigPts:3,exitPts:5};
 const techs=s=>s.items.map(x=>x.label).join('＋');
 /* the five techniques the user trades with */
 const FAM={candle:'ロウソク足',candleVol:'ロウソク足',devBounce:'グランビル',maCross:'グランビル',pivNear:'ピボット',pivReclaim:'ピボット',histShrink:'MACD',macdCross:'MACD',macdDiv:'MACD',rsiCross:'RSI',rsiDiv:'RSI'};
@@ -31,6 +31,7 @@ function raw(T,o){const h1=read(T['1h']),m15=read(T['15m']),m5=read(T['5m']),m1=
   /* direction = 15m trend. If 1h disagrees we still allow it, but it needs 3 techniques instead of 2 */
   const tf={h1,m15,m5,m1},bias=m15.trend||0,with1h=h1.trend===m15.trend;
   if(!bias)return {dir:0,why:'15分足の流れがはっきりしない',tf,bias};
+  if(o.strict1h&&!with1h)return {dir:0,why:'1時間足と15分足の流れが逆 → この設定では入らない（過去データでその方が良かった）',tf,bias};
   const movePct=m15.atr/m15.close;if(movePct<o.fee*o.minMoveFeeX)return {dir:0,why:`動きが小さすぎて手数料負け（15分足の動き${(movePct*100).toFixed(2)}%）`,tf,bias};
   const d=bias,name=d>0?'上':'下';if(!RVm)return {dir:0,why:'判定モジュールがない',tf,bias};
   /* a setup builds over a few candles (RSI turns, then the candle, then MACD): count the techniques lit on the last 3 closed 5m bars,
@@ -38,7 +39,7 @@ function raw(T,o){const h1=read(T['1h']),m15=read(T['15m']),m5=read(T['5m']),m1=
   const K=T['5m'],N=K.c.length,I=RVm.prep(K,{}),sc=RVm.scoreBar(I,N-1,d),fam={};
   for(let q=Math.max(0,N-3);q<N;q++){const f=families(q===N-1?sc:RVm.scoreBar(I,q,d));for(const k in f)fam[k]=[...new Set([...(fam[k]||[]),...f[k]])]}
   const pmd=o.pmDir||0,nf=Object.keys(fam).length,need=Math.max(o.minFam,(with1h?o.minFam:o.minFam+1)+(pmd===d?-1:pmd===-d?1:0)),nowLit=Object.keys(families(sc)).length>0;
-  if(nf<need||!nowLit){const pull=d*(m5.close-m5.e20)<0;return {dir:0,why:pull?`大きい流れは${name}。今は${d>0?'押し目':'戻り'}中 → ロウソク足・テクニカルで${d>0?'押し目':'戻り'}の終わりのサイン待ち`:`大きい流れは${name}。${d>0?'押し目':'戻り'}を待つ（伸びたところは追わない）`,tf,bias,score:sc.score,fam,nf,need}}
+  if(nf<need||!nowLit){const pull=d*(m5.close-m5.e20)<0;return {dir:0,why:pull?`大きい流れは${name}。今は${d>0?'押し目':'戻り'}中 → ロウソク足・テクニカルで${d>0?'押し目':'戻り'}の終わりのサイン待ち`:`大きい流れは${name}。${d>0?'押し目':'戻り'}を待つ（伸びたところは追わない）`,tf,bias,score:sc.score,fam,nf,need,near:nf>=need-1?d:0}}
   /* 1m decides HOW to enter: a turn on 1m too → market; otherwise a limit near the 5m average */
   let timing=!m1||m1.macd===d;if(!timing&&T['1m']&&T['1m'].c.length>60){const I1=RVm.prep(T['1m'],{}),s1=RVm.scoreBar(I1,T['1m'].c.length-1,d);timing=s1.score>=2}
   return {dir:d,timing,how:timing?'market':'limit',limit:m5.e20,why:`${name}の流れ（${with1h?'1時間・15分':'15分。1時間足は逆なので3技法そろいで'}）で、5分足に${d>0?'押し目':'戻り'}の終わりのサイン（${nf}つの技法がそろった${pmd===d?'・予測市場も同じ向き':pmd===-d?'・予測市場は逆向きなので技法を多めに':''}）：${Object.entries(fam).map(([k,v])=>k+'＝'+v.join('・')).join(' ／ ')}`,items:sc.items,score:sc.score,fam,nf,need,with1h,
@@ -76,11 +77,11 @@ function decide(T,st,opt){const o=Object.assign({},DEF,opt||{});st=st||{};const 
     if(!st.call&&st.trig&&st.trig.t===prevT){const g=st.trig,okL=g.dir>0&&K.l[N-1]>g.low,okS=g.dir<0&&K.h[N-1]<g.high;
       if((okL||okS)&&r.bias===g.dir&&(!st.cool||now>=st.cool)){st.call=g.dir;st.since=now;st.why=g.why+'（次の足で確認済み）';st.trig=null;
         const A=r.tf.m5.atr;let ext=g.dir>0?g.low:g.high;for(let q=Math.max(0,N-6);q<N;q++)ext=g.dir>0?Math.min(ext,K.l[q]):Math.max(ext,K.h[q]);
-        let sl=ext-g.dir*.2*A;if(Math.abs(c-sl)<.5*A)sl=c-g.dir*.5*A;st.entry=c;st.sl=sl;st.tp=c+g.dir*2*Math.abs(c-sl)}
+        let sl=ext-g.dir*.2*A;if(Math.abs(c-sl)<.5*A)sl=c-g.dir*.5*A;st.entry=c;st.sl=sl;st.tp=c+g.dir*o.rr*Math.abs(c-sl)}
       else{st.trig=null;st.failWhy='サインの次の足で否定された'}}
     if(!st.call&&r.dir){st.trig=Object.assign({dir:r.dir,why:r.why},r.trig)}}
   if(st.call)out.how=r.timing||!r.tf.m1?'market':'limit';
-  out.fam=r.fam||{};out.nf=r.nf||0;out.bias=r.bias||0;out.need=r.need||o.minFam;
+  out.fam=r.fam||{};out.nf=r.nf||0;out.bias=r.bias||0;out.need=r.need||o.minFam;out.near=r.near||0;
   out.call=st.call||0;if(st.call){out.entry=st.entry;out.sl=st.sl;out.tp=st.tp;const m1=r.tf.m1;out.how=!m1||m1.macd===st.call?'market':'limit'}out.limit=r.tf.m5.e20;
   out.why=st.call?(st.why||r.why):(st.cool&&now<st.cool?`判断を解除したばかり（${st.endWhy||''}）→ ${Math.ceil((st.cool-now)/6e4)}分は様子見`:(st.trig?`${st.trig.why} → 次の5分足で確認待ち`:r.why));
   return out}
@@ -128,6 +129,14 @@ function backtest(K5,opt){const o=Object.assign({},DEF,opt||{}),N=K5.c.length,ou
   const half=out.filter(t=>t.t>=K5.t[Math.floor(N/2)]),hs=half.reduce((a,t)=>a+t.ret,0),fs=sum-hs;
   const stat={n,w,win:n?w/n:0,sum,avg,pf:gl?gw/gl:(gw?9:0),tstat:sd?avg/(sd/Math.sqrt(n)):0,first:fs,second:hs};
   stat.pass=n>=15&&sum>0&&stat.pf>=1.25&&stat.tstat>=1.7&&fs>0&&hs>0;return {trades:out,stat}}
-const ENG={DEF,TFMS,FAMS,pmParse,pmPick,pmJudge,families,read,raw,decide,hold,size,backtest};
+function tune(K5,base,onStep){const grid=[];for(const minFam of [2,3])for(const rr of [1.5,2.5])for(const strict1h of [false,true])grid.push({minFam,rr,strict1h});
+  const cut=K5.t[Math.floor(K5.t.length*.6)],st=L=>{const n=L.length,w=L.filter(t=>t.ret>0).length,sum=L.reduce((a,t)=>a+t.ret,0),gw=L.filter(t=>t.ret>0).reduce((a,t)=>a+t.ret,0),gl=-L.filter(t=>t.ret<=0).reduce((a,t)=>a+t.ret,0);
+    const avg=n?sum/n:0,sd=n>1?Math.sqrt(L.reduce((a,t)=>a+(t.ret-avg)**2,0)/(n-1)):0;return {n,w,win:n?w/n:0,sum,pf:gl?gw/gl:(gw?9:0),tstat:sd?avg/(sd/Math.sqrt(n)):0}};
+  const rows=[];grid.forEach((g,k)=>{const B=backtest(K5,Object.assign({},base||{},g));rows.push({opt:g,all:B.stat,sel:st(B.trades.filter(t=>t.t<cut)),val:st(B.trades.filter(t=>t.t>=cut)),trades:B.trades});onStep&&onStep(k+1,grid.length)});
+  /* choose by the older part only: biggest total with at least 10 calls */
+  const ok=rows.filter(r=>r.sel.n>=10).sort((a,b)=>b.sel.sum-a.sel.sum),best=ok[0]||null;
+  const pass=!!(best&&best.sel.sum>0&&best.val.n>=8&&best.val.sum>0&&best.val.pf>=1.2);
+  return {rows:rows.map(r=>({opt:r.opt,all:r.all,sel:r.sel,val:r.val})),best:best?{opt:best.opt,sel:best.sel,val:best.val,all:best.all,trades:best.trades}:null,pass,cut}}
+const ENG={tune,DEF,TFMS,FAMS,pmParse,pmPick,pmJudge,families,read,raw,decide,hold,size,backtest};
 if(typeof module!=='undefined')module.exports=ENG;else root.ENG=ENG;
 })(typeof self!=='undefined'?self:this);
