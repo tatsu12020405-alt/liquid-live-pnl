@@ -27,4 +27,12 @@ function climb(n,drift=.00008,wave=.0012){const a=[];for(let i=0;i<n;i++)a.push(
  const h2=ENG.hold(T,{side:-1,entry:mid*.99,size:.01,upnl:-mid*.0001,margin:mid/20,liq:mid*1.5,mid},{fee:.0004});ok(h2.act==='EXIT','15分足と5分足が両方逆なら逃げる');
  const h3=ENG.hold(T,{side:1,entry:mid,size:1,upnl:0,margin:mid/20,liq:mid*.995,mid},{fee:.0004});ok(h3.act==='EXIT'&&/強制決済/.test(h3.why[0]),'清算まで1%未満なら逃げる');
  const h4=ENG.hold(T,{side:1,entry:mid*.99,size:.01,upnl:5,peak:100,margin:mid/20,liq:mid*.8,mid,openedAt:Date.now()-36e5},{fee:.0004});ok(h4.act==='TAKE','含み益が最高から半分以上減ったら利確')}
+/* prediction markets */
+{const meta={outcomes:[{outcome:7,name:'Recurring',description:'class:priceBinary|underlying:BTC|expiry:20261217-0345|targetPrice:44850|period:15m',sideSpecs:[{name:'Yes'},{name:'No'}]},{outcome:3,description:'class:other'}]};
+ const L=ENG.pmParse(meta);ok(L.length===1&&L[0].yes==='#70'&&L[0].target===44850&&L[0].expiry===Date.UTC(2026,11,17,3,45),'予測市場の目標・期限・コインを読める');
+ const now=Date.UTC(2026,11,17,3,37),K1={c:Array.from({length:120},(_,i)=>45000*(1+(i%2?.0005:-.0005)))};
+ const flat=ENG.pmJudge(L[0],.5,44850,K1,now);ok(flat&&Math.abs(flat.model-.5)<.02&&flat.dir===0,'目標と同じ値段・50% → 偏りなし');
+ const bull=ENG.pmJudge(L[0],.75,44850,K1,now);ok(bull.dir===1&&/上寄り/.test(bull.text),'値動きでは50%なのに市場75% → 上寄り');
+ const done=ENG.pmJudge(L[0],.99,45149,K1,now);ok(done.dir===0&&/ほぼ決まって/.test(done.text),'99%みたいに決まってる市場は参考にしない');
+ ok(ENG.pmPick(L,'BTC',Date.UTC(2026,11,17,3,45))===null,'期限切れの市場は使わない')}
 console.log(`${pass} passed, ${fail} failed`);process.exit(fail?1:0);

@@ -37,12 +37,31 @@ function raw(T,o){const h1=read(T['1h']),m15=read(T['15m']),m5=read(T['5m']),m1=
      with at least one of them on the newest bar */
   const K=T['5m'],N=K.c.length,I=RVm.prep(K,{}),sc=RVm.scoreBar(I,N-1,d),fam={};
   for(let q=Math.max(0,N-3);q<N;q++){const f=families(q===N-1?sc:RVm.scoreBar(I,q,d));for(const k in f)fam[k]=[...new Set([...(fam[k]||[]),...f[k]])]}
-  const nf=Object.keys(fam).length,need=with1h?o.minFam:o.minFam+1,nowLit=Object.keys(families(sc)).length>0;
+  const pmd=o.pmDir||0,nf=Object.keys(fam).length,need=Math.max(o.minFam,(with1h?o.minFam:o.minFam+1)+(pmd===d?-1:pmd===-d?1:0)),nowLit=Object.keys(families(sc)).length>0;
   if(nf<need||!nowLit){const pull=d*(m5.close-m5.e20)<0;return {dir:0,why:pull?`大きい流れは${name}。今は${d>0?'押し目':'戻り'}中 → ロウソク足・テクニカルで${d>0?'押し目':'戻り'}の終わりのサイン待ち`:`大きい流れは${name}。${d>0?'押し目':'戻り'}を待つ（伸びたところは追わない）`,tf,bias,score:sc.score,fam,nf,need}}
   /* 1m decides HOW to enter: a turn on 1m too → market; otherwise a limit near the 5m average */
   let timing=!m1||m1.macd===d;if(!timing&&T['1m']&&T['1m'].c.length>60){const I1=RVm.prep(T['1m'],{}),s1=RVm.scoreBar(I1,T['1m'].c.length-1,d);timing=s1.score>=2}
-  return {dir:d,timing,how:timing?'market':'limit',limit:m5.e20,why:`${name}の流れ（${with1h?'1時間・15分':'15分。1時間足は逆なので3技法そろいで'}）で、5分足に${d>0?'押し目':'戻り'}の終わりのサイン（${nf}つの技法がそろった）：${Object.entries(fam).map(([k,v])=>k+'＝'+v.join('・')).join(' ／ ')}`,items:sc.items,score:sc.score,fam,nf,need,with1h,
+  return {dir:d,timing,how:timing?'market':'limit',limit:m5.e20,why:`${name}の流れ（${with1h?'1時間・15分':'15分。1時間足は逆なので3技法そろいで'}）で、5分足に${d>0?'押し目':'戻り'}の終わりのサイン（${nf}つの技法がそろった${pmd===d?'・予測市場も同じ向き':pmd===-d?'・予測市場は逆向きなので技法を多めに':''}）：${Object.entries(fam).map(([k,v])=>k+'＝'+v.join('・')).join(' ／ ')}`,items:sc.items,score:sc.score,fam,nf,need,with1h,
     trig:{low:K.l[N-1],high:K.h[N-1],close:K.c[N-1],t:K.t[N-1]},tf,bias}}
+
+/* ---------- Liquid / Hyperliquid prediction markets (HIP-4 outcome markets) ----------
+   outcomeMeta → outcomes[] with description "class:priceBinary|underlying:BTC|expiry:20261217-0345|targetPrice:44850|period:15m".
+   Side s of outcome N trades as coin "#(10N+s)"; its price (0..1) = the crowd's probability of that side. */
+function pmParse(meta){const out=[];for(const o of (meta&&meta.outcomes)||[]){const kv={};String(o.description||'').split('|').forEach(x=>{const i=x.indexOf(':');if(i>0)kv[x.slice(0,i)]=x.slice(i+1)});
+    if(kv.class!=='priceBinary'||!kv.underlying||!kv.targetPrice||!kv.expiry)continue;const m=/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(kv.expiry);if(!m)continue;
+    const sides=(o.sideSpecs||[]).map(x=>String(x.name||'')),yi=Math.max(0,sides.findIndex(n=>/^(yes|template:long|up)$/i.test(n)));
+    out.push({outcome:o.outcome,coin:kv.underlying,target:+kv.targetPrice,expiry:Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5]),period:kv.period||'',yes:'#'+(o.outcome*10+yi)})}return out}
+/* pick the soonest-expiring market for a coin that still has ≥1 minute left */
+function pmPick(list,coin,now){return list.filter(m=>m.coin===coin&&m.expiry-now>6e4).sort((a,b)=>a.expiry-b.expiry)[0]||null}
+const Phi=z=>{const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p};
+/* crowd probability vs. what plain price movement would give (from 1m volatility). lean > 0 = the crowd is more bullish than the math. */
+function pmJudge(m,prob,px,K1,now){if(!m||!(prob>=0&&prob<=1)||!px)return null;const mins=(m.expiry-now)/6e4;let model=null;
+  if(K1&&K1.c&&K1.c.length>30){const c=K1.c,n=Math.min(120,c.length-1);let v=0;for(let i=c.length-n;i<c.length;i++){const r=Math.log(c[i]/c[i-1]);v+=r*r}const sig=Math.sqrt(v/n)*Math.sqrt(Math.max(mins,.5));model=sig>0?Phi(Math.log(px/m.target)/sig):(px>m.target?1:0)}
+  const lean=model==null?0:prob-model,decided=prob>=.9||prob<=.1;
+  /* a usable lean needs an undecided market (10–90%) and a gap of 8+ points vs the math */
+  const dir=!decided&&Math.abs(lean)>=.08?Math.sign(lean):0;
+  const text=`予測市場（${m.period||''}・目標 ${m.target}・あと${Math.max(0,Math.round(mins))}分）：上で終わる ${Math.round(prob*100)}%`+(model==null?'':`／値動きだけなら ${Math.round(model*100)}%`)+(dir?` → 参加者は${dir>0?'上':'下'}寄り`:decided?' → ほぼ決まっていて参考にならない':' → 参加者の偏りなし');
+  return {target:m.target,expiry:m.expiry,period:m.period,prob,model,lean,dir,mins,text}}
 
 /* the decision with memory: state = {call, since, pend, pendN, pendT, cool, lastT} (keep it per coin) */
 function decide(T,st,opt){const o=Object.assign({},DEF,opt||{});st=st||{};const r=raw(T,o),now=r.tf&&r.tf.m5?r.tf.m5.t:0,out={...r,state:st};
@@ -109,6 +128,6 @@ function backtest(K5,opt){const o=Object.assign({},DEF,opt||{}),N=K5.c.length,ou
   const half=out.filter(t=>t.t>=K5.t[Math.floor(N/2)]),hs=half.reduce((a,t)=>a+t.ret,0),fs=sum-hs;
   const stat={n,w,win:n?w/n:0,sum,avg,pf:gl?gw/gl:(gw?9:0),tstat:sd?avg/(sd/Math.sqrt(n)):0,first:fs,second:hs};
   stat.pass=n>=15&&sum>0&&stat.pf>=1.25&&stat.tstat>=1.7&&fs>0&&hs>0;return {trades:out,stat}}
-const ENG={DEF,TFMS,FAMS,families,read,raw,decide,hold,size,backtest};
+const ENG={DEF,TFMS,FAMS,pmParse,pmPick,pmJudge,families,read,raw,decide,hold,size,backtest};
 if(typeof module!=='undefined')module.exports=ENG;else root.ENG=ENG;
 })(typeof self!=='undefined'?self:this);

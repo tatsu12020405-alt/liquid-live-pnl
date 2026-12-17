@@ -54,13 +54,16 @@ const nm=c=>c.replace(/^xyz:/,'');
 async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};let pos=[];
   if(S.addr){try{const cs=await info({type:'clearinghouseState',user:S.addr});pos=(cs.assetPositions||[]).map(a=>a.position).filter(p=>+p.szi!==0).map(p=>({coin:p.coin,side:+p.szi>0?1:-1,entry:+p.entryPx,size:Math.abs(+p.szi),upnl:+p.unrealizedPnl,margin:+p.marginUsed,liq:+p.liquidationPx||null}))}catch(e){}}
   const coins=[...new Set([...(S.coins||['BTC']),...pos.map(p=>p.coin)])].slice(0,6);state.eng=state.eng||{};
+  let PML=null;
   for(const coin of coins){let T;try{const [a,b,c,d]=await Promise.all([bars(coin,'1m',150),bars(coin,'5m',150),bars(coin,'15m',150),bars(coin,'1h',150)]);T={'1m':a,'5m':b,'15m':c,'1h':d}}catch(e){continue}
     if(T['5m'].c.length<80)continue;const mid=T['1m'].c[T['1m'].c.length-1]||T['5m'].c[T['5m'].c.length-1];
     /* the same engine as the site: one decision, no flip-flopping */
-    const est=state.eng[coin]||{},before=est.call||0,r=ENG.decide(T,est);state.eng[coin]=est;if(JSON.stringify(est)!==JSON.stringify(state.engPrev&&state.engPrev[coin]))state.dirty=true;
+    let pm=null;try{if(!PML)PML=ENG.pmParse(await info({type:'outcomeMeta'}));const m=ENG.pmPick(PML,coin,Date.now());if(m){const b=await info({type:'l2Book',coin:m.yes}),L=b&&b.levels,bid=L&&L[0]&&L[0][0]?+L[0][0].px:null,ask=L&&L[1]&&L[1][0]?+L[1][0].px:null;
+      pm=ENG.pmJudge(m,bid!=null&&ask!=null?(bid+ask)/2:(bid??ask),T['1m']&&T['1m'].c[T['1m'].c.length-1],T['1m'],Date.now())}}catch(e){}
+    const est=state.eng[coin]||{},before=est.call||0,r=ENG.decide(T,est,{pmDir:pm?pm.dir:0});state.eng[coin]=est;if(JSON.stringify(est)!==JSON.stringify(state.engPrev&&state.engPrev[coin]))state.dirty=true;
     /* entry calls only if the engine passed the real-data check (or with a clear 未検証 label if it was never checked) */
     if(S.wantEntry!==false&&r.call&&r.call!==before)out.push({key:`call:${coin}:${est.since}`,title:`${r.call>0?'▶ LONG':'▶ SHORT'}：${nm(coin)}${S.engPass===true?'':S.engPass===false?'（⚠検証では負け・小さめに）':'（未検証）'}`,
-      body:`${r.why} ・ 入る ${fmt(r.entry)} ・ 損切り ${fmt(r.sl)} ・ 利確 ${fmt(r.tp)} ・ 入り方：${r.how==='market'?'成行でOK':'指値で '+fmt(r.limit)+' 付近まで待つ'}`,tag:'call-'+coin});
+      body:`${r.why} ・ 入る ${fmt(r.entry)} ・ 損切り ${fmt(r.sl)} ・ 利確 ${fmt(r.tp)} ・ 入り方：${r.how==='market'?'成行でOK':'指値で '+fmt(r.limit)+' 付近まで待つ'}${pm&&pm.dir?' ・ 予測市場は'+(pm.dir===r.call?'同じ向き':'⚠逆向き'):''}`,tag:'call-'+coin});
     if(S.wantEntry!==false&&!r.call&&before)out.push({key:`end:${coin}:${est.lastT}`,title:`■ 見送りに戻った：${nm(coin)}`,body:`${est.endWhy||''}。新しく入るのは${ENG.DEF.cooldownMin}分待つ（持ってるポジションは下の判断に従う）`,tag:'call-'+coin});
     /* reversal score: reference only, and only if the user asked for it */
     if((S.minLevel||2)<=3){const I=RV.prep(T['5m'],S.cfg||{}),N=T['5m'].c.length,t=T['5m'].t[N-1];for(const d of [1,-1]){const s=RV.scoreBar(I,N-1,d),lv=RV.level(s.score,I.C);
