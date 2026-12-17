@@ -34,12 +34,15 @@ function raw(T,o){const m15=read(T['15m']),m5=read(T['5m']),m1=read(T['1m']),h1=
   const tf={h1,m15,m5,m1},bias=m5.trend||0,sl5=slope(T['5m'],3),with1h=m15.trend===bias;
   if(!bias)return {dir:0,why:'5分足の流れがはっきりしない',tf,bias};
   if(o.strict1h&&!with1h)return {dir:0,why:'5分足と15分足の流れが逆 → この設定では入らない',tf,bias};
-  const d=bias,name=d>0?'上':'下';if(!RVm)return {dir:0,why:'判定モジュールがない',tf,bias};
+  const d=bias,name=d>0?'上':'下';
+  /* 30-minute forecast (only when it has proven itself on unseen data): against → don't enter; with → one technique fewer */
+  if(o.fcDir===-d)return {dir:0,why:`5分足は${name}向きだけど、これから30分の予測は${d>0?'下':'上'}（${Math.round((d>0?1-o.fcP:o.fcP)*100)}%）→ 入らない`,tf,bias};
+  if(!RVm)return {dir:0,why:'判定モジュールがない',tf,bias};
   /* a setup builds over a few candles (RSI turns, then the candle, then MACD): count the techniques lit on the last 3 closed 5m bars,
      with at least one of them on the newest bar */
   const K=T['5m'],N=K.c.length,I=RVm.prep(K,{}),sc=RVm.scoreBar(I,N-1,d),fam={};
   for(let q=Math.max(0,N-3);q<N;q++){const f=families(q===N-1?sc:RVm.scoreBar(I,q,d));for(const k in f)fam[k]=[...new Set([...(fam[k]||[]),...f[k]])]}
-  const pmd=o.pmDir||0,nf=Object.keys(fam).length,need=Math.max(o.minFam,(with1h?o.minFam:o.minFam+1)+(pmd===d?-1:pmd===-d?1:0)),nowLit=Object.keys(families(sc)).length>0;
+  const pmd=o.pmDir||0,nf=Object.keys(fam).length,need=Math.max(1,(o.fcDir===d?-1:0)+Math.max(o.minFam,(with1h?o.minFam:o.minFam+1)+(pmd===d?-1:pmd===-d?1:0))),nowLit=Object.keys(families(sc)).length>0;
   if((nf<need||!nowLit)&&o.ride&&with1h){const c=K.c,h=K.h,l=K.l,dist=d*(m5.close-m5.e20)/m5.atr;let brk=true;
     for(let q=N-4;q<N-1;q++)if(d>0?h[N-1]<=h[q]:l[N-1]>=l[q])brk=false;
     const body=d*(c[N-1]-K.o[N-1])>0,rsiOk=d>0?m5.rsi>50&&m5.rsi<75:m5.rsi<50&&m5.rsi>25;
@@ -50,7 +53,7 @@ function raw(T,o){const m15=read(T['15m']),m5=read(T['5m']),m1=read(T['1m']),h1=
   if(nf<need||!nowLit){const pull=d*(m5.close-m5.e20)<0;return {dir:0,why:pull?`5分足の流れは${name}。今は${d>0?'押し目':'戻り'}中 → ロウソク足・テクニカルで${d>0?'押し目':'戻り'}の終わりのサイン待ち`:`5分足の流れは${name}。${d>0?'押し目':'戻り'}を待つ（伸びたところは追わない）`,tf,bias,score:sc.score,fam,nf,need,near:nf>=need-1?d:0}}
   /* 1m decides HOW to enter: a turn on 1m too → market; otherwise a limit near the 5m average */
   let timing=!m1||m1.macd===d;if(!timing&&T['1m']&&T['1m'].c.length>60){const I1=RVm.prep(T['1m'],{}),s1=RVm.scoreBar(I1,T['1m'].c.length-1,d);timing=s1.score>=2}
-  return {dir:d,timing,how:timing?'market':'limit',limit:m5.e20,why:`${name}の流れ（${with1h?'5分足・15分足も同じ':'5分足。15分足は逆なので技法1つ多めで'}）で、5分足に${d>0?'押し目':'戻り'}の終わりのサイン（${nf}つの技法がそろった${pmd===d?'・予測市場も同じ向き':pmd===-d?'・予測市場は逆向きなので技法を多めに':''}）：${Object.entries(fam).map(([k,v])=>k+'＝'+v.join('・')).join(' ／ ')}`,items:sc.items,score:sc.score,fam,nf,need,with1h,
+  return {dir:d,timing,how:timing?'market':'limit',limit:m5.e20,why:`${name}の流れ（${with1h?'5分足・15分足も同じ':'5分足。15分足は逆なので技法1つ多めで'}）で、5分足に${d>0?'押し目':'戻り'}の終わりのサイン（${nf}つの技法がそろった${o.fcDir===d?'・30分予測も同じ向き':''}${pmd===d?'・予測市場も同じ向き':pmd===-d?'・予測市場は逆向きなので技法を多めに':''}）：${Object.entries(fam).map(([k,v])=>k+'＝'+v.join('・')).join(' ／ ')}`,items:sc.items,score:sc.score,fam,nf,need,with1h,
     trig:{low:K.l[N-1],high:K.h[N-1],close:K.c[N-1],t:K.t[N-1]},tf,bias}}
 
 /* ---------- Liquid / Hyperliquid prediction markets (HIP-4 outcome markets) ----------

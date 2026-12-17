@@ -35,4 +35,8 @@ function climb(n,drift=.00008,wave=.0012){const a=[];for(let i=0;i<n;i++)a.push(
  const bull=ENG.pmJudge(L[0],.75,44850,K1,now);ok(bull.dir===1&&/上寄り/.test(bull.text),'値動きでは50%なのに市場75% → 上寄り');
  const done=ENG.pmJudge(L[0],.99,45149,K1,now);ok(done.dir===0&&/ほぼ決まって/.test(done.text),'99%みたいに決まってる市場は参考にしない');
  ok(ENG.pmPick(L,'BTC',Date.UTC(2026,11,17,3,45))===null,'期限切れの市場は使わない')}
+/* 30-minute forecast */
+{let seed=11,r=()=>(seed=(seed*16807)%2147483647)/2147483647;const K={t:[],o:[],h:[],l:[],c:[],v:[]};let p=50000;for(let i=0;i<5000;i++){const o=p;p*=1+.0004+(r()-.5)*.004;K.t.push(17e11+i*3e5);K.o.push(o);K.h.push(Math.max(o,p)*(1+r()*.0008));K.l.push(Math.min(o,p)*(1-r()*.0008));K.c.push(p);K.v.push(100)}
+ const a=ENG.backtest(K,{}).stat.n,b=ENG.backtest(K,{fcDir:-1,fcP:.3}).stat,c2=ENG.backtest(K,{fcDir:1,fcP:.7}).stat.n;
+ ok(b.n<a,'30分予測が逆なら入らない（'+a+'→'+b.n+'回）');ok(c2>=a,'30分予測が同じ向きなら入りやすくなる（'+a+'→'+c2+'回）')}
 console.log(`${pass} passed, ${fail} failed`);process.exit(fail?1:0);
