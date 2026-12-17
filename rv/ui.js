@@ -12,6 +12,11 @@ function ucfg(){let c={};try{c=JSON.parse(store.get('lq_rv_ui')||'{}')}catch(e){
 const saveCfg=c=>store.set('lq_rv_cfg',JSON.stringify(c)),saveU=c=>store.set('lq_rv_ui',JSON.stringify(c));
 /* ---------- data: closed bars only ---------- */
 const DC={};
+/* run heavy work in a Web Worker (falls back to this thread if workers are unavailable) */
+let CW=null,CWid=0;const CWp={};
+function calc(op,a,onProgress){try{if(!CW){CW=new Worker('rv/calc-worker.js');CW.onmessage=e=>{const m=e.data,p=CWp[m.id];if(!p)return;if(m.progress){p.prog&&p.prog(...m.progress);return}delete CWp[m.id];m.err?p.rej(new Error(m.err)):p.res(m.ok)};CW.onerror=()=>{CW=false}}}catch(e){CW=false}
+  if(!CW){const f={backtest:()=>ENG.backtest(...a),tune:()=>ENG.tune(a[0],a[1],onProgress,a[2]),evaluateAll:()=>LAB.evaluateAll(...a),scan:()=>RV.scan(...a)}[op];return new Promise(r=>setTimeout(()=>r(f()),0))}
+  const id=++CWid;return new Promise((res,rej)=>{CWp[id]={res,rej,prog:onProgress};CW.postMessage({id,op,a})})}
 async function rows(coin,iv,n){const key=coin+'|'+iv,ms=MS[iv],now=Date.now(),X=DC[key];
   if(X&&now-X.at<Math.min(ms/2,2e4)&&Math.floor((now-1500)/ms)===Math.floor((X.at-1500)/ms))return X.K;
   const r=await info({type:'candleSnapshot',req:{coin,interval:iv,startTime:now-n*ms,endTime:now}});
@@ -104,7 +109,7 @@ setInterval(render,2000);
 const CH={};let geo=null;
 function chartScan(){const key=S.view+'|'+S.iv,ms=MS[S.iv];if(!ms)return null;const X=CH[key]||(CH[key]={});
   if(!X.busy&&(!X.at||Date.now()-X.at>Math.min(ms,6e4))){X.busy=true;(async()=>{try{const K=await rows(S.view,S.iv,3000);let KH=null;const h=HTF[S.iv];try{KH=await rows(S.view,h,1500)}catch(e){}
-      X.res=RV.scan(K,cfg(),ms,KH,MS[h]);X.K=K;X.at=Date.now()}catch(e){X.at=Date.now()}finally{X.busy=false;if(S.view+'|'+S.iv===key)drawChart()}})()}
+      X.res=await calc('scan',[K,cfg(),ms,KH,MS[h]]);X.K=K;X.at=Date.now()}catch(e){X.at=Date.now()}finally{X.busy=false;if(S.view+'|'+S.iv===key)drawChart()}})()}
   return X.res?X:null}
 function draw(o){const U=ucfg(),X=chartScan();if(!X)return;const {g,C,x0,cw,y,PH}=o,I=X.res.I,ti=new Map();for(let i=0;i<I.N;i++)ti.set(I.K.t[i],i);
   const idx=C.map(k=>ti.get(k.t));
@@ -131,7 +136,7 @@ function draw(o){const U=ucfg(),X=chartScan();if(!X)return;const {g,C,x0,cw,y,PH
     const st=P.stat;g.fillStyle='rgba(10,11,14,.75)';g.fillRect(8,92,210,16);g.fillStyle='#d7d9de';g.font='700 10px Inter';g.fillText(`過去の判断 ${st.n}回 ${st.w}勝 合計${(st.sum>=0?'+':'')+(st.sum*100).toFixed(1)}%（手数料込）`,12,104)}
   geo={marks}}
 const PC={};function pastCalls(c){if(!c||!window.ENG)return null;const X=PC[c]||(PC[c]={});
-  if(!X.busy&&(!X.at||Date.now()-X.at>3e5)){X.busy=true;(async()=>{try{const K=await rows(c,'5m',3000);X.res=ENG.backtest(K,{})}catch(e){}finally{X.at=Date.now();X.busy=false;drawChart()}})()}return X.res||null}
+  if(!X.busy&&(!X.at||Date.now()-X.at>3e5)){X.busy=true;(async()=>{try{const K=await rows(c,'5m',3000);X.res=await calc('backtest',[K,Object.assign({},engOpt(),{pmDir:0})])}catch(e){}finally{X.at=Date.now();X.busy=false;drawChart()}})()}return X.res||null}
 /* tap / hover on a marker shows its breakdown */
 function pick(ev){if(!geo)return;const cv=$('cv'),r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;let best=null,bd=18;for(const m of geo.marks){const d=Math.hypot(m.x-x,m.y-y);if(d<bd){bd=d;best=m}}
   if(best){S.rvTip={t:best.a.t,dir:best.a.dir,at:Date.now()};drawChart();return true}return false}
@@ -209,10 +214,10 @@ async function pmFor(c,K1){const now=Date.now();if(now-PMM.at>6e4){try{PMM={at:n
   const m=ENG.pmPick(PMM.list,c,now);if(!m)return null;const b=await info({type:'l2Book',coin:m.yes}),L=b&&b.levels;const bid=L&&L[0]&&L[0][0]?+L[0][0].px:null,ask=L&&L[1]&&L[1][0]?+L[1][0].px:null;
   const prob=bid!=null&&ask!=null?(bid+ask)/2:(bid??ask);const px=K1&&K1.c.length?K1.c[K1.c.length-1]:null;return ENG.pmJudge(m,prob,px,K1,now)}
 async function engTick(){if(engBusy)return;engBusy=true;try{const cs=new Set(allPos().map(p=>p.coin));try{WL().forEach(c=>cs.add(c))}catch(e){}if(S.view)cs.add(S.view);
-  for(const c of cs){try{const [a,b,d,e]=await Promise.all([rows(c,'1m',300),rows(c,'5m',300),rows(c,'15m',300),rows(c,'30m',300)]);const T={'1m':a,'5m':b,'15m':d,'30m':e};
+  await Promise.all([...cs].map(async c=>{try{const [a,b,d,e]=await Promise.all([rows(c,'1m',300),rows(c,'5m',300),rows(c,'15m',300),rows(c,'30m',300)]);const T={'1m':a,'5m':b,'15m':d,'30m':e};
     let pm=null;try{pm=await pmFor(c,T['1m'])}catch(e){}
-    const st=engState(c),r=ENG.decide(T,st,Object.assign({},engOpt(),{pmDir:pm?pm.dir:0}));store.set('lq_eng_'+c,JSON.stringify(st));ENGNOW[c]={T,d:r,pm,at:Date.now()};try{trackUpdate(c,ENGNOW[c])}catch(e){}}catch(err){}}}finally{engBusy=false;render()}}
-setTimeout(engTick,2000);setInterval(engTick,5000);
+    const st=engState(c),r=ENG.decide(T,st,Object.assign({},engOpt(),{pmDir:pm?pm.dir:0}));store.set('lq_eng_'+c,JSON.stringify(st));ENGNOW[c]={T,d:r,pm,at:Date.now()};try{trackUpdate(c,ENGNOW[c])}catch(e){}}catch(err){}}))}finally{engBusy=false;render()}}
+setTimeout(engTick,300);setInterval(engTick,5000);
 /* the five techniques: which ones are lit on the last closed 5m bar (in the direction of the big trend) */
 function pmHTML(c,e){const P=window.ENGNOW&&ENGNOW[c]&&ENGNOW[c].pm;if(!P)return '<div class="n">予測市場：このコインは今やってない（またはまだ読めてない）</div>';
   const agree=e&&e.d&&P.dir?(P.dir===e.d?'<b class="up">判断と同じ向き</b>':'<b class="dn">⚠ 判断と逆向き。入るなら小さめに</b>'):'';
@@ -265,11 +270,11 @@ async function run(coin){if(running)return;running=true;const st=$('labst');cons
     say('15分足（約200日）を読み込み中…');let r=await bin(coin,'15m',20);if(r){series['15m']=toK(r);src['15m']='Binance'}else{series['15m']=toK(await hl(coin,'15m',5000));src['15m']='Hyperliquid'}
     say('1時間足（約2年）を読み込み中…');r=await bin(coin,'1h',18);if(r){series['1h']=toK(r);src['1h']='Binance'}else{series['1h']=toK(await hl(coin,'1h',5000));src['1h']='Hyperliquid'}
     say('判断エンジンを3つのモード×4設定、5分足（約70日）で試してる…');let engine=null,engModes={};try{let r5=await bin(coin,'5m',20);const K5=r5?toK(r5):series['5m'];
-      for(const m of ['safe','normal','active']){const U=ENG.tune(K5,{fee},(k,n)=>say(`判断エンジン：${ENG.MODES[m].name}モードを試してる… ${k}/${n}`),m);await new Promise(r=>setTimeout(r,0));
+      for(const m of ['safe','normal','active']){const U=await calc('tune',[K5,{fee},m],(k,n)=>say(`判断エンジン：${ENG.MODES[m].name}モードを試してる… ${k}/${n}`));await new Promise(r=>setTimeout(r,0));
         engModes[m]=U.best?Object.assign({},U.best.val,{v:2,mode:m,pass:U.pass,opt:U.best.opt,sel:U.best.sel,all:U.best.all,bars:K5.c.length,days:(K5.t[K5.t.length-1]-K5.t[0])/864e5,cut:U.cut}):{v:2,mode:m,pass:false,n:0,w:0,win:0,sum:0,bars:K5.c.length,days:(K5.t[K5.t.length-1]-K5.t[0])/864e5}}
       engine=engModes[engMode()]}catch(e){}
     say('8技法×4つの逃げ方×3つの時間足を計算中…');await new Promise(r=>setTimeout(r,30));
-    const R=LAB.evaluateAll(series,{fee});
+    const R=await calc('evaluateAll',[series,{fee}]);
     const rows=[];for(const tf in R.res)for(const x of R.res[tf].rows)rows.push({tf,entry:x.entry,exit:x.exit,sel:x.sel,val:x.val,last:x.last,pick:R.best&&R.best.tf===tf&&R.best.row===x});
     const meta={};for(const tf in series){const K=series[tf];meta[tf]={bars:K.c.length,from:K.t[0],to:K.t[K.c.length-1],split:R.res[tf].splitT,src:src[tf]}}
     const out={at:Date.now(),coin,fee,engine,engModes,adopted:R.adopted,best:R.best?{tf:R.best.tf,entry:R.best.row.entry,exit:R.best.row.exit,val:R.best.row.val,sel:R.best.row.sel,last:R.best.row.last}:null,
