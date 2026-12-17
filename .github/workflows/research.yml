@@ -1,0 +1,28 @@
+name: research-10y
+on:
+  push:
+    branches: [main]
+    paths: ['research/run.js', 'research/trigger', '.github/workflows/research.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: research, cancel-in-progress: true }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        sym: [BTCUSDT, ETHUSDT, SOLUSDT]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node --max-old-space-size=6000 research/run.js ${{ matrix.sym }} 0.0021 2>&1 | tee research/${{ matrix.sym }}.log
+      - name: commit
+        run: |
+          git config user.name "research-bot"; git config user.email "research-bot@users.noreply.github.com"
+          git add research/${{ matrix.sym }}.json research/${{ matrix.sym }}.log
+          git commit -m "research: ${{ matrix.sym }} 10y [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push -q && break; sleep $((i*7)); done
