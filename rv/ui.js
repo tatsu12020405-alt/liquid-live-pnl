@@ -249,13 +249,13 @@ function outlookHTML(c){const T=olt(c),E=window.ENGNOW&&ENGNOW[c],K=liveK(c,E&&E
   const u=x.up30,arrow=u>=.52?'up':u<=.48?'dn':'flat';
   const big=arrow==='up'?'↑ 上がる':arrow==='dn'?'↓ 下がる':'→ 分からない';
   const pct=arrow==='dn'?Math.round((1-u)*100):Math.round(u*100);
-  const danger=s.d?(hi?`⚠ 急に${dir}がるかも`:''):(hi?'⚠ 急に大きく動くかも':'');
-  return box(`<div class="olh">30分後<i class="oll">● LIVE ${new Date().toLocaleTimeString('ja-JP')}</i></div>
+  const danger=s.d?(hi?`⚠ 途中で急に${dir}がるかも`:''):(hi?'⚠ 途中で急に大きく動くかも':'');
+  return box(`<div class="olh">これから30分間<i class="oll">● LIVE ${new Date().toLocaleTimeString('ja-JP')}</i></div>
    <div class="olbig ${arrow}">${big}${arrow==='flat'?'':`<small>${pct}%</small>`}</div>
    ${danger?`<div class="oldg">${danger}</div>`:''}
    <details class="old"><summary>くわしく</summary>
-   <div class="n">30分後に上にいる確率 ${pc(u)}（BTC・ETH・SOLの10年分で、同じ形のあと実際に上だった割合。表に使ってない月で確かめてずれは1%未満）</div>
-   <div class="n">急に${s.d?dir:'どちらか'}へ跳ねる確率 ${pc(x.rev)}（普段 ${pc(base)}）${why.length?' ・ '+why.join('・'):''}</div>
+   <div class="n">30分間で上がって終わる確率 ${pc(u)}（BTC・ETH・SOLの10年分で、同じ形のあと実際に上だった割合。表に使ってない月で確かめてずれは1%未満）</div>
+   <div class="n">30分間のうちに急に${s.d?dir:'どちらか'}へ跳ねる確率 ${pc(x.rev)}（普段 ${pc(base)}）${why.length?' ・ '+why.join('・'):''}</div>
    <div class="n">上がる・下がるの差は小さい（最大でも10回中5〜6回）。何時間も続くかは当てられない${sub}</div></details>`)}
 function resHTML(c){const R=resFor(c),M=R&&R.modes&&R.modes[engMode()];if(!R)return '';
   return `<div class="rvres"><b>10年の実データ検証（${esc(R.from)}〜${esc(R.to)}・${c}・手数料0.21%込み）</b><br>この「入る/入らない」の判断方法（${ENG.MODES[engMode()].name}モード）：${M.n}回 勝率${Math.round(M.win*100)}% ・ 1回平均 <span class="dn">${(M.avg*100).toFixed(2)}%</span> → <b class="dn">手数料に負けている</b>。予測の当たりはほぼ五分五分で、毎回の手数料0.21%がそのまま負けになる</div>`}
