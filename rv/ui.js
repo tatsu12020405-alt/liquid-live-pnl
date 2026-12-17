@@ -15,7 +15,7 @@ const DC={};
 /* run heavy work in a Web Worker (falls back to this thread if workers are unavailable) */
 let CW=null,CWid=0;const CWp={};
 function calc(op,a,onProgress){try{if(!CW){CW=new Worker('rv/calc-worker.js');CW.onmessage=e=>{const m=e.data,p=CWp[m.id];if(!p)return;if(m.progress){p.prog&&p.prog(...m.progress);return}delete CWp[m.id];m.err?p.rej(new Error(m.err)):p.res(m.ok)};CW.onerror=()=>{CW=false}}}catch(e){CW=false}
-  if(!CW){const f={backtest:()=>ENG.backtest(...a),tune:()=>ENG.tune(a[0],a[1],onProgress,a[2]),evaluateAll:()=>LAB.evaluateAll(...a),scan:()=>RV.scan(...a),fcTrain:()=>null,fcPredict:()=>null}[op];return new Promise(r=>setTimeout(()=>r(f()),0))}
+  if(!CW){const f={backtest:()=>ENG.backtest(...a),tune:()=>ENG.tune(a[0],a[1],onProgress,a[2]),study10:()=>null,evaluateAll:()=>LAB.evaluateAll(...a),scan:()=>RV.scan(...a),fcTrain:()=>null,fcPredict:()=>null}[op];return new Promise(r=>setTimeout(()=>r(f()),0))}
   const id=++CWid;return new Promise((res,rej)=>{CWp[id]={res,rej,prog:onProgress};CW.postMessage({id,op,a})})}
 async function rows(coin,iv,n){const key=coin+'|'+iv+'|'+n,ms=MS[iv],now=Date.now(),X=DC[key];
   if(X&&now-X.at<Math.min(ms/2,2e4)&&Math.floor((now-1500)/ms)===Math.floor((X.at-1500)/ms))return X.K;
@@ -207,7 +207,8 @@ let engBusy=false;
 /* prediction markets on Liquid (Hyperliquid HIP-4): the list is refreshed every minute, the price every tick */
 let PMM={at:0,list:[]};
 function engMode(){return store.get('lq_mode')||'normal'}
-function engLab(){try{const L=JSON.parse(store.get('lq_lab_'+(store.get('lq_lab_coin')||'BTC'))||'null');return L&&L.engModes?L.engModes[engMode()]:null}catch(e){return null}}
+function engLab(){try{const c=store.get('lq_lab_coin')||'BTC',Y=JSON.parse(store.get('lq_lab10_'+c)||'null');if(Y&&Y.modes&&Y.modes[engMode()])return Y.modes[engMode()];
+  const L=JSON.parse(store.get('lq_lab_'+c)||'null');return L&&L.engModes?L.engModes[engMode()]:null}catch(e){return null}}
 window.engMode=engMode;window.engLab=engLab;
 function engOpt(){const E=engLab();return Object.assign(ENG.modeOpt(engMode()),E&&E.v===2&&E.pass&&E.opt||{})}
 async function pmFor(c,K1){const now=Date.now();if(now-PMM.at>6e4){try{PMM={at:now,list:ENG.pmParse(await info({type:'outcomeMeta'}))}}catch(e){PMM.at=now}}
@@ -291,8 +292,25 @@ async function run(coin){if(running)return;running=true;const st=$('labst');cons
       rows:rows.sort((a,b)=>b.val.sum-a.val.sum).slice(0,40),meta};
     store.set(key(coin),JSON.stringify(out));say('');render();live(true)}
   catch(e){say('失敗：'+e.message)}finally{running=false}}
+/* ---------- 10-year study: one week-ish sample per month from 2017 to now (5m, Binance). Even months = study, odd months = check ---------- */
+async function binAt(coin,start,bars){const ms=3e5,out=[];for(let k=0;k<bars;k+=1000){const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${coin}USDT&interval=5m&limit=${Math.min(1000,bars-k)}&startTime=${start+k*ms}`).then(r=>r.ok?r.json():[]).catch(()=>[]);out.push(...r)}
+  return out.length>=bars*.9?toK(out.map(r=>[r[0],+r[1],+r[2],+r[3],+r[4],+r[5]])):null}
+let running10=false;
+async function run10(coin){if(running10)return;running10=true;const say=t=>{const e=$('labst');if(e)e.textContent=t};const fee=+(store.get('lq_lab_fee')||'.0021');
+  try{const now=new Date(),jobs=[];for(let y=2017;y<=now.getUTCFullYear();y++)for(let m=0;m<12;m++){const t=Date.UTC(y,m,10);if(t<Date.UTC(2017,8,1)||t>Date.now()-6*864e5)continue;jobs.push({t,study:m%2===0})}
+    const S=[],V=[];let done=0;for(let i=0;i<jobs.length;i+=6){await Promise.all(jobs.slice(i,i+6).map(async j=>{const K=await binAt(coin,j.t,1400);if(K)(j.study?S:V).push(K);say(`10年分のデータを集め中… ${++done}/${jobs.length}`)}))}
+    if(S.length<10||V.length<10)throw new Error('このコインは過去データが足りない（Binanceで長く取引されてるコインだけ）');
+    const r=await calc('study10',[S,V,fee],t=>say(t));if(!r)throw new Error('この端末では計算できない');
+    store.set('lq_lab10_'+coin,JSON.stringify({at:Date.now(),coin,fee,samples:{study:S.length,val:V.length,from:Math.min(...jobs.map(j=>j.t))},modes:r}));say('');render();try{window.pushResync&&pushResync()}catch(e){}}
+  catch(e){say('失敗：'+e.message)}finally{running10=false}}
+document.addEventListener('click',e=>{if(e.target.id==='lab10'){const c=($('labcoin').value||'BTC').trim().toUpperCase();store.set('lq_lab_coin',c);store.set('lq_lab_fee',$('labfee').value);run10(c)}});
+function y10HTML(coin){let Y=null;try{Y=JSON.parse(store.get('lq_lab10_'+coin)||'null')}catch(e){}if(!Y)return '<div class="labhead"><div class="k">10年分で勉強</div><div class="w">まだ。押すと2017年から今まで、毎月の約5日分（5分足）を集めて、半分の月で設定を選び、残り半分の月で答え合わせする。5分ほどかかる。</div></div>';
+  const cur=engMode();let h=`<div class="labhead"><div class="k">10年分で勉強した結果（${new Date(Y.samples.from).getUTCFullYear()}年〜・勉強${Y.samples.study}週／答え合わせ${Y.samples.val}週・手数料込み）</div>`;
+  for(const m of ['safe','normal','active']){const E=Y.modes[m];if(!E)continue;h+=`<div class="w" style="margin-top:6px">${m===cur?'▶ ':''}<b>${ENG.MODES[m].name}</b>：${E.n}回 ・ 勝率${Math.round((E.win||0)*100)}% ・ 60分後プラス${Math.round((E.p60||0)*100)}% ・ 合計${pct(E.sum||0)} ・ 勝ち越した年 ${E.posYears||0}/${E.nYears||0} ・ <b class="${E.pass?'up':'dn'}">${E.pass?'合格（この設定を使う）':'不合格'}</b></div>`}
+  const E=Y.modes[cur];if(E&&E.years)h+=`<div class="w" style="margin-top:6px">${ENG.MODES[cur].name}モードの年ごと：${Object.entries(E.years).map(([y,x])=>`${y}年 <span class="${x.sum>=0?'up':'dn'}">${pct(x.sum)}</span>（${x.n}回）`).join(' ・ ')}</div>`;
+  return h+'</div>'}
 function render(){const el=$('labb');if(!el)return;const coin=store.get('lq_lab_coin')||'BTC',L=load(coin),fee=store.get('lq_lab_fee')||'.0021';let h='';
-  h+=`<div class="labctl"><input id="labcoin" value="${esc(coin)}" aria-label="銘柄"><select id="labfee" aria-label="手数料"><option value=".0021" ${fee==='.0021'?'selected':''}>成行（往復0.21%）</option><option value=".0015" ${fee==='.0015'?'selected':''}>指値（往復0.15%）</option></select><button type="button" class="rvbtn pri" id="labrun">学習して比べる</button></div><div class="dim" id="labst"></div>`;
+  h+=`<div class="labctl"><input id="labcoin" value="${esc(coin)}" aria-label="銘柄"><select id="labfee" aria-label="手数料"><option value=".0021" ${fee==='.0021'?'selected':''}>成行（往復0.21%）</option><option value=".0015" ${fee==='.0015'?'selected':''}>指値（往復0.15%）</option></select><button type="button" class="rvbtn pri" id="labrun">学習して比べる</button><button type="button" class="rvbtn" id="lab10">10年分で勉強</button></div><div class="dim" id="labst"></div>`;h+=y10HTML(coin);
   if(!L){h+='<div class="dim">まだ実行してない。押すと本物のデータ（5分足17日・15分足約200日・1時間足約2年）で、全部の組み合わせを比べるよ。</div>';el.innerHTML=h;return}
   const A=L.adopted,B=L.best,nm=r=>`${LAB.ENTRIES[r.entry]}＋${LAB.EXITS[r.exit]}（${r.tf}足）`;
   if(L.engModes){const cur=engMode();h+=`<div class="labhead"><div class="k">判断エンジン（ロウソク足・グランビル・ピボット・MACD・RSI）・モード別の本当の成績</div><div class="w">設定を選ぶのに使ってない後ろ4割の期間・手数料込み</div>`;
