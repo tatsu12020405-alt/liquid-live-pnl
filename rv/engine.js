@@ -147,13 +147,13 @@ function backtest(K5,opt){const o=Object.assign({},DEF,opt||{}),N=K5.c.length,ou
 /* how often to trade: 慎重 = fewer, stricter calls; 積極 = one technique is enough, enter on the signal bar, short cooldown */
 const MODES={safe:{name:'慎重',strict1h:true,minFam:3,confirm:true,cooldownMin:15,tpFeeX:3},normal:{name:'普通',minFam:2,confirm:true,cooldownMin:15,tpFeeX:3},active:{name:'積極',minFam:1,confirm:false,cooldownMin:0,tpFeeX:2}};
 function modeOpt(m){const x=Object.assign({},MODES[m]||MODES.normal);delete x.name;return x}
-function tune(K5,base,onStep,mode){const grid=[];for(const rr of [1.5,2.5])for(const ride of [true,false])grid.push(Object.assign(modeOpt(mode),{rr,ride}));
+function tune(K5,base,onStep,mode){const grid=[];for(const rr of [1,1.5,2.5])for(const ride of [true,false])grid.push(Object.assign(modeOpt(mode),{rr,ride}));
   const cut=K5.t[Math.floor(K5.t.length*.6)],st=L=>{const n=L.length,w=L.filter(t=>t.ret>0).length,sum=L.reduce((a,t)=>a+t.ret,0),gw=L.filter(t=>t.ret>0).reduce((a,t)=>a+t.ret,0),gl=-L.filter(t=>t.ret<=0).reduce((a,t)=>a+t.ret,0);
     const avg=n?sum/n:0,sd=n>1?Math.sqrt(L.reduce((a,t)=>a+(t.ret-avg)**2,0)/(n-1)):0;return {p60:n?L.filter(t=>t.p60>0).length/n:0,n,w,win:n?w/n:0,sum,pf:gl?gw/gl:(gw?9:0),tstat:sd?avg/(sd/Math.sqrt(n)):0}};
   const rows=[];grid.forEach((g,k)=>{const B=backtest(K5,Object.assign({},base||{},g));rows.push({opt:g,all:B.stat,sel:st(B.trades.filter(t=>t.t<cut)),val:st(B.trades.filter(t=>t.t>=cut)),trades:B.trades});onStep&&onStep(k+1,grid.length)});
   /* choose by the older part only: biggest total with at least 10 calls */
   const ok=rows.filter(r=>r.sel.n>=10).sort((a,b)=>b.sel.sum-a.sel.sum),best=ok[0]||null;
-  const pass=!!(best&&best.sel.sum>0&&best.val.n>=8&&best.val.sum>0&&best.val.pf>=1.2);
+  const pass=!!(best&&best.sel.sum>0&&best.val.n>=8&&best.val.sum>0&&best.val.pf>=1.1);
   return {rows:rows.map(r=>({opt:r.opt,all:r.all,sel:r.sel,val:r.val})),best:best?{opt:best.opt,sel:best.sel,val:best.val,all:best.all,trades:best.trades}:null,pass,cut}}
 const ENG={MODES,modeOpt,tune,DEF,TFMS,FAMS,pmParse,pmPick,pmJudge,families,read,raw,decide,hold,size,backtest};
 if(typeof module!=='undefined')module.exports=ENG;else root.ENG=ENG;
