@@ -246,17 +246,23 @@ function outlookHTML(c){const T=olt(c),E=window.ENGNOW&&ENGNOW[c],K=liveK(c,E&&E
   const base=s.d?T.revDir:T.revFlat,hi=x.rev>=base+(s.d?.08:.06),lo=s.d&&x.rev<=base-.04,dir=s.d>0?'下':'上';
   const why=[];if(s.rsi>=70)why.push('買われすぎ');if(s.rsi<=30)why.push('売られすぎ');if(Math.abs(s.dist)>=2)why.push('平均線から遠い');if(s.v3>=2)why.push('出来高が急増');if(Math.abs(s.mv)>=4)why.push('1時間で大きく動いた');
   /* 30 minutes later: up or down */
-  const u=x.up30,arrow=u>=.52?'up':u<=.48?'dn':'flat';
-  const big=arrow==='up'?'↑ 上がる':arrow==='dn'?'↓ 下がる':'→ 分からない';
+  const u=x.up30,arrow=u>=.5?'up':'dn';
+  const big=arrow==='up'?'↑ 上がる':'↓ 下がる';
   const pct=arrow==='dn'?Math.round((1-u)*100):Math.round(u*100);
   const danger=s.d?(hi?`⚠ 途中で急に${dir}がるかも`:''):(hi?'⚠ 途中で急に大きく動くかも':'');
   return box(`<div class="olh">これから30分間<i class="oll">● LIVE ${new Date().toLocaleTimeString('ja-JP')}</i></div>
-   <div class="olbig ${arrow}">${big}${arrow==='flat'?'':`<small>${pct}%</small>`}</div>
-   ${danger?`<div class="oldg">${danger}</div>`:''}
+   <div class="olbig ${arrow}">${big}<small>${pct}%</small></div>
+   ${danger?`<div class="oldg">${danger}</div>`:''}${kotsuHTML(c,arrow==='up'?1:-1,arrow==='dn'?1-u:u,+S.mids[c]||K.c[K.c.length-1])}
    <details class="old"><summary>くわしく</summary>
    <div class="n">30分間で上がって終わる確率 ${pc(u)}（BTC・ETH・SOLの10年分で、同じ形のあと実際に上だった割合。表に使ってない月で確かめてずれは1%未満）</div>
    <div class="n">30分間のうちに急に${s.d?dir:'どちらか'}へ跳ねる確率 ${pc(x.rev)}（普段 ${pc(base)}）${why.length?' ・ '+why.join('・'):''}</div>
    <div class="n">上がる・下がるの差は小さい（最大でも10回中5〜6回）。何時間も続くかは当てられない${sub}</div></details>`)}
+/* コツコツ計算: what +$10 after fees needs, against what this situation really wins */
+function kotsuHTML(c,d,p,price){const N=+(store.get('lq_kotsu_n')||1000),goal=+(store.get('lq_kotsu_g')||10),f=.0021,F=N*f,g=(goal+F)/N,tp=price*(1+d*g),sl=price*(1-d*g),loss=N*g+F,need=loss/(goal+loss),ev=p*goal-(1-p)*loss;
+  return `<div class="kts"><div class="ktsh">${d>0?'▶ LONG':'▶ SHORT'}で <input id="ktsg" inputmode="decimal" value="${goal}">ドル取るなら（1回 <input id="ktsn" inputmode="decimal" value="${N}">ドル分）</div>
+   <div class="ktsr"><span>利確 <b>${px(tp)}</b></span><span>損切り <b>${px(sl)}</b></span></div>
+   <div class="ktsv ${ev>0?'up':'dn'}">勝つ必要がある割合 <b>${Math.round(need*100)}%</b> ／ この形の本当の割合 <b>${Math.round(p*100)}%</b><br>→ 1回あたり平均 <b>${ev>=0?'+':'−'}$${Math.abs(ev).toFixed(2)}</b>（手数料 往復$${F.toFixed(2)}込み）${ev>0?'':'。続けるほど減る'}<br><span class="n">本当の割合＝この形のあと30分間でその向きに動いた割合（10年分）。利確と損切りが同じ幅のときの目安</span></div></div>`}
+document.addEventListener('change',e=>{if(e.target.id==='ktsn'||e.target.id==='ktsg'){const v=+e.target.value;if(v>0)store.set(e.target.id==='ktsn'?'lq_kotsu_n':'lq_kotsu_g',String(v))}},true);
 function resHTML(c){const R=resFor(c),M=R&&R.modes&&R.modes[engMode()];if(!R)return '';
   return `<div class="rvres"><b>10年の実データ検証（${esc(R.from)}〜${esc(R.to)}・${c}・手数料0.21%込み）</b><br>この「入る/入らない」の判断方法（${ENG.MODES[engMode()].name}モード）：${M.n}回 勝率${Math.round(M.win*100)}% ・ 1回平均 <span class="dn">${(M.avg*100).toFixed(2)}%</span> → <b class="dn">手数料に負けている</b>。予測の当たりはほぼ五分五分で、毎回の手数料0.21%がそのまま負けになる</div>`}
 function ownHTML(c){const R=engCustom(c);if(!R.length)return '';const E=window.ENGNOW&&ENGNOW[c];const K=E&&E.T&&E.T['5m'];let f=[];try{f=DISC.live(K,R)}catch(e){}
@@ -295,7 +301,7 @@ function maxLevHTML(c,e){const L=MAXLEV[c];if(!L||!e||!e.d||!e.sl||!e.size)retur
   return `<div class="rvlev">最大${L}倍で入る場合：証拠金 <b>$${margin.toFixed(2)}</b> ・ 清算 約<b>${px(liq)}</b>（${(liqD*100).toFixed(2)}%逆行・分離マージンの目安）<br>${slD<liqD*.8?'<span class="up">✓ 損切りが清算より手前にある</span>':'<span class="dn">✗ 損切りより先に清算される → 数量を減らすかこの判断は見送り</span>'} ・ 数量は上の通り（レバを上げても数量は増やさない）</div>`}
 /* the checklist re-renders every 5 s, so remember whether it is open */
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('ckbox'))store.set('lq_ck_open',e.target.open?'1':'0')},true);
-setInterval(()=>{const el=document.querySelector('.olk[data-c]');if(!el||el.offsetParent===null)return;try{const open=!!el.querySelector('details[open]');const html=outlookHTML(el.dataset.c);if(html){const t=document.createElement('div');t.innerHTML=html;const n=t.firstElementChild;if(n){if(open){const d=n.querySelector('details');if(d)d.open=true}el.replaceWith(n)}}}catch(e){}},1000);
+setInterval(()=>{const el=document.querySelector('.olk[data-c]');if(!el||el.offsetParent===null)return;if(el.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;try{const open=!!el.querySelector('details[open]');const html=outlookHTML(el.dataset.c);if(html){const t=document.createElement('div');t.innerHTML=html;const n=t.firstElementChild;if(n){if(open){const d=n.querySelector('details');if(d)d.open=true}el.replaceWith(n)}}}catch(e){}},1000);
 window.RVUI={draw,render,tick,NOW};
 })();
 /* ---------- 技法ラボ: compare every technique on real data, adopt the winner (if any), and use it live ---------- */
