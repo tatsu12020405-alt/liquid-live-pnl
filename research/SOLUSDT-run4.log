@@ -1,0 +1,16 @@
+SOLUSDT cells 118 base {"rev":0.37373453142489105,"cont":0.3091328590655643,"up30":0.4932685513472277,"up4":0.496001150568093}
+rev skill 0.0557 n 157966
+   pred 29.0% real 29.6% n 21551
+   pred 32.5% real 32.1% n 101628
+   pred 43.2% real 43.9% n 5165
+   pred 59.0% real 59.7% n 23760
+   pred 62.1% real 63.2% n 5862
+cont skill -0.0002 n 128087
+   pred 28.6% real 29.1% n 31116
+   pred 31.8% real 30.4% n 96971
+up30 skill 0.0019 n 157966
+   pred 48.2% real 48.3% n 112383
+   pred 52.1% real 52.1% n 45583
+up4 skill 0.0009 n 157966
+   pred 48.4% real 48.7% n 92317
+   pred 51.3% real 51.4% n 65649
