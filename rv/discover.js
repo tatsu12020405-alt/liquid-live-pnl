@@ -46,18 +46,18 @@ function conds(K){const N=K.c.length,c=K.c,o=K.o,h=K.h,l=K.l,v=K.v||new Float64A
   return {L,S,N}}
 const COMBOS=(()=>{const out=[],n=NAMES.length;for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){out.push([a,b]);for(let c=b+1;c<n;c++)out.push([a,b,c])}return out})();
 /* trades of one rule on one series: enter at the signal close, exit 6 bars later; no overlap */
-function trades(F,K,combo,dir,fee,out){const X=dir>0?F.L:F.S,N=K.c.length,c=K.c;for(let i=60;i<N-H;i++){let ok=1;for(const k of combo)if(!X[k][i]){ok=0;break}if(!ok)continue;out.push({t:K.t[i],ret:dir*(c[i+H]-c[i])/c[i]-fee});i+=H-1}}
+function trades(F,K,combo,dir,fee,out,h){h=h||H;const X=dir>0?F.L:F.S,N=K.c.length,c=K.c;for(let i=60;i<N-h;i++){let ok=1;for(const k of combo)if(!X[k][i]){ok=0;break}if(!ok)continue;out.push({t:K.t[i],ret:dir*(c[i+h]-c[i])/c[i]-fee});i+=h-1}}
 function stat(T){const n=T.length;if(!n)return {n:0,avg:0,sum:0,t:0,win:0};let s=0,w=0;for(const x of T){s+=x.ret;if(x.ret>0)w++}const avg=s/n;let v=0;for(const x of T)v+=(x.ret-avg)**2;const sd=n>1?Math.sqrt(v/(n-1)):0;return {n,avg,sum:s,t:sd?avg/(sd/Math.sqrt(n)):0,win:w/n}}
 function name(combo,dir){return (dir>0?'買い：':'売り：')+combo.map(k=>dir>0?NAMES[k]:mirror(NAMES[k])).join('＋')}
 function mirror(s){return s.replace('売られすぎ','買われすぎ').replace('下ヒゲ','上ヒゲ').replace('買い戻し','売り戻し').replace('高値を終値で超えた','安値を終値で割った').replace('高値ブレイク','安値ブレイク').replace('RSI30以下','RSI70以上').replace('50を上抜け','50を下抜け').replace('下に離れた','上に離れた').replace('20MA>50MA','20MA<50MA').replace('流れが上','流れが下').replace('底打ち','天井打ち').replace('上側1/4','下側1/4').replace('下限の外','上限の外').replace('1ATR以上下','1ATR以上上').replace('急落','急騰').replace('安値の切り上げ','高値の切り下げ').replace('二番底','二番天井')}
 /* the search. studyK / valK: arrays of 5m series. */
-function discover(studyK,valK,fee,prog){const FS=studyK.map(conds),FV=valK.map(conds),cand=[];let k=0;
+function discover(studyK,valK,fee,prog,h){h=h||H;const FS=studyK.map(conds),FV=valK.map(conds),cand=[];let k=0;
   for(const combo of COMBOS)for(const dir of [1,-1]){if(++k%400===0&&prog)prog(`独自技法を探してる… ${k}/${COMBOS.length*2}`);
-    const T=[];FS.forEach((F,j)=>trades(F,studyK[j],combo,dir,fee,T));if(T.length<40)continue;const s=stat(T);if(s.avg>0&&s.t>=2)cand.push({combo,dir,s})}
+    const T=[];FS.forEach((F,j)=>trades(F,studyK[j],combo,dir,fee,T,h));if(T.length<40)continue;const s=stat(T);if(s.avg>0&&s.t>=2)cand.push({combo,dir,s})}
   cand.sort((a,b)=>b.s.t-a.s.t);const top=cand.slice(0,25),kept=[];
-  for(const x of top){const T=[];FV.forEach((F,j)=>trades(F,valK[j],x.combo,x.dir,fee,T));const v=stat(T),years={};for(const t of T){const y=new Date(t.t).getUTCFullYear();(years[y]=years[y]||[]).push(t)}
+  for(const x of top){const T=[];FV.forEach((F,j)=>trades(F,valK[j],x.combo,x.dir,fee,T,h));const v=stat(T),years={};for(const t of T){const y=new Date(t.t).getUTCFullYear();(years[y]=years[y]||[]).push(t)}
     const Y=Object.values(years).map(stat),pos=Y.filter(y=>y.sum>0).length;
-    const r={name:name(x.combo,x.dir),combo:x.combo,dir:x.dir,study:x.s,val:v,posYears:pos,nYears:Y.length};r.pass=v.n>=20&&v.avg>0&&v.t>=2&&pos>=Y.length/2;kept.push(r)}
+    const r={h,name:name(x.combo,x.dir),combo:x.combo,dir:x.dir,study:x.s,val:v,posYears:pos,nYears:Y.length};r.pass=v.n>=20&&v.avg>0&&v.t>=2&&pos>=Y.length/2;kept.push(r)}
   return {tested:COMBOS.length*2,studyPassed:cand.length,checked:kept,adopted:kept.filter(r=>r.pass).slice(0,5)}}
 /* live: which adopted rules fire on the last closed bar of K */
 function live(K,rules){if(!rules||!rules.length||!K||K.c.length<80)return [];const F=conds(K),i=K.c.length-1;
