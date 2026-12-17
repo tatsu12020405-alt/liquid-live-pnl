@@ -234,9 +234,12 @@ setTimeout(engTick,300);setInterval(engTick,5000);
 /* ---------- 相場の見通し: probabilities from 10 years of real data (research/outlook-<coin>.json), checked on unseen months ---------- */
 const OLT={};function olt(c){const k=['BTC','ETH','SOL'].includes(c)?c:'BTC';if(!OLT[k]){OLT[k]={};fetch(`research/outlook-${k}.json`,{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
     let n=0,rv=0,nf=0,rf=0;for(const [key,x] of Object.entries(j.cells)){if(key[0]==='3'){nf+=x.n;rf+=x.rev*x.n}else{n+=x.n;rv+=x.rev*x.n}}j.revDir=rv/n;j.revFlat=rf/nf;OLT[k]=j}).catch(()=>{})}return OLT[k].cells?OLT[k]:null}
-function outlookHTML(c){const T=olt(c),E=window.ENGNOW&&ENGNOW[c],K=E&&E.T&&E.T['5m'];if(!T)return '';if(!K||!window.OUT)return '<div class="olk"><div class="olh">相場の見通し</div><div class="n">読み込み中…</div></div>';
+function liveK(c,K0){if(!K0||!K0.c.length)return K0;const m=+(S.mids&&S.mids[c]);if(!m)return K0;const K={},n=K0.c.length;for(const k in K0)K[k]=Array.from(K0[k]);
+  const ms=3e5,cur=Math.floor(Date.now()/ms)*ms;if(K.t[n-1]<cur){/* a new 5m bar has started but the candles haven't caught up: open it */K.t.push(cur);K.o.push(K.c[n-1]);K.h.push(m);K.l.push(m);K.c.push(m);K.v.push(0)}
+  else{K.c[n-1]=m;K.h[n-1]=Math.max(K.h[n-1],m);K.l[n-1]=Math.min(K.l[n-1],m)}return K}
+function outlookHTML(c){const T=olt(c),E=window.ENGNOW&&ENGNOW[c],K=liveK(c,E&&E.T&&E.T['5m']);if(!T)return '';if(!K||!window.OUT)return '<div class="olk"><div class="olh">相場の見通し</div><div class="n">読み込み中…</div></div>';
   const r=OUT.read(T,K);if(!r||!r.c)return '<div class="olk"><div class="olh">相場の見通し</div><div class="n">今の形は10年分でも数が少なく、確かなことが言えない</div></div>';
-  const s=r.s,x=r.c,pc=v=>Math.round(v*100)+'%',sub=c!=='BTC'&&c!=='ETH'&&c!=='SOL'?`（${esc(c)}は10年分のデータがないのでBTCの数字）`:'';let h=`<div class="olk"><div class="olh">相場の見通し<span>10年の実データ・答え合わせ済み${sub}</span></div>`;
+  const s=r.s,x=r.c,pc=v=>Math.round(v*100)+'%',sub=c!=='BTC'&&c!=='ETH'&&c!=='SOL'?`（${esc(c)}は10年分のデータがないのでBTCの数字）`:'';let h=`<div class="olk" data-c="${esc(c)}"><div class="olh">相場の見通し<span>10年の実データ・答え合わせ済み${sub}</span><i class="oll">● LIVE ${new Date().toLocaleTimeString('ja-JP')}・今の値 ${px(+S.mids[c]||K.c[K.c.length-1])}</i></div>`;
   const now=s.d>0?`直近1時間は上げ（${s.mv.toFixed(1)}ATR）`:s.d<0?`直近1時間は下げ（${(-s.mv).toFixed(1)}ATR）`:'直近1時間はもみ合い';
   h+=`<div class="n">${now} ・ RSI ${s.rsi.toFixed(0)} ・ 20MAから${Math.abs(s.dist).toFixed(1)}ATR ・ 出来高 ${s.v3.toFixed(1)}倍</div>`;
   if(s.d){const b=T.revDir,lv=x.rev>=b+.08?'hi':x.rev<=b-.04?'lo':'';h+=`<div class="olr ${lv}"><b>${lv==='hi'?'⚠ ':''}30分以内に急に${s.d>0?'下':'上'}へ跳ね返る確率 ${pc(x.rev)}</b><span>普段 ${pc(b)}${lv==='hi'?' → 危ない。高め':lv==='lo'?' → 落ち着いてる。低め':' → いつも通り'}</span></div>`}
@@ -283,6 +286,7 @@ function maxLevHTML(c,e){const L=MAXLEV[c];if(!L||!e||!e.d||!e.sl||!e.size)retur
   return `<div class="rvlev">最大${L}倍で入る場合：証拠金 <b>$${margin.toFixed(2)}</b> ・ 清算 約<b>${px(liq)}</b>（${(liqD*100).toFixed(2)}%逆行・分離マージンの目安）<br>${slD<liqD*.8?'<span class="up">✓ 損切りが清算より手前にある</span>':'<span class="dn">✗ 損切りより先に清算される → 数量を減らすかこの判断は見送り</span>'} ・ 数量は上の通り（レバを上げても数量は増やさない）</div>`}
 /* the checklist re-renders every 5 s, so remember whether it is open */
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('ckbox'))store.set('lq_ck_open',e.target.open?'1':'0')},true);
+setInterval(()=>{const el=document.querySelector('.olk[data-c]');if(!el||el.offsetParent===null)return;try{const html=outlookHTML(el.dataset.c);if(html){const t=document.createElement('div');t.innerHTML=html;const n=t.firstElementChild;if(n)el.replaceWith(n)}}catch(e){}},1000);
 window.RVUI={draw,render,tick,NOW};
 })();
 /* ---------- 技法ラボ: compare every technique on real data, adopt the winner (if any), and use it live ---------- */
