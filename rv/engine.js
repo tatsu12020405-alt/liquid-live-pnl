@@ -10,7 +10,7 @@
 (function(root){
 'use strict';
 const RVm=root.RV||(typeof require!=='undefined'?require('./reversal.js'):null);
-const DEF={rr:2,strict1h:false,minFam:2,fee:.0021,confirmBars:2,cooldownMin:15,minHoldMin:10,extATR:2.5,minMoveFeeX:2,giveBack:.5,peakFeeX:3,trigPts:3,exitPts:5};
+const DEF={tpFeeX:3,rr:2,strict1h:false,minFam:2,fee:.0021,confirmBars:2,cooldownMin:15,minHoldMin:10,extATR:2.5,minMoveFeeX:2,giveBack:.5,peakFeeX:3,trigPts:3,exitPts:5};
 const techs=s=>s.items.map(x=>x.label).join('＋');
 /* the five techniques the user trades with */
 const FAM={candle:'ロウソク足',candleVol:'ロウソク足',devBounce:'グランビル',maCross:'グランビル',pivNear:'ピボット',pivReclaim:'ピボット',histShrink:'MACD',macdCross:'MACD',macdDiv:'MACD',rsiCross:'RSI',rsiDiv:'RSI'};
@@ -32,7 +32,6 @@ function raw(T,o){const h1=read(T['1h']),m15=read(T['15m']),m5=read(T['5m']),m1=
   const tf={h1,m15,m5,m1},bias=m15.trend||0,with1h=h1.trend===m15.trend;
   if(!bias)return {dir:0,why:'15分足の流れがはっきりしない',tf,bias};
   if(o.strict1h&&!with1h)return {dir:0,why:'1時間足と15分足の流れが逆 → この設定では入らない（過去データでその方が良かった）',tf,bias};
-  const movePct=m15.atr/m15.close;if(movePct<o.fee*o.minMoveFeeX)return {dir:0,why:`動きが小さすぎて手数料負け（15分足の動き${(movePct*100).toFixed(2)}%）`,tf,bias};
   const d=bias,name=d>0?'上':'下';if(!RVm)return {dir:0,why:'判定モジュールがない',tf,bias};
   /* a setup builds over a few candles (RSI turns, then the candle, then MACD): count the techniques lit on the last 3 closed 5m bars,
      with at least one of them on the newest bar */
@@ -77,7 +76,10 @@ function decide(T,st,opt){const o=Object.assign({},DEF,opt||{});st=st||{};const 
     if(!st.call&&st.trig&&st.trig.t===prevT){const g=st.trig,okL=g.dir>0&&K.l[N-1]>g.low,okS=g.dir<0&&K.h[N-1]<g.high;
       if((okL||okS)&&r.bias===g.dir&&(!st.cool||now>=st.cool)){st.call=g.dir;st.since=now;st.why=g.why+'（次の足で確認済み）';st.trig=null;
         const A=r.tf.m5.atr;let ext=g.dir>0?g.low:g.high;for(let q=Math.max(0,N-6);q<N;q++)ext=g.dir>0?Math.min(ext,K.l[q]):Math.max(ext,K.h[q]);
-        let sl=ext-g.dir*.2*A;if(Math.abs(c-sl)<.5*A)sl=c-g.dir*.5*A;st.entry=c;st.sl=sl;st.tp=c+g.dir*o.rr*Math.abs(c-sl)}
+        let sl=ext-g.dir*.2*A;if(Math.abs(c-sl)<.5*A)sl=c-g.dir*.5*A;let risk=Math.abs(c-sl);if(risk*o.rr/c<o.tpFeeX*o.fee){/* target too close to pay the fee: use the 15m swing as the stop instead (more room) */
+          const K15=T['15m'];if(K15){let e2=ext;for(let q=Math.max(0,K15.c.length-4);q<K15.c.length;q++)e2=g.dir>0?Math.min(e2,K15.l[q]):Math.max(e2,K15.h[q]);sl=e2-g.dir*.2*A;risk=Math.abs(c-sl)}}
+        if(risk*o.rr/c<o.tpFeeX*o.fee){st.call=0;st.since=0;st.failWhy=`利確までの幅が手数料の${o.tpFeeX}倍に届かない（動きが小さい）`}
+        else{st.entry=c;st.sl=sl;st.tp=c+g.dir*o.rr*risk}}
       else{st.trig=null;st.failWhy='サインの次の足で否定された'}}
     if(!st.call&&r.dir){st.trig=Object.assign({dir:r.dir,why:r.why},r.trig)}}
   if(st.call)out.how=r.timing||!r.tf.m1?'market':'limit';

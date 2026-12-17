@@ -201,7 +201,7 @@ const engState=c=>{try{return JSON.parse(store.get('lq_eng_'+c)||'{}')}catch(e){
 let engBusy=false;
 /* prediction markets on Liquid (Hyperliquid HIP-4): the list is refreshed every minute, the price every tick */
 let PMM={at:0,list:[]};
-function engOpt(){try{const L=JSON.parse(store.get('lq_lab_'+(store.get('lq_lab_coin')||'BTC'))||'null');return L&&L.engine&&L.engine.pass&&L.engine.opt||{}}catch(e){return {}}}
+function engOpt(){try{const L=JSON.parse(store.get('lq_lab_'+(store.get('lq_lab_coin')||'BTC'))||'null');return L&&L.engine&&L.engine.v===2&&L.engine.pass&&L.engine.opt||{}}catch(e){return {}}}
 async function pmFor(c,K1){const now=Date.now();if(now-PMM.at>6e4){try{PMM={at:now,list:ENG.pmParse(await info({type:'outcomeMeta'}))}}catch(e){PMM.at=now}}
   const m=ENG.pmPick(PMM.list,c,now);if(!m)return null;const b=await info({type:'l2Book',coin:m.yes}),L=b&&b.levels;const bid=L&&L[0]&&L[0][0]?+L[0][0].px:null,ask=L&&L[1]&&L[1][0]?+L[1][0].px:null;
   const prob=bid!=null&&ask!=null?(bid+ask)/2:(bid??ask);const px=K1&&K1.c.length?K1.c[K1.c.length-1]:null;return ENG.pmJudge(m,prob,px,K1,now)}
@@ -249,8 +249,8 @@ async function run(coin){if(running)return;running=true;const st=$('labst');cons
     say('1時間足（約2年）を読み込み中…');r=await bin(coin,'1h',18);if(r){series['1h']=toK(r);src['1h']='Binance'}else{series['1h']=toK(await hl(coin,'1h',5000));src['1h']='Hyperliquid'}
     say('判断エンジンの設定8通りを5分足（約70日）で試してる…');let engine=null;try{let r5=await bin(coin,'5m',20);const K5=r5?toK(r5):series['5m'];
       const U=ENG.tune(K5,{fee},(k,n)=>say(`判断エンジンの設定を試してる… ${k}/${n}`));await new Promise(r=>setTimeout(r,0));
-      if(U.best)engine=Object.assign({},U.best.val,{pass:U.pass,opt:U.best.opt,sel:U.best.sel,all:U.best.all,bars:K5.c.length,from:K5.t[0],cut:U.cut,rows:U.rows.map(r=>({opt:r.opt,sel:r.sel,val:r.val}))});
-      else engine={pass:false,n:0,w:0,win:0,sum:0,bars:K5.c.length,rows:U.rows.map(r=>({opt:r.opt,sel:r.sel,val:r.val}))}}catch(e){}
+      if(U.best)engine=Object.assign({},U.best.val,{v:2,pass:U.pass,opt:U.best.opt,sel:U.best.sel,all:U.best.all,bars:K5.c.length,from:K5.t[0],cut:U.cut,rows:U.rows.map(r=>({opt:r.opt,sel:r.sel,val:r.val}))});
+      else engine={v:2,pass:false,n:0,w:0,win:0,sum:0,bars:K5.c.length,rows:U.rows.map(r=>({opt:r.opt,sel:r.sel,val:r.val}))}}catch(e){}
     say('8技法×4つの逃げ方×3つの時間足を計算中…');await new Promise(r=>setTimeout(r,30));
     const R=LAB.evaluateAll(series,{fee});
     const rows=[];for(const tf in R.res)for(const x of R.res[tf].rows)rows.push({tf,entry:x.entry,exit:x.exit,sel:x.sel,val:x.val,last:x.last,pick:R.best&&R.best.tf===tf&&R.best.row===x});
@@ -283,6 +283,6 @@ async function live(force){for(const c of new Set([store.get('lq_lab_coin')||'BT
     name:`${LAB.ENTRIES[A.entry]}（${A.tf}足）`,exitName:LAB.EXITS[A.exit]}}catch(e){}}}
 setTimeout(()=>{render();live(true)},3000);setInterval(()=>{live(false)},6e4);
 /* run automatically once a day */
-setTimeout(()=>{const c=store.get('lq_lab_coin')||'BTC',L=load(c);if(!L||Date.now()-L.at>864e5)run(c)},25000);
+setTimeout(()=>{const c=store.get('lq_lab_coin')||'BTC',L=load(c);if(!L||Date.now()-L.at>864e5||!L.engine||L.engine.v!==2)run(c)},25000);
 window.LABUI={run,render,live};
 })();
