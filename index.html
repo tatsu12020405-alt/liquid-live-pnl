@@ -551,6 +551,15 @@ body.full .tabbar{opacity:.92}
 .oldg{margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(224,108,132,.18);font:900 18px Inter;color:#f39aad}
 .kts{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05)}.ktsh{font:800 14px Inter;color:#e8eaee}.ktsh input{width:64px;font:800 14px Inter;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#fff;border-radius:8px;padding:2px 6px;margin:0 2px}
 .ktsr{display:flex;gap:14px;margin-top:6px;font:700 14px 'JetBrains Mono',monospace;color:#d7d9de}.ktsv{margin-top:6px;font:600 13px/1.5 Inter;color:#d7d9de}.ktsv.dn b{color:#f08a9e}.ktsv.up b{color:#4cc3a5}
+/* new alert tab: old reversal / engine cards are retired */
+#rvc,#csig,#rvbar{display:none!important}
+.smk{font:700 13px Inter;color:var(--mute);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.smbig{margin-top:4px;font:900 40px Inter;letter-spacing:-.02em;color:#c9ccd2}.smbig.b{color:#4cc3a5}.smbig.s{color:#e06c84}.smbig small{display:block;font:700 13px Inter;color:var(--mute);letter-spacing:0;margin-top:2px}
+.smtp{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font:700 14px 'JetBrains Mono',monospace;color:#d7d9de}.smtp .s{color:#f08a9e}.smtp .b{color:#7fd8c0}
+.smrb{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(232,198,90,.16);font:800 15px Inter;color:#f0d27a}
+.sgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:10px}.sg{padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04)}.sg b{font:900 13px Inter;color:#8b9099;margin-right:6px}.sg span{font:700 13px Inter;color:#d7d9de}.sg i{display:block;font:600 11.5px Inter;font-style:normal;color:var(--mute);margin-top:2px}
+.sg.b{background:rgba(76,195,165,.14)}.sg.b b{color:#4cc3a5}.sg.s{background:rgba(224,108,132,.14)}.sg.s b{color:#e06c84}
+.smpos{margin-bottom:8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);font:700 14px Inter;color:#d7d9de}.smpos.out{background:rgba(224,108,132,.2);color:#f39aad}
+.smo{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.smoc{font:700 12px Inter;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#c9ccd2}.smoc b{margin-right:6px;color:#e8eaee}.smoc.b{border-color:#4cc3a5;color:#7fd8c0}.smoc.s{border-color:#e06c84;color:#f08a9e}
 </style>
 </head>
 <body>
@@ -596,6 +605,7 @@ body.full .tabbar{opacity:.92}
   <div id="note" class="card note hide"></div>
  </div>
  <div class="side">
+  <section class="card smc tb-alert" id="smc" aria-live="polite"><div class="hd"><h2>LONG・SHORT・反発アラーム</h2></div><div id="smb"><div class="dim">読み込み中…</div></div><div class="n" style="margin-top:8px">グランビル・RSI・MACD・ピボット・ロウソク足・予測市場の6つだけで判断（確定した5分足）。3つそろって逆が0なら合図。発注はしない</div></section>
   <section class="card rvc tb-alert" id="rvc" aria-live="polite"><div class="hd"><h2>反転アラート</h2><span class="r"><button type="button" class="wled" data-act="bt">検証</button><button type="button" class="wled" data-act="settings">⚙ 設定</button></span></div><div id="rvb"><div class="dim">読み込み中…</div></div></section>
   <div class="card csig out hide tb-alert" id="csig" aria-live="polite"></div>
 
@@ -1512,10 +1522,10 @@ window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entr
   setInterval(()=>{bar.classList.toggle('hide',dash.classList.contains('hide'));const rv=document.getElementById('rvc');bar.querySelector('.tdot').classList.toggle('on',!!(rv&&rv.classList.contains('alarm'))||!!(L.S.rvFlash&&Date.now()-L.S.rvFlash.at<5*6e4))},1000);
 })();
 </script>
-<script src="rv/reversal.js"></script>
+<script>window.SIMPLE_MODE=1</script><script src="rv/reversal.js"></script>
 <script src="rv/lab.js"></script>
 <script src="rv/discover.js"></script><script src="rv/outlook.js"></script><script src="rv/engine.js"></script>
-<script src="rv/ui.js"></script>
+<script src="rv/ui.js"></script><script src="rv/simple.js"></script><script src="rv/simple-ui.js"></script>
 <script src="push.js"></script>
 </body>
 </html>

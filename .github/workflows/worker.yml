@@ -2,7 +2,7 @@ name: alert-worker
 on:
   push:
     branches: [main]
-    paths: ['worker/**', 'rv/reversal.js', 'rv/lab.js', 'rv/engine.js', 'rv/discover.js', '.github/workflows/worker.yml']
+    paths: ['worker/**', 'rv/reversal.js', 'rv/lab.js', 'rv/engine.js', 'rv/discover.js', 'rv/simple.js', '.github/workflows/worker.yml']
   workflow_dispatch:
 permissions:
   contents: write

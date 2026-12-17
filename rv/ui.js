@@ -98,7 +98,7 @@ const RUNSEEN={},PEAK=(()=>{try{return JSON.parse(store.get('lq_rv_peak')||'{}')
 setInterval(()=>{const keep={};for(const p of allPos()){const k=p.coin+'|'+p.side;if(PEAK[k])keep[k]=PEAK[k]}store.set('lq_rv_peak',JSON.stringify(keep))},5000);
 function alertRun(p,run){if(!run||!run.lv)return;const k=p.coin+'|'+p.side+'|'+run.lv+'|'+(run.profit?1:0);if(RUNSEEN[k]&&Date.now()-RUNSEEN[k]<10*6e4)return;RUNSEEN[k]=Date.now();
   const msg=`${cname(p.coin)}の${p.side>0?'ロング':'ショート'}（建値${px(p.entry)}）：${run.act==='TAKE'||run.profit?'今すぐ成行で利確':'今すぐ成行で逃げる'}（${run.why[0]}）`;S.rvFlash={msg,lv:run.lv,at:Date.now()};beep(run.lv);if(run.lv>=3)notifyOS('⚡ 逃げる合図',msg)}
-function rvBar(){let b=$('rvbar');if(!b){b=document.createElement('button');b.type='button';b.id='rvbar';b.className='rvbar';document.body.appendChild(b);b.addEventListener('click',()=>{if(window.setTab)window.setTab('alert')})}
+function rvBar(){if(window.SIMPLE_MODE)return;let b=$('rvbar');if(!b){b=document.createElement('button');b.type='button';b.id='rvbar';b.className='rvbar';document.body.appendChild(b);b.addEventListener('click',()=>{if(window.setTab)window.setTab('alert')})}
   const L=(S.rvSum||[]).filter(x=>x.lv>=4);if(!L.length||(document.body.dataset.tab==='alert')){b.classList.remove('on');return}
   const w=L[0],ico=['','','🟡','🟠','🔴'][w.lv];const t=`${ico} ${cname(w.coin)} ${w.side>0?'ロング':'ショート'}（建値${px(w.entry)}）：${w.what}${L.length>1?`　ほか${L.length-1}件`:''}`;
   if(b.textContent!==t)b.textContent=t;b.className='rvbar on l'+w.lv}
@@ -225,7 +225,7 @@ async function fc30(c,K5small){let F=FC30[c];const now=Date.now();
     (async()=>{try{const K=await rows(c,'5m',5000);if(K.c.length<1200)throw new Error('データ不足');const r=await calc('fcTrain',[c,K,6]);if(r)Object.assign(F,r,{lastT:K.t[K.t.length-1],err:null})}catch(e){F.err=e.message}finally{F.busy=false;F.at=Date.now()}})()}
   if(F&&F.n&&K5small&&F.lastT!==K5small.t[K5small.t.length-1]&&!F.pbusy){F.pbusy=true;try{const K=await rows(c,'5m',1500);const p=await calc('fcPredict',[c,K]);if(p!=null){F.p=p;F.lastT=K.t[K.t.length-1]}}catch(e){}finally{F.pbusy=false}}
   if(!F||F.p==null||!F.n)return {dir:0,F};const dir=F.valid?(F.p>=.55?1:F.p<=.45?-1:0):0;return {dir,F}}
-async function engTick(){if(engBusy)return;engBusy=true;try{const cs=new Set(allPos().map(p=>p.coin));try{WL().forEach(c=>cs.add(c))}catch(e){}if(S.view)cs.add(S.view);
+async function engTick(){if(window.SIMPLE_MODE)return;if(engBusy)return;engBusy=true;try{const cs=new Set(allPos().map(p=>p.coin));try{WL().forEach(c=>cs.add(c))}catch(e){}if(S.view)cs.add(S.view);
   await Promise.all([...cs].map(async c=>{try{const [a,b,d]=await Promise.all([rows(c,'1m',300),rows(c,'5m',300),rows(c,'15m',300)]);const T={'1m':a,'5m':b,'15m':d};
     let pm=null;try{pm=await pmFor(c,T['1m'])}catch(e){}let fc={dir:0};try{fc=await fc30(c,T['5m'])}catch(e){}
     const st=engState(c),r=ENG.decide(T,st,Object.assign({},engOpt(),{custom:engCustom(c),pmDir:pm?pm.dir:0,fcDir:fc.dir,fcP:fc.F&&fc.F.p}));store.set('lq_eng_'+c,JSON.stringify(st));ENGNOW[c]={T,d:r,pm,at:Date.now()};try{trackUpdate(c,ENGNOW[c])}catch(e){}}catch(err){}}))}finally{engBusy=false;render()}}
@@ -380,6 +380,6 @@ async function live(force){for(const c of new Set([store.get('lq_lab_coin')||'BT
     name:`${LAB.ENTRIES[A.entry]}（${A.tf}足）`,exitName:LAB.EXITS[A.exit]}}catch(e){}}}
 setTimeout(()=>{render();live(true)},3000);setInterval(()=>{live(false)},6e4);
 /* run automatically once a day */
-setTimeout(()=>{const c=store.get('lq_lab_coin')||'BTC',L=load(c);if(!L||Date.now()-L.at>864e5||!L.engModes)run(c)},25000);
+setTimeout(()=>{const c=store.get('lq_lab_coin')||'BTC',L=load(c);if(!window.SIMPLE_MODE&&(!L||Date.now()-L.at>864e5||!L.engModes))run(c)},25000);
 window.LABUI={run,render,live};
 })();

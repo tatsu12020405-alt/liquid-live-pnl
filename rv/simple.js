@@ -1,0 +1,55 @@
+/* SIMPLE — はるちゃんの技法（グランビル・RSI・MACD・ピボット・ロウソク足）と予測市場だけで決める。
+   ・確定した5分足で、6つの合図がそれぞれ「買い」「売り」「なし」のどれかを出す
+   ・買いが3つ以上そろって売りが0なら LONG、逆なら SHORT
+   ・反発アラーム：直近1時間で大きく下げた（上げた）あとに、逆向きの合図が2つ以上 → 「反発（上／下）に注意」
+   ・持っているポジションと逆の LONG/SHORT か反発アラームが出たら「逃げる」
+   表示と通知だけ。発注はしない。 */
+(function(root){
+'use strict';
+const NAMES=['グランビル','RSI','MACD','ピボット','ロウソク足','予測市場'];
+function sma(c,n,i){let s=0;for(let k=i-n+1;k<=i;k++)s+=c[k];return s/n}
+function emaArr(c,n){const o=new Array(c.length),k=2/(n+1);let e=c[0];for(let i=0;i<c.length;i++){e=i?c[i]*k+e*(1-k):c[i];o[i]=e}return o}
+function rsiArr(c,n){const o=new Array(c.length).fill(50);let g=0,l=0;for(let i=1;i<c.length;i++){const d=c[i]-c[i-1],u=Math.max(d,0),w=Math.max(-d,0);if(i<=n){g+=u/n;l+=w/n}else{g=(g*(n-1)+u)/n;l=(l*(n-1)+w)/n}if(i>=n)o[i]=l===0?100:100-100/(1+g/l)}return o}
+function atr(K,i,n){let s=0;for(let k=i-n+1;k<=i;k++)s+=Math.max(K.h[k]-K.l[k],Math.abs(K.h[k]-K.c[k-1]),Math.abs(K.l[k]-K.c[k-1]));return s/n}
+/* classic daily pivots from the previous UTC day */
+function pivots(K,i){const day=Math.floor(K.t[i]/864e5);let H=-1e18,L=1e18,C=null,seen=false;
+  for(let k=i;k>=0;k--){const d=Math.floor(K.t[k]/864e5);if(d===day)continue;if(d<day-1)break;seen=true;if(C===null)C=K.c[k];H=Math.max(H,K.h[k]);L=Math.min(L,K.l[k])}
+  if(!seen)return null;const P=(H+L+C)/3;return {P,R1:2*P-L,S1:2*P-H,R2:P+(H-L),S2:P-(H-L),R3:H+2*(P-L),S3:L-2*(H-P)}}
+/* drop a bar that hasn't closed yet */
+function closed(K,now){const n=K.c.length;if(n&&K.t[n-1]+3e5>(now||Date.now())){const o={};for(const k in K)o[k]=Array.prototype.slice.call(K[k],0,n-1);return o}return K}
+/* the six signals on bar i: +1 buy, -1 sell, 0 none, each with a plain reason */
+function signals(K,i,pm){const c=K.c,o=K.o,h=K.h,l=K.l,out=[];
+  const ma=x=>sma(c,20,x),m0=ma(i),m1=ma(i-1),up=m0>ma(i-3),dn=m0<ma(i-3);
+  /* グランビル */
+  let g=0,gw='';if(up&&c[i-1]<m1&&c[i]>m0){g=1;gw='20MAを上抜け（上向き）'}else if(up&&l[i]<=m0*1.001&&c[i]>m0&&c[i-1]>m1){g=1;gw='上向きの20MAで押し目から反発'}
+  else if(dn&&c[i-1]>m1&&c[i]<m0){g=-1;gw='20MAを下抜け（下向き）'}else if(dn&&h[i]>=m0*.999&&c[i]<m0&&c[i-1]<m1){g=-1;gw='下向きの20MAで戻りから反落'}out.push([g,gw]);
+  /* RSI */
+  const R=rsiArr(c,14);let r=0,rw='';if(R[i-1]<30&&R[i]>=30){r=1;rw=`RSIが30から戻った（${R[i].toFixed(0)}）`}else if(R[i-1]<50&&R[i]>=50){r=1;rw='RSIが50を上抜け'}
+  else if(R[i-1]>70&&R[i]<=70){r=-1;rw=`RSIが70から落ちた（${R[i].toFixed(0)}）`}else if(R[i-1]>50&&R[i]<=50){r=-1;rw='RSIが50を下抜け'}out.push([r,rw]);
+  /* MACD */
+  const f=emaArr(c,12),s=emaArr(c,26),M=c.map((_,k)=>f[k]-s[k]),S=emaArr(M,9);let m=0,mw='';
+  if(M[i-1]<=S[i-1]&&M[i]>S[i]){m=1;mw=`MACDがシグナルを上抜け${M[i]<0?'（0より下＝底から）':''}`}else if(M[i-1]>=S[i-1]&&M[i]<S[i]){m=-1;mw=`MACDがシグナルを下抜け${M[i]>0?'（0より上＝天井から）':''}`}out.push([m,mw]);
+  /* ピボット */
+  const P=pivots(K,i);let p=0,pw='';if(P){const tol=x=>x*.0008;
+    for(const k of ['S3','S2','S1','P','R1','R2']){const L=P[k];if(l[i]<=L+tol(L)&&c[i]>L&&c[i]>o[i]){p=1;pw=`ピボット${k}（${L.toFixed(L>100?1:4)}）で止まって反発`;break}}
+    if(!p)for(const k of ['R3','R2','R1','P','S1','S2']){const L=P[k];if(h[i]>=L-tol(L)&&c[i]<L&&c[i]<o[i]){p=-1;pw=`ピボット${k}（${L.toFixed(L>100?1:4)}）で止められて反落`;break}}}out.push([p,pw]);
+  /* ロウソク足 */
+  const body=Math.abs(c[i]-o[i]),rg=h[i]-l[i]||1e-12,lw=Math.min(o[i],c[i])-l[i],uw=h[i]-Math.max(o[i],c[i]);let k=0,kw='';
+  if(c[i-1]<o[i-1]&&c[i]>o[i]&&c[i]>=o[i-1]&&o[i]<=c[i-1]){k=1;kw='陽線の包み足'}else if(lw>=2*body&&uw<=body&&lw>=.5*rg){k=1;kw='長い下ヒゲ（たくり）'}
+  else if(c[i-1]>o[i-1]&&c[i]<o[i]&&c[i]<=o[i-1]&&o[i]>=c[i-1]){k=-1;kw='陰線の包み足'}else if(uw>=2*body&&lw<=body&&uw>=.5*rg){k=-1;kw='長い上ヒゲ（流れ星）'}out.push([k,kw]);
+  /* 予測市場 */
+  const q=pm&&pm.dir?pm.dir:0;out.push([q,q?`予測市場の参加者が${q>0?'上':'下'}寄り（${Math.round(pm.prob*100)}%）`:'']);
+  return out}
+/* the decision on the last closed bar */
+function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)return null;
+  const sg=signals(K,i,pm),buy=sg.filter(x=>x[0]>0),sell=sg.filter(x=>x[0]<0),A=atr(K,i,14),move=(K.c[i]-K.c[i-12])/A;
+  let call=0;if(buy.length>=3&&!sell.length)call=1;else if(sell.length>=3&&!buy.length)call=-1;
+  /* 反発: after a big 1-hour move, two or more signals the other way */
+  let rebound=0;if(move<=-1.5&&buy.length>=2)rebound=1;else if(move>=1.5&&sell.length>=2)rebound=-1;
+  const P=pivots(K,i),c=K.c[i];let sl=null,tp=null;
+  if(call){let ext=call>0?1e18:-1e18;for(let k=i-2;k<=i;k++)ext=call>0?Math.min(ext,K.l[k]):Math.max(ext,K.h[k]);sl=ext-call*.1*A;
+    const lv=P?Object.values(P).filter(v=>call>0?v>c*1.0015:v<c*.9985).sort((a,b)=>call>0?a-b:b-a):[];tp=lv.length?lv[0]:c+call*2*Math.abs(c-sl)}
+  return {t:K.t[i],close:c,signals:sg.map((x,k)=>({name:NAMES[k],dir:x[0],why:x[1]})),buy:buy.length,sell:sell.length,call,rebound,move,sl,tp,pivots:P}}
+const SIMPLE={NAMES,read,signals,pivots,closed};
+if(typeof module!=='undefined')module.exports=SIMPLE;else root.SIMPLE=SIMPLE;
+})(typeof self!=='undefined'?self:this);
