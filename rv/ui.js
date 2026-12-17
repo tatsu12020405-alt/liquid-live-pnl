@@ -214,7 +214,7 @@ async function pmFor(c,K1){const now=Date.now();if(now-PMM.at>6e4){try{PMM={at:n
   const m=ENG.pmPick(PMM.list,c,now);if(!m)return null;const b=await info({type:'l2Book',coin:m.yes}),L=b&&b.levels;const bid=L&&L[0]&&L[0][0]?+L[0][0].px:null,ask=L&&L[1]&&L[1][0]?+L[1][0].px:null;
   const prob=bid!=null&&ask!=null?(bid+ask)/2:(bid??ask);const px=K1&&K1.c.length?K1.c[K1.c.length-1]:null;return ENG.pmJudge(m,prob,px,K1,now)}
 async function engTick(){if(engBusy)return;engBusy=true;try{const cs=new Set(allPos().map(p=>p.coin));try{WL().forEach(c=>cs.add(c))}catch(e){}if(S.view)cs.add(S.view);
-  await Promise.all([...cs].map(async c=>{try{const [a,b,d,e]=await Promise.all([rows(c,'1m',300),rows(c,'5m',300),rows(c,'15m',300),rows(c,'30m',300)]);const T={'1m':a,'5m':b,'15m':d,'30m':e};
+  await Promise.all([...cs].map(async c=>{try{const [a,b,d]=await Promise.all([rows(c,'1m',300),rows(c,'5m',300),rows(c,'15m',300)]);const T={'1m':a,'5m':b,'15m':d};
     let pm=null;try{pm=await pmFor(c,T['1m'])}catch(e){}
     const st=engState(c),r=ENG.decide(T,st,Object.assign({},engOpt(),{pmDir:pm?pm.dir:0}));store.set('lq_eng_'+c,JSON.stringify(st));ENGNOW[c]={T,d:r,pm,at:Date.now()};try{trackUpdate(c,ENGNOW[c])}catch(e){}}catch(err){}}))}finally{engBusy=false;render()}}
 setTimeout(engTick,300);setInterval(engTick,5000);

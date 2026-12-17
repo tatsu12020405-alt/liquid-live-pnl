@@ -8,9 +8,9 @@ const tfs=one=>({'1m':cut(one,one.c.length).c.length>300?(()=>{const o={};for(co
 /* a long steady climb with gentle waves (so ATR is big enough vs fees) */
 function climb(n,drift=.00008,wave=.0012){const a=[];for(let i=0;i<n;i++)a.push(drift+wave*Math.sin(i/12));return a}
 
-/* 1. steady uptrend → LONG, after 2 confirmed 5m bars, and it stays */
-{const path=climb(4800);const one=series(path);let st={},calls=[];for(let n=4000;n<=4800;n+=1){const d=ENG.decide(tfs(cut(one,n)),st,{fee:.0004});calls.push(d.call)}
- const firstL=calls.indexOf(1);ok(firstL>=1,'上昇がそろうと LONG が出る（2本確認してから）');ok(calls.slice(firstL).every(x=>x>=0),'上昇中にSHORTは出ない（LONGは損切り・利確で終わることはある）');console.log('  calls:',calls.slice(0,12).join(''))}
+/* 1. a noisy uptrend: LONG calls clearly outnumber SHORT calls (the 5m chart decides; a short 5m dip may still give a SHORT) */
+{let seed=11,r=()=>(seed=(seed*16807)%2147483647)/2147483647;const K={t:[],o:[],h:[],l:[],c:[],v:[]};let p=50000;for(let i=0;i<5000;i++){const o=p;p*=1+.0004+(r()-.5)*.004;K.t.push(17e11+i*3e5);K.o.push(o);K.h.push(Math.max(o,p)*(1+r()*.0008));K.l.push(Math.min(o,p)*(1-r()*.0008));K.c.push(p);K.v.push(100)}
+ const B=ENG.backtest(K,{}),L=B.trades.filter(t=>t.d>0).length,S=B.trades.filter(t=>t.d<0).length;console.log('  uptrend calls: L',L,'S',S);ok(L>=10&&L>=3*S,'上昇相場では LONG が中心（L'+L+' / S'+S+'）')}
 /* 2. 1m noise flipping every bar does not change the call */
 {const path=climb(4800).map((x,i)=>i>4500?x+(i%2?.002:-.002):x);const one=series(path);let st={},seq=[];for(let n=4400;n<=4800;n+=1){const d=ENG.decide(tfs(cut(one,n)),st,{fee:.0004});if(n>4510)seq.push(d.call)}
  let ch=0;for(let i=1;i<seq.length;i++)if(seq[i]!==seq[i-1])ch++;console.log('  seq:',seq.join(''));ok(ch<=6&&!seq.some((x,i)=>i&&x&&seq[i-1]&&x!==seq[i-1]),'1分足が毎回ゆれても LONG↔SHORT が入れ替わらない（変化'+ch+'回・損切り/利確後の入り直しのみ）')}
