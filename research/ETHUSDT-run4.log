@@ -1,0 +1,16 @@
+ETHUSDT cells 134 base {"rev":0.3695948072718611,"cont":0.2887980679918261,"up30":0.5042577988753626,"up4":0.5094386170873423}
+rev skill 0.0543 n 235340
+   pred 28.7% real 28.7% n 91134
+   pred 33.9% real 33.8% n 85330
+   pred 42.3% real 42.8% n 13361
+   pred 57.1% real 58.6% n 44501
+   pred 61.6% real 64.6% n 1014
+cont skill 0.0000 n 189392
+   pred 28.2% real 29.0% n 141191
+   pred 30.9% real 30.3% n 48201
+up30 skill 0.0050 n 235340
+   pred 46.5% real 46.3% n 78610
+   pred 52.4% real 52.1% n 156730
+up4 skill 0.0028 n 235340
+   pred 48.1% real 48.4% n 116742
+   pred 53.8% real 53.6% n 118598
