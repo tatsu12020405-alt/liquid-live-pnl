@@ -1,0 +1,16 @@
+BTCUSDT cells 132 base {"rev":0.37470331521323025,"cont":0.2790114537070486,"up30":0.5053084245718806,"up4":0.5144450399407906}
+rev skill 0.0551 n 235366
+   pred 28.5% real 28.3% n 77303
+   pred 33.7% real 33.4% n 90285
+   pred 43.2% real 42.8% n 21434
+   pred 56.6% real 58.4% n 44706
+   pred 61.7% real 67.6% n 1638
+cont skill -0.0004 n 188288
+   pred 27.7% real 28.2% n 177066
+   pred 31.3% real 28.5% n 11222
+up30 skill 0.0062 n 235366
+   pred 46.5% real 46.3% n 81915
+   pred 52.7% real 52.6% n 153451
+up4 skill 0.0043 n 235366
+   pred 47.8% real 48.0% n 107354
+   pred 54.5% real 53.9% n 128012
