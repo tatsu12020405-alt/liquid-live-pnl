@@ -245,21 +245,18 @@ function outlookHTML(c){const T=olt(c),E=window.ENGNOW&&ENGNOW[c],K=liveK(c,E&&E
   /* 1) sharp move back */
   const base=s.d?T.revDir:T.revFlat,hi=x.rev>=base+(s.d?.08:.06),lo=s.d&&x.rev<=base-.04,dir=s.d>0?'下':'上';
   const why=[];if(s.rsi>=70)why.push('買われすぎ');if(s.rsi<=30)why.push('売られすぎ');if(Math.abs(s.dist)>=2)why.push('平均線から遠い');if(s.v3>=2)why.push('出来高が急増');if(Math.abs(s.mv)>=4)why.push('1時間で大きく動いた');
-  let tone,head,body;
-  if(!s.d){tone=hi?'warn':'calm';head=hi?'⚡ もうすぐ大きく動きそう':'😐 もみ合い中';body=`30分以内にどちらかへ急に動くのは<b>10回中${ten(x.rev)}回</b>（もみ合いの時の普段は${ten(base)}回）。どっちに動くかは分からない`}
-  else if(hi){tone='warn';head=`⚠ 急な${dir}げ戻しに注意`;body=`今は${s.d>0?'上げ':'下げ'}の勢いが強い${why.length?'（'+why.join('・')+'）':''}。30分以内に急に${dir}へ跳ね返るのは<b>10回中${ten(x.rev)}回</b>。普段（${ten(base)}回）より多い`}
-  else if(lo){tone='calm';head=`🟢 落ち着いた${s.d>0?'上げ':'下げ'}`;body=`急に${dir}へ跳ね返るのは<b>10回中${ten(x.rev)}回</b>だけ。普段（${ten(base)}回）より少ない`}
-  else{tone='norm';head=`⚪ ふつうの${s.d>0?'上げ':'下げ'}`;body=`急に${dir}へ跳ね返るのは10回中${ten(x.rev)}回。いつも通り`}
-  /* 2) 4 hours later */
-  const u=x.up4,b4=T.base.up4,lean=u-b4>=.05?'up':b4-u>=.05?'dn':'';
-  const later=lean==='up'?`4時間後は<b class="up">上にいることが多い</b>（10回中${ten(u)}回）`:lean==='dn'?`4時間後は<b class="dn">下にいることが多い</b>（上は10回中${ten(u)}回）`:`4時間後に上か下かは<b>五分五分</b>（10回中${ten(u)}回が上）`;
-  const meter=(v,b,cls)=>`<div class="olm ${cls}"><i style="width:${Math.round(v*100)}%"></i><u style="left:${Math.round(b*100)}%"></u></div>`;
-  return box(`<div class="olh">今の相場<i class="oll">● LIVE ${new Date().toLocaleTimeString('ja-JP')}</i></div>
-   <div class="olv ${tone}">${head}</div><div class="olb">${body}</div>${meter(x.rev,base,tone)}<div class="olk2"><span>急に跳ね返る ${pc(x.rev)}</span><span>｜ 線＝普段</span></div>
-   <div class="olb" style="margin-top:10px">${later}</div>
-   <div class="olb dim">この流れが何時間も続くかは、10年分調べても当てられなかった。だから「続く」とは言わない</div>
-   <details class="old"><summary>くわしく</summary><div class="n">直近1時間 ${s.mv>=0?'+':''}${s.mv.toFixed(1)}ATR ・ RSI ${s.rsi.toFixed(0)} ・ 平均線から ${Math.abs(s.dist).toFixed(1)}ATR ・ 出来高 ${s.v3.toFixed(1)}倍 ・ 今の値 ${px(+S.mids[c]||K.c[K.c.length-1])}</div>
-   <div class="n">数字はBTC・ETH・SOLの10年分（2017〜2026年）の5分足から。表を作るのに使ってない月で確かめると、「10回中4回」と言った場面では実際にほぼ4回起きていた${sub}</div></details>`)}
+  /* 30 minutes later: up or down */
+  const u=x.up30,arrow=u>=.52?'up':u<=.48?'dn':'flat';
+  const big=arrow==='up'?'↑ 上がる':arrow==='dn'?'↓ 下がる':'→ 分からない';
+  const pct=arrow==='dn'?Math.round((1-u)*100):Math.round(u*100);
+  const danger=s.d?(hi?`⚠ 急に${dir}がるかも`:''):(hi?'⚠ 急に大きく動くかも':'');
+  return box(`<div class="olh">30分後<i class="oll">● LIVE ${new Date().toLocaleTimeString('ja-JP')}</i></div>
+   <div class="olbig ${arrow}">${big}${arrow==='flat'?'':`<small>${pct}%</small>`}</div>
+   ${danger?`<div class="oldg">${danger}</div>`:''}
+   <details class="old"><summary>くわしく</summary>
+   <div class="n">30分後に上にいる確率 ${pc(u)}（BTC・ETH・SOLの10年分で、同じ形のあと実際に上だった割合。表に使ってない月で確かめてずれは1%未満）</div>
+   <div class="n">急に${s.d?dir:'どちらか'}へ跳ねる確率 ${pc(x.rev)}（普段 ${pc(base)}）${why.length?' ・ '+why.join('・'):''}</div>
+   <div class="n">上がる・下がるの差は小さい（最大でも10回中5〜6回）。何時間も続くかは当てられない${sub}</div></details>`)}
 function resHTML(c){const R=resFor(c),M=R&&R.modes&&R.modes[engMode()];if(!R)return '';
   return `<div class="rvres"><b>10年の実データ検証（${esc(R.from)}〜${esc(R.to)}・${c}・手数料0.21%込み）</b><br>この「入る/入らない」の判断方法（${ENG.MODES[engMode()].name}モード）：${M.n}回 勝率${Math.round(M.win*100)}% ・ 1回平均 <span class="dn">${(M.avg*100).toFixed(2)}%</span> → <b class="dn">手数料に負けている</b>。予測の当たりはほぼ五分五分で、毎回の手数料0.21%がそのまま負けになる</div>`}
 function ownHTML(c){const R=engCustom(c);if(!R.length)return '';const E=window.ENGNOW&&ENGNOW[c];const K=E&&E.T&&E.T['5m'];let f=[];try{f=DISC.live(K,R)}catch(e){}
