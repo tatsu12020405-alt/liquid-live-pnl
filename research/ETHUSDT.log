@@ -1,0 +1,24 @@
+[81s] ETHUSDT: 112 months 2017-08..2026-11, 975433 bars
+[83s] 独自技法を探してる… 400/2660
+[84s] 独自技法を探してる… 800/2660
+[85s] 独自技法を探してる… 1200/2660
+[86s] 独自技法を探してる… 1600/2660
+[87s] 独自技法を探してる… 2000/2660
+[88s] 独自技法を探してる… 2400/2660
+[88s] discover: tested 2660, study-passed 0, adopted 0
+[100s] safe rr1.5 ridetrue: n2138 win35% sum-384.0%
+[110s] safe rr1.5 ridefalse: n1015 win33% sum-196.4%
+[122s] safe rr2.5 ridetrue: n2359 win27% sum-401.6%
+[133s] safe rr2.5 ridefalse: n1230 win26% sum-227.6%
+[144s] safe CHECK: {"n":1010,"win":0.3475247524752475,"sum":-1.612397316508966,"pf":0.6956489506181628,"pass":false}
+[157s] normal rr1.5 ridetrue: n2777 win35% sum-487.2%
+[169s] normal rr1.5 ridefalse: n1943 win34% sum-331.8%
+[183s] normal rr2.5 ridetrue: n3117 win26% sum-535.9%
+[196s] normal rr2.5 ridefalse: n2341 win26% sum-391.0%
+[209s] normal CHECK: {"n":2050,"win":0.3429268292682927,"sum":-3.7412037418898505,"pf":0.6426968536660885,"pass":false}
+[222s] active rr1.5 ridetrue: n6070 win32% sum-1118.3%
+[235s] active rr1.5 ridefalse: n5365 win31% sum-989.0%
+[248s] active rr2.5 ridetrue: n5730 win25% sum-1037.8%
+[261s] active rr2.5 ridefalse: n5065 win24% sum-930.8%
+[274s] active CHECK: {"n":5145,"win":0.23867832847424683,"sum":-10.03583190221393,"pf":0.4743128460478157,"pass":false}
+[274s] done
