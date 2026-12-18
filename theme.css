@@ -1,0 +1,74 @@
+/* 墨と胡粉 — a flat, quiet trading sheet.
+   No glass, no glow, no gradients. One family stack: Barlow Semi Condensed for numbers and Latin,
+   Zen Kaku Gothic New for Japanese. Hairline rules instead of floating cards.
+   The only loud thing is the call word (LONG / SHORT / 待つ). */
+:root{color-scheme:dark;
+  --sumi:#1b1d20;      /* background: ink */
+  --sumi2:#222529;     /* raised surface */
+  --rule:#34383e;      /* hairlines */
+  --gofun:#ece7de;     /* text: shell white */
+  --nezumi:#8e9299;    /* secondary text */
+  --aotake:#62ad93;    /* up / long */
+  --enji:#c75563;      /* down / short */
+  --yamabuki:#d8a640;  /* warnings */
+  --bg:var(--sumi);--card:var(--sumi2);--line:var(--rule);--ink:var(--gofun);--mute:var(--nezumi);--dim:#5d6168;--up:var(--aotake);--dn:var(--enji);
+  --glass:transparent;--glass2:transparent;--gline:var(--rule);--ghi:transparent;--blur:none}
+html,body{background:var(--sumi)!important}
+body::before,body::after{display:none!important;content:none!important}
+body,body button,body input,body select,body textarea{font-family:"Barlow Semi Condensed","Zen Kaku Gothic New",system-ui,sans-serif!important;font-variant-numeric:tabular-nums;letter-spacing:0!important}
+body *{font-family:"Barlow Semi Condensed","Zen Kaku Gothic New",system-ui,sans-serif!important}
+svg text{font-family:"Barlow Semi Condensed","Zen Kaku Gothic New",sans-serif!important}
+*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* surfaces: flat, hairline, small radius. Hierarchy comes from rules and spacing, not shadows */
+.card,.glass,.mainc,.panel,.sheet .panel,.nnfull{background:var(--sumi)!important;border:0!important;border-top:1px solid var(--rule)!important;border-radius:0!important;box-shadow:none!important}
+.mainc{border-top:0!important}
+.card>.hd h2,.card h2{font-family:"Zen Kaku Gothic New",sans-serif!important;font-weight:700!important;font-size:15px!important;color:var(--gofun)!important;letter-spacing:.02em!important}
+.pill,.live,.chip,.pills .a,.dp,.ag .tg,.tg,.seg,.ivs,.chd button,.x,.note button,#nnx,.nnbtn,.cbadge,.rk,.ord,.fcb.off,.wled,.rvbtn,.md,.smoc,.ckbtn{
+  background:transparent!important;border:1px solid var(--rule)!important;border-radius:4px!important;box-shadow:none!important;color:var(--gofun)!important}
+.pill.on,.seg .on,.ivs .on,.chd button.on,.md.on,.rvbtn.pri{background:var(--gofun)!important;color:var(--sumi)!important;border-color:var(--gofun)!important}
+input,select{background:var(--sumi2)!important;border:1px solid var(--rule)!important;border-radius:4px!important;box-shadow:none!important}
+.bal{font-family:"Barlow Semi Condensed",sans-serif!important;font-weight:600!important;letter-spacing:-.01em!important}
+
+/* bottom bar: a plain ruled strip, not a floating capsule */
+.wrap{padding-bottom:calc(70px + env(safe-area-inset-bottom))!important}
+.tabbar{left:0!important;right:0!important;transform:none!important;bottom:0!important;border-radius:0!important;gap:0!important;padding:0 0 env(safe-area-inset-bottom)!important;
+  background:var(--sumi)!important;border:0!important;border-top:1px solid var(--rule)!important;box-shadow:none!important;justify-content:space-around}
+.tabbar button{flex:1;min-width:0!important;border-radius:0!important;padding:9px 0 8px!important;color:var(--nezumi)!important;font:500 11px "Zen Kaku Gothic New",sans-serif!important;background:none!important;box-shadow:none!important;border-top:2px solid transparent!important}
+.tabbar button.on{color:var(--gofun)!important;border-top-color:var(--gofun)!important;background:none!important}
+
+/* ---------- alert tab ---------- */
+.smc{padding-top:14px!important}
+.smc .hd h2{font-size:13px!important;color:var(--nezumi)!important;font-weight:500!important}
+.smk{font:500 13px "Barlow Semi Condensed","Zen Kaku Gothic New",sans-serif!important;color:var(--nezumi)!important}
+.smk .oll{color:var(--nezumi)!important;font-weight:500!important}
+.smbig{margin-top:10px!important;font:700 76px/0.95 "Barlow Semi Condensed","Zen Kaku Gothic New",sans-serif!important;letter-spacing:-.02em!important;color:var(--nezumi)!important}
+.smbig.b{color:var(--aotake)!important}.smbig.s{color:var(--enji)!important}
+.smbig small{font:500 14px "Zen Kaku Gothic New",sans-serif!important;color:var(--nezumi)!important;margin-top:8px!important}
+.smtp{margin-top:12px!important;padding:10px 0!important;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font:600 17px "Barlow Semi Condensed",sans-serif!important;gap:4px 20px!important}
+.smtp .s{color:var(--enji)!important}.smtp .b{color:var(--aotake)!important}
+.smrb{margin-top:12px!important;padding:10px 12px!important;border-radius:0!important;background:transparent!important;border-left:3px solid var(--yamabuki);color:var(--yamabuki)!important;font:700 15px "Zen Kaku Gothic New",sans-serif!important}
+.smpos{border-radius:0!important;background:transparent!important;border-left:3px solid var(--rule);padding:8px 12px!important;font:500 14px "Zen Kaku Gothic New",sans-serif!important}
+.smpos.out{border-left-color:var(--enji);color:var(--enji)!important;font-weight:700!important}
+/* the six techniques: a ruled table, not tiles */
+.sgs{display:block!important;margin-top:14px!important;border-top:1px solid var(--rule)}
+.sg{display:grid!important;grid-template-columns:44px 82px 1fr;align-items:baseline;gap:8px;padding:9px 0!important;border-radius:0!important;background:transparent!important;border-bottom:1px solid var(--rule)}
+.sg b{font:700 14px "Zen Kaku Gothic New",sans-serif!important;color:var(--dim)!important;margin:0!important}
+.sg span{font:500 14px "Zen Kaku Gothic New",sans-serif!important;color:var(--gofun)!important}
+.sg i{margin:0!important;font:400 12.5px "Zen Kaku Gothic New",sans-serif!important;color:var(--nezumi)!important}
+.sg.b,.sg.s{background:transparent!important}.sg.b b{color:var(--aotake)!important}.sg.s b{color:var(--enji)!important}
+.smo{gap:0!important;margin-top:14px!important;border-top:1px solid var(--rule)}
+.smoc{display:flex!important;width:100%;justify-content:space-between;border:0!important;border-bottom:1px solid var(--rule)!important;border-radius:0!important;padding:10px 0!important;font:500 14px "Barlow Semi Condensed","Zen Kaku Gothic New",sans-serif!important;color:var(--nezumi)!important}
+.smoc b{color:var(--gofun)!important;font-weight:600!important}
+.smoc.b{color:var(--aotake)!important}.smoc.s{color:var(--enji)!important}
+.up{color:var(--aotake)}.dn{color:var(--enji)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+:focus-visible{outline:2px solid var(--gofun)!important;outline-offset:2px}
+/* no glow, no sheen anywhere */
+body *{text-shadow:none!important}
+body *:not(img):not(canvas):not(svg){background-image:none!important}
+.mainc,.chartbox,.chd{border:0!important;box-shadow:none!important;border-radius:0!important}
+.bal *{filter:none!important}
+.pills .a,.pills .b,#mult{background:transparent!important;color:var(--gofun)!important;border:1px solid var(--rule)!important;border-radius:4px!important;box-shadow:none!important}
+.main,.side,.wrap>section,.wrap>div{box-shadow:none!important}
+.card::before,.card::after,.mainc::before,.mainc::after,.glass::before,.glass::after,.panel::before,.panel::after{display:none!important}

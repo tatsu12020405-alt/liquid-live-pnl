@@ -19,20 +19,20 @@ function chip(s){return `<div class="sg ${s.dir>0?'b':s.dir<0?'s':''}"><b>${s.di
 function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC',r=NOW[c],L=LAST()[c];let h='';
   /* positions first: should I get out? */
   for(const p of positions()){const n=NOW[p.coin];if(!n)continue;const side=+p.szi>0?1:-1,liq=+p.liquidationPx,ln=liq&&Math.abs(n.live-liq)/n.live<.01,bad=ln?`清算まであと${(Math.abs(n.live-liq)/n.live*100).toFixed(2)}%`:n.call===-side?(side>0?'SHORT':'LONG')+'の合図':n.rebound===-side?`反発（${side>0?'下':'上'}）アラーム`:'';
-    h+=`<div class="smpos ${bad?'out':''}"><b>${esc(cname(p.coin))} ${side>0?'ロング':'ショート'}</b>（建値 ${px(+p.entryPx)}）：${bad?`⚡ 逃げる ・ ${bad}${ln?'':'が出た'}`:'そのまま'}</div>`}
+    h+=`<div class="smpos ${bad?'out':''}"><b>${esc(cname(p.coin))} ${side>0?'ロング':'ショート'}</b>（建値 ${px(+p.entryPx)}）：${bad?`逃げる（${bad}${ln?'':'が出た'}）`:'そのまま持つ'}</div>`}
   if(!r){el.innerHTML=h+'<div class="dim">読み込み中…</div>';return}
   /* big call */
   const fresh=L&&Date.now()-L.t<20*6e4&&L.call;let big,cls;
-  if(r.call){big=r.call>0?'▶ LONG':'▶ SHORT';cls=r.call>0?'b':'s'}
-  else if(fresh){big=(L.call>0?'▶ LONG':'▶ SHORT')+`<small>${ago(L.t)}の合図</small>`;cls=L.call>0?'b':'s'}
-  else{big=`待つ<small>買い${r.buy}・売り${r.sell}（3つそろったら合図）</small>`;cls=''}
-  h+=`<div class="smk">${esc(cname(c))} ・ 5分足 ・ 今 ${px(r.live)}<span class="oll">● LIVE ${new Date().toLocaleTimeString('ja-JP')}</span></div><div class="smbig ${cls}">${big}</div>`;
+  if(r.call){big=r.call>0?'LONG':'SHORT';cls=r.call>0?'b':'s'}
+  else if(fresh){big=(L.call>0?'LONG':'SHORT')+`<small>${ago(L.t)}の合図</small>`;cls=L.call>0?'b':'s'}
+  else{big=`待つ<small>買い${r.buy}つ、売り${r.sell}つ。3つそろうと合図</small>`;cls=''}
+  h+=`<div class="smk"><span>${esc(cname(c))}　${px(r.live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div><div class="smbig ${cls}">${big}</div>`;
   const x=r.call?r:fresh?L:null;if(x&&x.sl)h+=`<div class="smtp"><span>入る ${px(x.close)}</span><span class="s">損切り ${px(x.sl)}</span><span class="b">利確 ${px(x.tp)}</span></div>`;
-  if(r.rebound)h+=`<div class="smrb">⚠ 反発（${r.rebound>0?'上':'下'}）アラーム：1時間で大きく${r.rebound>0?'下げた':'上げた'}あとに${r.rebound>0?'買い':'売り'}の合図が${r.rebound>0?r.buy:r.sell}つ</div>`;
+  if(r.rebound)h+=`<div class="smrb">反発（${r.rebound>0?'上':'下'}）に注意。1時間で大きく${r.rebound>0?'下げた':'上げた'}あとに${r.rebound>0?'買い':'売り'}の合図が${r.rebound>0?r.buy:r.sell}つ</div>`;
   h+=`<div class="sgs">${r.signals.map(chip).join('')}</div>`;
   /* other coins */
   const others=Object.keys(NOW).filter(k=>k!==c);if(others.length)h+=`<div class="smo">${others.map(k=>{const n=NOW[k],l=LAST()[k],f=l&&Date.now()-l.t<20*6e4&&l.call;
-    const t=n.call?(n.call>0?'▶ LONG':'▶ SHORT'):f?(l.call>0?'LONG':'SHORT')+`（${ago(l.t)}）`:`待つ 買${n.buy}・売${n.sell}`;return `<button type="button" class="smoc ${n.call>0||(!n.call&&f&&l.call>0)?'b':n.call<0||(!n.call&&f&&l.call<0)?'s':''}" data-coin="${esc(k)}"><b>${esc(cname(k))}</b>${t}${n.rebound?' ⚠反発':''}</button>`}).join('')}</div>`;
+    const t=n.call?(n.call>0?'LONG':'SHORT'):f?(l.call>0?'LONG':'SHORT')+`（${ago(l.t)}）`:`待つ（買${n.buy} 売${n.sell}）`;return `<button type="button" class="smoc ${n.call>0||(!n.call&&f&&l.call>0)?'b':n.call<0||(!n.call&&f&&l.call<0)?'s':''}" data-coin="${esc(k)}"><b>${esc(cname(k))}</b><span>${t}${n.rebound?'　反発注意':''}</span></button>`}).join('')}</div>`;
   el.innerHTML=h}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.smoc');if(!b)return;S.view=b.dataset.coin;try{window.LQ.dirty()}catch(x){}render();tick()});
 setTimeout(tick,500);setInterval(tick,5000);setInterval(render,1000);
