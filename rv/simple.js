@@ -44,8 +44,8 @@ function signals(K,i,pm){const c=K.c,o=K.o,h=K.h,l=K.l,out=[];
 function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)return null;
   /* the techniques rarely fire on the same candle: each one counts if it fired on any of the last 3 closed bars (the newest one wins),
      and the newest bar itself must show at least one signal in that direction */
-  const now=signals(K,i,pm),sg=now.map(x=>x.slice());for(let b=1;b<=2;b++){const old=signals(K,i-b,null);old.forEach((x,k)=>{if(!sg[k][0]&&x[0]&&k<5)sg[k]=[x[0],x[1]+`（${b*5}分前）`]})}
-  const buy=sg.filter(x=>x[0]>0),sell=sg.filter(x=>x[0]<0),A=atr(K,i,14),move=(K.c[i]-K.c[i-12])/A,nb=now.some(x=>x[0]>0),ns=now.some(x=>x[0]<0);
+  const cur=signals(K,i,pm),sg=cur.map(x=>x.slice());for(let b=1;b<=2;b++){const old=signals(K,i-b,null);old.forEach((x,k)=>{if(!sg[k][0]&&x[0]&&k<5)sg[k]=[x[0],x[1]+`（${b*5}分前）`]})}
+  const buy=sg.filter(x=>x[0]>0),sell=sg.filter(x=>x[0]<0),A=atr(K,i,14),move=(K.c[i]-K.c[i-12])/A,nb=cur.some(x=>x[0]>0),ns=cur.some(x=>x[0]<0);
   let call=0;if(buy.length>=3&&!sell.length&&nb)call=1;else if(sell.length>=3&&!buy.length&&ns)call=-1;
   /* 反発: after a big 1-hour move, two or more signals the other way */
   let rebound=0;if(move<=-1.5&&buy.length>=2)rebound=1;else if(move>=1.5&&sell.length>=2)rebound=-1;
