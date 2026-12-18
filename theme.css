@@ -73,3 +73,4 @@ body *:not(img):not(canvas):not(svg){background-image:none!important}
 .main,.side,.wrap>section,.wrap>div{box-shadow:none!important}
 .card::before,.card::after,.mainc::before,.mainc::after,.glass::before,.glass::after,.panel::before,.panel::after{display:none!important}
 .smrec{margin-top:10px;font:500 13px/1.5 'Zen Kaku Gothic New',sans-serif;color:var(--nezumi)}.smrec b{font-family:'Barlow Semi Condensed',sans-serif;font-weight:600;color:var(--gofun)}.smrec.neg b{color:var(--enji)}.smrec.neg{color:var(--gofun)}
+.smhow{margin-top:6px;font:500 13px/1.5 'Zen Kaku Gothic New',sans-serif;color:var(--nezumi)}

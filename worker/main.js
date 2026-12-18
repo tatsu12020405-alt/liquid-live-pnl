@@ -61,7 +61,13 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
     let pm=null;try{if(!PML)PML=ENG.pmParse(await info({type:'outcomeMeta'}));const m=ENG.pmPick(PML,coin,Date.now());if(m){const b=await info({type:'l2Book',coin:m.yes}),L=b&&b.levels,bid=L&&L[0]&&L[0][0]?+L[0][0].px:null,ask=L&&L[1]&&L[1][0]?+L[1][0].px:null;
       pm=ENG.pmJudge(m,bid!=null&&ask!=null?(bid+ask)/2:(bid??ask),mid,null,Date.now())}}catch(e){}
     const r=SIMPLE.read(K,pm);if(!r)continue;const why=d=>r.signals.filter(x=>x.dir===d).map(x=>x.why).join('・');
-    if(S.wantEntry!==false&&r.call&&!(S.recNeg||[]).includes(coin))out.push({key:`call:${coin}:${r.t}`,title:`${r.call>0?'▶ LONG':'▶ SHORT'}：${nm(coin)}`,body:`${why(r.call)} ・ 入る ${fmt(r.close)} ・ 損切り ${fmt(r.sl)} ・ 利確 ${fmt(r.tp)}`,tag:'call-'+coin});
+    /* follow the call with the same trailing rule the site shows */
+    state.sc=state.sc||{};let cur=state.sc[coin];if(cur&&Date.now()-cur.t>(SIMPLE.HOLD+12)*3e5){delete state.sc[coin];state.dirty=true;cur=null}
+    if(r.call&&!(cur&&cur.call===r.call)){cur=state.sc[coin]={t:r.t,call:r.call,close:r.close,sl:r.sl,tp:r.tp,atr:r.atr,be:false};state.dirty=true;
+      if(S.wantEntry!==false&&!(S.recNeg||[]).includes(coin))out.push({key:`call:${coin}:${r.t}`,title:`${r.call>0?'LONG':'SHORT'}：${nm(coin)}`,body:`${why(r.call)} ・ 入る ${fmt(r.close)} ・ 損切り ${fmt(r.sl)} ・ 利確は置かず、${fmt(r.tp)}まで進んだら損切りを入った値へ`,tag:'call-'+coin})}
+    else if(cur){const tr=SIMPLE.trail(K,{t:cur.t,d:cur.call,close:cur.close,sl:cur.sl,atr:cur.atr});
+      if(tr&&!tr.done&&tr.be&&!cur.be){cur.be=true;state.dirty=true;out.push({key:`be:${coin}:${cur.t}`,title:`損切りを上げる：${nm(coin)}の${cur.call>0?'LONG':'SHORT'}`,body:`${fmt(cur.tp)}を超えた。損切りを ${fmt(tr.sl)} へ（もう負けない位置）`,tag:'call-'+coin})}
+      if(tr&&tr.done){out.push({key:`done:${coin}:${cur.t}`,title:`決済：${nm(coin)}の${cur.call>0?'LONG':'SHORT'}`,body:`${tr.how}（${fmt(tr.exit)}・手数料前 ${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%）`,tag:'call-'+coin});delete state.sc[coin];state.dirty=true}}
     if(r.rebound)out.push({key:`rb:${coin}:${r.t}`,title:`⚠ 反発（${r.rebound>0?'上':'下'}）アラーム：${nm(coin)}`,body:`1時間で大きく${r.rebound>0?'下げた':'上げた'}あとに：${why(r.rebound)} ・ 今 ${fmt(mid)}`,tag:'rb-'+coin});
     for(const p of pos.filter(q=>q.coin===coin)){const liqNear=p.liq&&Math.abs(mid-p.liq)/mid<.01;const bad=liqNear?`清算まであと${(Math.abs(mid-p.liq)/mid*100).toFixed(2)}%（清算 ${fmt(p.liq)}）`:r.call===-p.side?(p.side>0?'SHORT':'LONG')+'の合図':r.rebound===-p.side?`反発（${p.side>0?'下':'上'}）アラーム`:'';
       if(bad)out.push({key:`esc:${coin}:${p.side}:${liqNear?'liq':r.t}`,ttl:900,title:`⚡ 逃げる：${nm(coin)}の${p.side>0?'ロング':'ショート'}（建値${fmt(p.entry)}）`,body:`${liqNear?bad:bad+'が出た：'+why(-p.side)} ・ 損益 ${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)} ・ 今 ${fmt(mid)}`,tag:'esc-'+coin,urgent:true})}}

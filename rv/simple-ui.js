@@ -23,7 +23,7 @@ const recLine=c=>{const R=REC[c];if(!R||R.n==null)return '<div class="smrec">こ
 const NOW={};let busy=false;
 async function tick(){if(busy)return;busy=true;try{const pos=positions(),view=S.view;const coins=[...new Set([view,...pos.map(p=>p.coin),...WL()].filter(Boolean))].slice(0,8);
   await Promise.all(coins.map(async c=>{rec(c);try{const K=await k5(c),P=await pm(c,K),r=SIMPLE.read(K,P);if(!r)return;NOW[c]=Object.assign(r,{pm:P,live:K.c[K.c.length-1]});
-    const L=LAST();if((r.call||r.rebound)&&(!L[c]||L[c].t!==r.t)){L[c]={t:r.t,call:r.call,rebound:r.rebound,close:r.close,sl:r.sl,tp:r.tp,why:r.signals.filter(s=>s.dir&&(s.dir===(r.call||r.rebound))).map(s=>s.why)};store.set('lq_simple_last',JSON.stringify(L))}}catch(e){}}))}
+    const L=LAST();if(r.call&&(!L[c]||L[c].t!==r.t)&&!(L[c]&&L[c].call===r.call&&!L[c].done&&Date.now()-L[c].t<SIMPLE.HOLD*3e5)){L[c]={t:r.t,call:r.call,close:r.close,sl:r.sl,tp:r.tp,atr:r.atr,why:r.signals.filter(s=>s.dir&&(s.dir===(r.call||r.rebound))).map(s=>s.why)};store.set('lq_simple_last',JSON.stringify(L))}}catch(e){}}))}
   finally{busy=false;render()}}
 const ago=t=>{const m=Math.round((Date.now()-t-3e5)/6e4);return m<=0?'今':m+'分前'};
 function chip(s){return `<div class="sg ${s.dir>0?'b':s.dir<0?'s':''}"><b>${s.dir>0?'買い':s.dir<0?'売り':'—'}</b><span>${esc(s.name)}</span>${s.why?`<i>${esc(s.why)}</i>`:''}</div>`}
@@ -33,12 +33,18 @@ function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC'
     h+=`<div class="smpos ${bad?'out':''}"><b>${esc(cname(p.coin))} ${side>0?'ロング':'ショート'}</b>（建値 ${px(+p.entryPx)}）：${bad?`逃げる（${bad}${ln?'':'が出た'}）`:'そのまま持つ'}</div>`}
   if(!r){el.innerHTML=h+'<div class="dim">読み込み中…</div>';return}
   /* big call */
-  const fresh=L&&Date.now()-L.t<20*6e4&&L.call;let big,cls;
+  /* the latest call on this coin, followed with the same trailing rule the record uses */
+  let tr=null;if(L&&L.call&&C[c]&&Date.now()-L.t<SIMPLE.HOLD*3e5+36e5){tr=SIMPLE.trail(C[c].K,{t:L.t,d:L.call,close:L.close,sl:L.sl,atr:L.atr||Math.abs(L.close-L.sl)})}
+  const fresh=tr&&!tr.done&&L.call;let big,cls;
   const neg=REC[c]&&REC[c].n!=null&&REC[c].sum<0;if(r.call){big=r.call>0?'LONG':'SHORT';cls=neg?'':r.call>0?'b':'s';if(neg)big+='<small>成績がマイナスのコイン。入らないのがおすすめ</small>'}
-  else if(fresh){big=(L.call>0?'LONG':'SHORT')+`<small>${ago(L.t)}の合図</small>`;cls=L.call>0?'b':'s'}
+  else if(fresh){big=(L.call>0?'LONG':'SHORT')+` 中<small>${ago(L.t)}に入る合図。今 ${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%（手数料前）</small>`;cls=L.call>0?'b':'s'}
+  else if(tr&&tr.done&&Date.now()-tr.at<30*6e4){big=`決済<small>${tr.how}で終わり（${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%・手数料前）</small>`;cls=''}
   else{big=`待つ<small>買い${r.buy}つ、売り${r.sell}つ。3つそろうと合図</small>`;cls=''}
   h+=`<div class="smk"><span>${esc(cname(c))}　${px(r.live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div><div class="smbig ${cls}">${big}</div>`;
-  h+=recLine(c);const x=r.call?r:fresh?L:null;if(x&&x.sl)h+=`<div class="smtp"><span>入る ${px(x.close)}</span><span class="s">損切り ${px(x.sl)}</span><span class="b">利確 ${px(x.tp)}</span></div>`;
+  h+=recLine(c);
+  if(r.call)h+=`<div class="smtp"><span>入る ${px(r.close)}</span><span class="s">損切り ${px(r.sl)}</span><span>利確は置かない</span></div><div class="smhow">${px(r.tp)} まで進んだら損切りを入った値に上げる。そのあとは損切りを値動きについていかせる（最長4時間）</div>`;
+  else if(fresh)h+=`<div class="smtp"><span>入った ${px(L.close)}</span><span class="s">今の損切り ${px(tr.sl)}</span><span>${tr.be?'損切りは入った値より有利な所へ移動済み':px(L.tp)+' まで進んだら損切りを上げる'}</span></div>`;
+  if(r.blocked)h+=`<div class="smhow">${r.blocked>0?'LONG':'SHORT'}の合図は出たけど、15分の流れと逆なので見送り</div>`;
   if(r.rebound)h+=`<div class="smrb">反発（${r.rebound>0?'上':'下'}）に注意。1時間で大きく${r.rebound>0?'下げた':'上げた'}あとに${r.rebound>0?'買い':'売り'}の合図が${r.rebound>0?r.buy:r.sell}つ</div>`;
   h+=`<div class="sgs">${r.signals.map(chip).join('')}</div>`;
   /* other coins */

@@ -52,17 +52,25 @@ function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)retur
   else{if(buy.length>=3&&!sell.length&&nb)call=1;else if(sell.length>=3&&!buy.length&&ns)call=-1}
   /* 反発: after a big 1-hour move, two or more signals the other way */
   let rebound=0;if(move<=-1.5&&buy.length>=2)rebound=1;else if(move>=1.5&&sell.length>=2)rebound=-1;
+  /* tested on 17 days of Hyperliquid data: only taking calls with the 15-minute trend, and letting winners run, cut the losses to a fraction */
+  const e60=emaArr(K.c,60),e150=emaArr(K.c,150),trend=e60[i]>e150[i]?1:-1;let blocked=0;if(call&&call!==trend){blocked=call;call=0}
   const P=pivots(K,i),c=K.c[i];let sl=null,tp=null;
   if(call){let ext=call>0?1e18:-1e18;for(let k=i-2;k<=i;k++)ext=call>0?Math.min(ext,K.l[k]):Math.max(ext,K.h[k]);sl=ext-call*.1*A;
-    const lv=P?Object.values(P).filter(v=>call>0?v>c*1.0015:v<c*.9985).sort((a,b)=>call>0?a-b:b-a):[];tp=lv.length?lv[0]:c+call*2*Math.abs(c-sl)}
-  return {t:K.t[i],close:c,signals:sg.map((x,k)=>({name:NAMES[k],dir:x[0],why:x[1]})),buy:buy.length,sell:sell.length,call,rebound,move,sl,tp,pivots:P}}
+    tp=c+call*Math.abs(c-sl)/* +1R: from here the stop moves to entry */}
+  return {trend,blocked,atr:A,t:K.t[i],close:c,signals:sg.map((x,k)=>({name:NAMES[k],dir:x[0],why:x[1]})),buy:buy.length,sell:sell.length,call,rebound,move,sl,tp,pivots:P}}
 /* track record: replay the same call on past bars. Enter at the signal close, exit at stop / target / 30 min, fee included. */
+/* follow a call after entry: stop starts at sl; after +1R it moves to entry(+fee) and then trails 1.5 ATR behind the best price; at most 4 hours */
+const HOLD=48;
+function trail(K,call){const i0=K.t.indexOf(call.t);if(i0<0)return null;const d=call.d,en=call.close,R=Math.abs(en-call.sl),A=call.atr;let sl=call.sl,be=false,best=en;
+  for(let j=i0+1;j<K.c.length;j++){if(d>0?K.l[j]<=sl:K.h[j]>=sl)return {done:true,how:be?'利益を守る損切り':'損切り',exit:sl,ret:d*(sl-en)/en,at:K.t[j],sl,be};
+    if(j-i0>=HOLD)return {done:true,how:'4時間たった',exit:K.c[j],ret:d*(K.c[j]-en)/en,at:K.t[j],sl,be};
+    best=d>0?Math.max(best,K.h[j]):Math.min(best,K.l[j]);if(d*(best-en)>=R){be=true;sl=d>0?Math.max(sl,en*1.0021,best-1.5*A):Math.min(sl,en*.9979,best+1.5*A)}}
+  return {done:false,sl,be,best,now:K.c[K.c.length-1],ret:d*(K.c[K.c.length-1]-en)/en,bars:K.c.length-1-i0}}
 function score(K,fee,loose){const was=SIMPLE.loose;SIMPLE.loose=!!loose;try{return score_(K,fee)}finally{SIMPLE.loose=was}}
 function score_(K,fee){fee=fee==null?.0021:fee;const T=[],N=K.c.length;let skip=0;const sl=(a,b)=>{const o={};for(const k in K)o[k]=Array.prototype.slice.call(K[k],a,b);return o};
-  for(let n=300;n<N-7;n++){if(skip){skip--;continue}const r=read(sl(n-300,n),null,1e15);if(!r||!r.call)continue;const d=r.call,i=n-1,en=K.c[i],risk=Math.abs(en-r.sl);if(!(risk>0))continue;
-    let ret=null;for(let j=i+1;j<=i+6;j++){if(d>0?K.l[j]<=r.sl:K.h[j]>=r.sl){ret=d*(r.sl-en)/en;break}if(d>0?K.h[j]>=r.tp:K.l[j]<=r.tp){ret=d*(r.tp-en)/en;break}}
-    if(ret==null)ret=d*(K.c[i+6]-en)/en;T.push({t:K.t[i],d,ret:ret-fee});skip=6}
+  for(let n=300;n<N-1;n++){if(skip){skip--;continue}const r=read(sl(n-300,n),null,1e15);if(!r||!r.call)continue;const d=r.call,i=n-1,en=K.c[i],risk=Math.abs(en-r.sl);if(!(risk>0))continue;
+    const tr=trail(K,{t:K.t[i],d,close:en,sl:r.sl,atr:r.atr});if(!tr)continue;if(!tr.done&&tr.bars<HOLD)break;T.push({t:K.t[i],d,ret:tr.ret-fee});skip=Math.max(0,K.t.indexOf(tr.at)-i)}
   const n=T.length,w=T.filter(t=>t.ret>0).length,sum=T.reduce((a,t)=>a+t.ret,0);return {n,w,win:n?w/n:0,sum,avg:n?sum/n:0,from:K.t[0],to:K.t[N-1],days:(K.t[N-1]-K.t[0])/864e5,trades:T.slice(-30)}}
-const SIMPLE={NAMES,read,signals,pivots,closed,score};
+const SIMPLE={NAMES,read,signals,pivots,closed,score,trail,HOLD};
 if(typeof module!=='undefined')module.exports=SIMPLE;else root.SIMPLE=SIMPLE;
 })(typeof self!=='undefined'?self:this);
