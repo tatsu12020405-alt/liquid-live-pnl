@@ -26,6 +26,7 @@ async function tick(){if(busy)return;busy=true;try{const pos=positions(),view=S.
   await Promise.all(coins.map(async c=>{rec(c);try{const K=await k5(c),P=await pm(c,K),r=SIMPLE.read(K,P);if(!r)return;NOW[c]=Object.assign(r,{pm:P,live:K.c[K.c.length-1]});
     const L=LAST();if(r.call&&(!L[c]||L[c].t!==r.t)&&!(L[c]&&L[c].call===r.call&&!L[c].done&&Date.now()-L[c].t<SIMPLE.HOLD*3e5)){L[c]={t:r.t,call:r.call,close:r.close,sl:r.sl,tp:r.tp,atr:r.atr,why:r.signals.filter(s=>s.dir&&(s.dir===(r.call||r.rebound))).map(s=>s.why)};store.set('lq_simple_last',JSON.stringify(L))}}catch(e){}}))}
   finally{busy=false;render()}}
+const hm=t=>{const d=new Date(t+3e5),td=new Date();return (d.toDateString()===td.toDateString()?'':(d.getMonth()+1)+'/'+d.getDate()+' ')+d.toTimeString().slice(0,5)};
 const ago=t=>{const m=Math.round((Date.now()-t-3e5)/6e4);return m<=0?'今':m+'分前'};
 function chip(s){return `<div class="sg ${s.dir>0?'b':s.dir<0?'s':''}"><b>${s.dir>0?'買い':s.dir<0?'売り':'—'}</b><span>${esc(s.name)}</span>${s.why?`<i>${esc(s.why)}</i>`:''}</div>`}
 function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC',r=NOW[c],L=LAST()[c];let h='';
@@ -40,12 +41,12 @@ function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC'
   /* the latest call on this coin, followed with the same trailing rule the record uses */
   let tr=null;if(L&&L.call&&C[c]&&Date.now()-L.t<SIMPLE.HOLD*3e5+36e5){tr=SIMPLE.trail(C[c].K,{t:L.t,d:L.call,close:L.close,sl:L.sl,atr:L.atr||Math.abs(L.close-L.sl)})}
   const fresh=tr&&!tr.done&&L.call;let big,cls;
-  const RC=REC[c+'|'+MODE()],neg=RC&&RC.n!=null&&RC.sum<0;if(r.call){big=r.call>0?'LONG':'SHORT';cls=neg?'':r.call>0?'b':'s';if(neg)big+='<small>成績がマイナスのコイン。入らないのがおすすめ</small>'}
-  else if(fresh){big=(L.call>0?'LONG':'SHORT')+` 中<small>${ago(L.t)}に入る合図。今 ${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%（手数料前）</small>`;cls=L.call>0?'b':'s'}
+  const RC=REC[c+'|'+MODE()],neg=RC&&RC.n!=null&&RC.sum<0;if(r.call){big=r.call>0?'ロング':'ショート';cls=neg?'':r.call>0?'b':'s';if(neg)big+='<small>成績がマイナスのコイン。入らないのがおすすめ</small>'}
+  else if(fresh){big=(L.call>0?'ロング':'ショート')+`<small>${ago(L.t)}に出た合図が続いてる。今 ${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%（手数料前）</small>`;cls=L.call>0?'b':'s'}
   else if(tr&&tr.done&&Date.now()-tr.at<30*6e4){big=`決済<small>${tr.how}で終わり（${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%・手数料前）</small>`;cls=''}
-  else{big=`待つ<small>買い${r.buy}つ、売り${r.sell}つ。3つそろうと合図</small>`;cls=''}
+  else{big=`待機<small>買い${r.buy}つ、売り${r.sell}つ。3つそろうと合図</small>`;cls=''}
   h+=`<div class="smmode"><button type="button" data-smode="normal" class="${MODE()==='normal'?'on':''}">ふつう<small>1日5回ほど</small></button><button type="button" data-smode="more" class="${MODE()==='more'?'on':''}">多め<small>1日18回ほど</small></button></div><div class="smk"><span>${esc(cname(c))}　${px(r.live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div><div class="smbig ${cls}">${big}</div>`;
-  h+=recLine(c);
+  h+=`<div class="smlast">${L&&L.call?`前回の合図：${hm(L.t)} ${L.call>0?'ロング':'ショート'}（${ago(L.t)}・${px(L.close)}）`:'前回の合図：まだなし'}</div>`;h+=recLine(c);
   if(r.call)h+=`<div class="smtp"><span>入る ${px(r.close)}</span><span class="s">損切り ${px(r.sl)}</span><span>利確は置かない</span></div><div class="smhow">${px(r.tp)} まで進んだら損切りを入った値に上げる。そのあとは損切りを値動きについていかせる（最長4時間）</div>`;
   else if(fresh)h+=`<div class="smtp"><span>入った ${px(L.close)}</span><span class="s">今の損切り ${px(tr.sl)}</span><span>${tr.be?'損切りは入った値より有利な所へ移動済み':px(L.tp)+' まで進んだら損切りを上げる'}</span></div>`;
   if(r.blocked)h+=`<div class="smhow">${r.blocked>0?'LONG':'SHORT'}の合図は出たけど、15分の流れと逆なので見送り</div>`;
@@ -53,7 +54,7 @@ function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC'
   h+=`<div class="sgs">${r.signals.map(chip).join('')}</div>`;
   /* other coins */
   const others=Object.keys(NOW).filter(k=>k!==c);if(others.length)h+=`<div class="smo">${others.map(k=>{const n=NOW[k],l=LAST()[k],f=l&&Date.now()-l.t<20*6e4&&l.call;
-    const t=n.call?(n.call>0?'LONG':'SHORT'):f?(l.call>0?'LONG':'SHORT')+`（${ago(l.t)}）`:`待つ（買${n.buy} 売${n.sell}）`;return `<button type="button" class="smoc ${n.call>0||(!n.call&&f&&l.call>0)?'b':n.call<0||(!n.call&&f&&l.call<0)?'s':''}" data-coin="${esc(k)}"><b>${esc(cname(k))}</b><span>${t}${n.rebound?'　反発注意':''}</span></button>`}).join('')}</div>`;
+    const t=n.call?(n.call>0?'ロング':'ショート'):f?(l.call>0?'ロング':'ショート'):'待機';const lt=l&&l.call?`前回 ${hm(l.t)} ${l.call>0?'ロング':'ショート'}`:'前回なし';return `<button type="button" class="smoc ${n.call>0||(!n.call&&f&&l.call>0)?'b':n.call<0||(!n.call&&f&&l.call<0)?'s':''}" data-coin="${esc(k)}"><b>${esc(cname(k))}</b><span>${t}<i class="smlt">${lt}</i>${n.rebound?'　反発注意':''}</span></button>`}).join('')}</div>`;
   el.innerHTML=h}
 document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('[data-smode]');if(!m)return;store.set('lq_simple_mode',m.dataset.smode);SIMPLE.more=m.dataset.smode==='more';
   try{window.pushResync&&pushResync()}catch(x){}render();tick()});
