@@ -12,14 +12,15 @@ async function pm(coin,K){if(!window.ENG)return null;const now=Date.now();try{if
 /* the signal's own record on this coin: last ~17 days of Hyperliquid 5m, computed off the main thread, refreshed every 30 min */
 const REC=window.SIMPLEREC={};let CW=null;
 function score(K){try{if(!CW){CW=new Worker('rv/calc-worker.js');CW.onmessage=e=>{const p=CWp[e.data.id];if(p){delete CWp[e.data.id];e.data.err?p.rej(e.data.err):p.res(e.data.ok)}}}}catch(e){CW=false}
-  if(!CW)return Promise.resolve(SIMPLE.score(K));const id=++CWn;return new Promise((res,rej)=>{CWp[id]={res,rej};CW.postMessage({id,op:'simpleScore',a:[K,.0021]})})}
+  if(!CW)return Promise.resolve(SIMPLE.score(K,.0021,MODE()==='more'?'more':undefined));const id=++CWn;return new Promise((res,rej)=>{CWp[id]={res,rej};CW.postMessage({id,op:'simpleScore',a:[K,.0021,MODE()==='more'?'more':undefined]})})}
 const CWp={};let CWn=0;
-async function rec(c){const R=REC[c];if(R&&(R.busy||Date.now()-R.at<30*6e4))return;REC[c]=Object.assign(R||{},{busy:true,at:Date.now()});
-  try{const now=Date.now(),r=await info({type:'candleSnapshot',req:{coin:c,interval:'5m',startTime:now-5000*3e5,endTime:now}}),K={t:[],o:[],h:[],l:[],c:[],v:[]};
+async function rec(c0){const c=c0+'|'+MODE(),R=REC[c];if(R&&(R.busy||Date.now()-R.at<30*6e4))return;REC[c]=Object.assign(R||{},{busy:true,at:Date.now()});
+  try{const now=Date.now(),r=await info({type:'candleSnapshot',req:{coin:c0,interval:'5m',startTime:now-5000*3e5,endTime:now}}),K={t:[],o:[],h:[],l:[],c:[],v:[]};
     for(const x of r||[]){K.t.push(+x.t);K.o.push(+x.o);K.h.push(+x.h);K.l.push(+x.l);K.c.push(+x.c);K.v.push(+x.v)}if(K.c.length>400)Object.assign(REC[c],await score(K))}catch(e){}finally{REC[c].busy=false;REC[c].at=Date.now();
-    try{store.set('lq_simple_rec',JSON.stringify(Object.fromEntries(Object.entries(REC).filter(([k,v])=>v.n!=null).map(([k,v])=>[k,{n:v.n,sum:v.sum,win:v.win}]))))}catch(e){}}}
-const recLine=c=>{const R=REC[c];if(!R||R.n==null)return '<div class="smrec">この合図の成績を計算中…</div>';
+    try{store.set('lq_simple_rec',JSON.stringify(Object.fromEntries(Object.entries(REC).filter(([k,v])=>v.n!=null&&k.endsWith('|'+MODE())).map(([k,v])=>[k.split('|')[0],{n:v.n,sum:v.sum,win:v.win}]))))}catch(e){}}}
+const recLine=c=>{const R=REC[c+'|'+MODE()];if(!R||R.n==null)return '<div class="smrec">この合図の成績を計算中…</div>';
   return `<div class="smrec ${R.sum<0?'neg':''}">このコインでの直近${Math.round(R.days)}日の成績（手数料込み）：${R.n}回 ・ 勝率${Math.round(R.win*100)}% ・ 合計 <b>${R.sum>=0?'+':''}${(R.sum*100).toFixed(1)}%</b>${R.sum<0?'<br>マイナスなので、このコインでは合図が出ても入らない方がよかった':''}</div>`};
+const MODE=()=>store.get('lq_simple_mode')==='more'?'more':'normal';SIMPLE.more=MODE()==='more';
 const NOW={};let busy=false;
 async function tick(){if(busy)return;busy=true;try{const pos=positions(),view=S.view;const coins=[...new Set([view,...pos.map(p=>p.coin),...WL()].filter(Boolean))].slice(0,8);
   await Promise.all(coins.map(async c=>{rec(c);try{const K=await k5(c),P=await pm(c,K),r=SIMPLE.read(K,P);if(!r)return;NOW[c]=Object.assign(r,{pm:P,live:K.c[K.c.length-1]});
@@ -36,11 +37,11 @@ function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC'
   /* the latest call on this coin, followed with the same trailing rule the record uses */
   let tr=null;if(L&&L.call&&C[c]&&Date.now()-L.t<SIMPLE.HOLD*3e5+36e5){tr=SIMPLE.trail(C[c].K,{t:L.t,d:L.call,close:L.close,sl:L.sl,atr:L.atr||Math.abs(L.close-L.sl)})}
   const fresh=tr&&!tr.done&&L.call;let big,cls;
-  const neg=REC[c]&&REC[c].n!=null&&REC[c].sum<0;if(r.call){big=r.call>0?'LONG':'SHORT';cls=neg?'':r.call>0?'b':'s';if(neg)big+='<small>成績がマイナスのコイン。入らないのがおすすめ</small>'}
+  const RC=REC[c+'|'+MODE()],neg=RC&&RC.n!=null&&RC.sum<0;if(r.call){big=r.call>0?'LONG':'SHORT';cls=neg?'':r.call>0?'b':'s';if(neg)big+='<small>成績がマイナスのコイン。入らないのがおすすめ</small>'}
   else if(fresh){big=(L.call>0?'LONG':'SHORT')+` 中<small>${ago(L.t)}に入る合図。今 ${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%（手数料前）</small>`;cls=L.call>0?'b':'s'}
   else if(tr&&tr.done&&Date.now()-tr.at<30*6e4){big=`決済<small>${tr.how}で終わり（${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%・手数料前）</small>`;cls=''}
   else{big=`待つ<small>買い${r.buy}つ、売り${r.sell}つ。3つそろうと合図</small>`;cls=''}
-  h+=`<div class="smk"><span>${esc(cname(c))}　${px(r.live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div><div class="smbig ${cls}">${big}</div>`;
+  h+=`<div class="smmode"><button type="button" data-smode="normal" class="${MODE()==='normal'?'on':''}">ふつう<small>1日5回ほど</small></button><button type="button" data-smode="more" class="${MODE()==='more'?'on':''}">多め<small>1日18回ほど</small></button></div><div class="smk"><span>${esc(cname(c))}　${px(r.live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div><div class="smbig ${cls}">${big}</div>`;
   h+=recLine(c);
   if(r.call)h+=`<div class="smtp"><span>入る ${px(r.close)}</span><span class="s">損切り ${px(r.sl)}</span><span>利確は置かない</span></div><div class="smhow">${px(r.tp)} まで進んだら損切りを入った値に上げる。そのあとは損切りを値動きについていかせる（最長4時間）</div>`;
   else if(fresh)h+=`<div class="smtp"><span>入った ${px(L.close)}</span><span class="s">今の損切り ${px(tr.sl)}</span><span>${tr.be?'損切りは入った値より有利な所へ移動済み':px(L.tp)+' まで進んだら損切りを上げる'}</span></div>`;
@@ -51,6 +52,8 @@ function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC'
   const others=Object.keys(NOW).filter(k=>k!==c);if(others.length)h+=`<div class="smo">${others.map(k=>{const n=NOW[k],l=LAST()[k],f=l&&Date.now()-l.t<20*6e4&&l.call;
     const t=n.call?(n.call>0?'LONG':'SHORT'):f?(l.call>0?'LONG':'SHORT')+`（${ago(l.t)}）`:`待つ（買${n.buy} 売${n.sell}）`;return `<button type="button" class="smoc ${n.call>0||(!n.call&&f&&l.call>0)?'b':n.call<0||(!n.call&&f&&l.call<0)?'s':''}" data-coin="${esc(k)}"><b>${esc(cname(k))}</b><span>${t}${n.rebound?'　反発注意':''}</span></button>`}).join('')}</div>`;
   el.innerHTML=h}
+document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('[data-smode]');if(!m)return;store.set('lq_simple_mode',m.dataset.smode);SIMPLE.more=m.dataset.smode==='more';
+  try{window.pushResync&&pushResync()}catch(x){}render();tick()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.smoc');if(!b)return;S.view=b.dataset.coin;try{window.LQ.dirty()}catch(x){}render();tick()});
 setTimeout(tick,500);setInterval(tick,5000);setInterval(render,1000);
 window.SIMPLEUI={tick,render,NOW};

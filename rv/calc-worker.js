@@ -25,7 +25,7 @@ onmessage=async e=>{const {id,op,a}=e.data;try{let r;
   else if(op==='evaluateAll')r=LAB.evaluateAll(a[0],a[1]);
   else if(op==='scan')r=RV.scan(...a);
   else if(op==='study10')r=study10(a[0],a[1],a[2],(t)=>postMessage({id,progress:[t]}));
-  else if(op==='simpleScore')r=SIMPLE.score(a[0],a[1]);
+  else if(op==='simpleScore')r=SIMPLE.score(a[0],a[1],a[2]);
   else if(op==='discover')r=DISC.discover(a[0],a[1],a[2],t=>postMessage({id,progress:[t]}));
   else if(op==='fcTrain'){const [coin,K,h]=a;const R=await CORE.run(K,{h,lite:true,fee:0});FCM[coin]={R,at:Date.now()};r=Object.assign(fcStats(R),{p:fcLive(coin,K),at:Date.now(),h})}
   else if(op==='fcPredict'){r=fcLive(a[0],a[1])}
