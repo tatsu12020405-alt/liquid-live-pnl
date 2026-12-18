@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("lq_theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){document.documentElement.dataset.theme="light"}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#07080d">
@@ -10,7 +11,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: night-shift trading terminal, quiet and confident
    IDEA: a bot's live cockpit — balance, flow of signals into one core
@@ -588,6 +588,7 @@ body.full .tabbar{opacity:.92}
     <h1>Liquid Bot</h1>
     <span class="pill" id="mode">hyperliquid</span>
     <button class="live" id="chg" type="button" title="口座を変更"><i></i>Live</button>
+    <button class="thm" id="thm" type="button" aria-label="ライトとダークを切り替え"><i></i></button>
   </div>
 
   <div class="tick"><div class="track" id="tick"></div></div>
@@ -816,6 +817,7 @@ function loop(t){
   if(t-lastSlow>1000&&S.state){lastSlow=t;renderTax();syncSubs()}
   requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
+{const t=document.getElementById('thm');if(t)t.addEventListener('click',()=>{const n=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=n;store.set('lq_theme',n);try{drawChart()}catch(e){}})}
 {const tg=()=>{S.jpy=!S.jpy;store.set('lq_bal_jpy',S.jpy?'1':'0');if(S.jpy&&!S.fx)fxTick();S.dispBal=null;renderTop()};const b=document.getElementById('bal');if(b){b.addEventListener('click',tg);b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}})}}
 
 /* ---------- render ---------- */
@@ -1515,7 +1517,7 @@ const ro=new ResizeObserver(()=>{drawEq(S.put||S.start||S.dep||(S.eqHist[0]?S.eq
 window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall,mxState,equity};
 }
 </script>
-<link rel="stylesheet" href="theme.css?v=1">
+<link rel="stylesheet" href="theme.css?v=2">
 <nav class="tabbar hide" id="tabbar" aria-label="ページ切り替え">
   <button type="button" data-tab="home" aria-label="ホーム"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-5h6v5"/></svg><span>ホーム</span></button>
   <button type="button" data-tab="alert" aria-label="アラート"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>アラート</span><i class="tdot"></i></button>
