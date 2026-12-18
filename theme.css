@@ -87,3 +87,11 @@ html[data-theme="dark"] .thm i{transform:translateX(20px);background:var(--accen
 .thseg button{border:0;background:transparent;color:var(--sub);font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;cursor:pointer}
 html[data-theme="light"] .thseg [data-th="light"],html[data-theme="dark"] .thseg [data-th="dark"]{background:var(--accentFill);color:var(--text);box-shadow:0 2px 6px rgba(60,78,112,.14),inset 0 1px 0 var(--edge)}
 .thseg.big{display:flex;margin:4px 0 0;width:100%}.thseg.big button{flex:1;font-size:15px;padding:10px 0}
+/* never scroll sideways: nothing may be wider than the screen */
+html,body{max-width:100%;overflow-x:hidden!important;overscroll-behavior-x:none}
+@supports (overflow:clip){html,body{overflow-x:clip!important}}
+.wrap,.card,.mainc,#smb,.smo,.sgs{max-width:100%;min-width:0}
+.smoc,.sg,.smtp,.smlev,.smpos,.smrb,.smmode,.thseg.big,.smo,.sgs,.go,input,select{box-sizing:border-box;max-width:100%}
+.sg{grid-template-columns:40px 76px minmax(0,1fr)}.sg i{overflow-wrap:anywhere}
+.smlast,.smbig small,.smhow{overflow-wrap:anywhere}
+.tick,.tk{max-width:100%;overflow:hidden}
