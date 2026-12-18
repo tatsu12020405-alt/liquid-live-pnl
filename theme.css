@@ -189,3 +189,45 @@ html[data-theme="light"]{--tabOn:rgba(0,0,0,.06)}
 .tabbar button{position:relative;z-index:1}
 .tabbar.dragging button.on{background:none!important}
 .tabbar button.hov{color:var(--tint)!important}.tabbar button.hov *{color:var(--tint)!important}
+
+/* ===== The bottom bar as real Liquid Glass =====
+   Real liquid glass is clear, not frosted: a light blur, boosted colour, a thick bright rim where light enters,
+   a soft inner glow along the bottom, a faint colour split at the edges, and a lens that swells under your finger. */
+.tabbar{
+  background:var(--lgFill)!important;
+  -webkit-backdrop-filter:blur(7px) saturate(200%) brightness(var(--lgBright)) contrast(1.06)!important;
+  backdrop-filter:blur(7px) saturate(200%) brightness(var(--lgBright)) contrast(1.06)!important;
+  border:0!important;overflow:visible!important;isolation:isolate;
+  box-shadow:
+    0 10px 30px rgba(0,0,0,var(--lgDrop)),0 1px 2px rgba(0,0,0,calc(var(--lgDrop)*.6)),
+    inset 0 0 0 .6px rgba(255,255,255,var(--lgRim)),
+    inset 1.5px 1.5px 1px -.5px rgba(255,255,255,var(--lgSpec)),
+    inset -1px -1.5px 1px -.5px rgba(255,255,255,calc(var(--lgSpec)*.45)),
+    inset 0 -10px 18px -6px rgba(255,255,255,var(--lgGlow)),
+    inset 2px 0 2px -1px rgba(120,180,255,.22),inset -2px 0 2px -1px rgba(255,170,110,.2)!important}
+/* specular highlight: light catching the curved top-left of the glass */
+.tabbar::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;
+  background:radial-gradient(120% 140% at 18% -30%,rgba(255,255,255,var(--lgHi)) 0,rgba(255,255,255,0) 45%),
+             radial-gradient(90% 120% at 85% 140%,rgba(255,255,255,calc(var(--lgHi)*.5)) 0,rgba(255,255,255,0) 50%);
+  mix-blend-mode:screen}
+/* thick edge: the rim refracts more than the middle */
+.tabbar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;
+  background:radial-gradient(closest-side,transparent 82%,rgba(255,255,255,var(--lgEdge)) 100%);
+  -webkit-mask:linear-gradient(#000,#000);mask:linear-gradient(#000,#000);opacity:.9}
+html[data-theme="dark"]{--lgFill:rgba(255,255,255,.055);--lgBright:.82;--lgDrop:.55;--lgRim:.22;--lgSpec:.55;--lgGlow:.08;--lgHi:.16;--lgEdge:.07}
+html[data-theme="light"]{--lgFill:rgba(255,255,255,.28);--lgBright:1.08;--lgDrop:.16;--lgRim:.75;--lgSpec:.95;--lgGlow:.35;--lgHi:.55;--lgEdge:.25}
+
+/* the selected tab and the sliding bubble: a smaller drop of glass inside the bar */
+.tabbar button.on,.tbthumb{
+  background:var(--dropFill)!important;
+  -webkit-backdrop-filter:brightness(var(--dropBright)) saturate(160%)!important;backdrop-filter:brightness(var(--dropBright)) saturate(160%)!important;
+  box-shadow:inset 0 0 0 .6px rgba(255,255,255,var(--lgRim)),inset 1px 1.5px 1px -.5px rgba(255,255,255,var(--lgSpec)),inset 0 -6px 10px -5px rgba(255,255,255,var(--lgGlow)),0 2px 8px rgba(0,0,0,calc(var(--lgDrop)*.5))!important}
+html[data-theme="dark"]{--dropFill:rgba(255,255,255,.1);--dropBright:1.35}
+html[data-theme="light"]{--dropFill:rgba(255,255,255,.55);--dropBright:1.04}
+/* under the finger the drop swells like a lens */
+.tbthumb{transition:transform .14s cubic-bezier(.2,.9,.3,1.2),width .14s,opacity .15s,scale .18s cubic-bezier(.2,1.6,.4,1)!important}
+.tabbar.dragging .tbthumb{scale:1.12 1.18}
+.tabbar.dragging{scale:1.015}
+.tabbar{transition:scale .2s cubic-bezier(.2,1.4,.4,1)}
+@media (prefers-reduced-motion:reduce){.tabbar.dragging .tbthumb,.tabbar.dragging{scale:1}}
+html[data-theme="light"] .tabbar,html[data-theme="dark"] .tabbar{background:var(--lgFill)!important}
