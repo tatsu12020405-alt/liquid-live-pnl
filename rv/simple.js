@@ -57,10 +57,10 @@ function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)retur
   /* 多め: ride a strong move. When the last hour moved 2 ATR or more and the 5m trend agrees, one fresh signal the same way is enough */
   if(!call&&SIMPLE.more){const d=move>=2?1:move<=-2?-1:0;if(d&&trend5===d&&(d>0?buy.length>=1&&!sell.length&&nb:sell.length>=1&&!buy.length&&ns)){call=d;var rode=true}}
   /* safety: never fight a strong move. After the last hour rose (fell) by 2 ATR or more, no SHORT (LONG) — in every mode */
-  if(call&&call*move<=-2){blocked=call;blockWhy=`この1時間で強く${move>0?'上げてる':'下げてる'}最中なので、逆向きの${call>0?'ロング':'ショート'}は出さない`;call=0}
+  if(call&&call*move<=-2){blocked=call;blockWhy=`この1時間で強く${move>0?'上げてる':'下げてる'}最中なので、逆向きの${call>0?'LONG':'SHORT'}は出さない`;call=0}
   /* ふつう: must agree with the 15-minute trend. 多め: must at least agree with the 5-minute trend (reacts faster than the 15-minute one) */
-  else if(call&&!SIMPLE.more&&call!==trend){blocked=call;blockWhy=`15分の流れと逆なので${call>0?'ロング':'ショート'}は見送り`;call=0}
-  else if(call&&SIMPLE.more&&call!==trend5){blocked=call;blockWhy=`5分足の流れ（20MAと50MA）と逆なので${call>0?'ロング':'ショート'}は見送り`;call=0}
+  else if(call&&!SIMPLE.more&&call!==trend){blocked=call;blockWhy=`15分の流れと逆なので${call>0?'LONG':'SHORT'}は見送り`;call=0}
+  else if(call&&SIMPLE.more&&call!==trend5){blocked=call;blockWhy=`5分足の流れ（20MAと50MA）と逆なので${call>0?'LONG':'SHORT'}は見送り`;call=0}
   const P=pivots(K,i),c=K.c[i];let sl=null,tp=null;
   if(call){let ext=call>0?1e18:-1e18;for(let k=i-2;k<=i;k++)ext=call>0?Math.min(ext,K.l[k]):Math.max(ext,K.h[k]);sl=ext-call*.1*A;
     tp=c+call*Math.abs(c-sl)/* +1R: from here the stop moves to entry */}
