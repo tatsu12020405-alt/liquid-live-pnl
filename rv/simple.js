@@ -46,7 +46,10 @@ function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)retur
      and the newest bar itself must show at least one signal in that direction */
   const cur=signals(K,i,pm),sg=cur.map(x=>x.slice());for(let b=1;b<=2;b++){const old=signals(K,i-b,null);old.forEach((x,k)=>{if(!sg[k][0]&&x[0]&&k<5)sg[k]=[x[0],x[1]+`（${b*5}分前）`]})}
   const buy=sg.filter(x=>x[0]>0),sell=sg.filter(x=>x[0]<0),A=atr(K,i,14),move=(K.c[i]-K.c[i-12])/A,nb=cur.some(x=>x[0]>0),ns=cur.some(x=>x[0]<0);
-  let call=0;if(buy.length>=3&&!sell.length&&nb)call=1;else if(sell.length>=3&&!buy.length&&ns)call=-1;
+  /* strict (default): 3 agree, none against. loose (はるちゃんの「多め」): 2 agree and more than the other side */
+  const loose=SIMPLE.loose||(root&&root.SIMPLE_LOOSE);let call=0;
+  if(loose){if(buy.length>=2&&buy.length>sell.length&&nb)call=1;else if(sell.length>=2&&sell.length>buy.length&&ns)call=-1}
+  else{if(buy.length>=3&&!sell.length&&nb)call=1;else if(sell.length>=3&&!buy.length&&ns)call=-1}
   /* 反発: after a big 1-hour move, two or more signals the other way */
   let rebound=0;if(move<=-1.5&&buy.length>=2)rebound=1;else if(move>=1.5&&sell.length>=2)rebound=-1;
   const P=pivots(K,i),c=K.c[i];let sl=null,tp=null;
@@ -54,7 +57,8 @@ function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)retur
     const lv=P?Object.values(P).filter(v=>call>0?v>c*1.0015:v<c*.9985).sort((a,b)=>call>0?a-b:b-a):[];tp=lv.length?lv[0]:c+call*2*Math.abs(c-sl)}
   return {t:K.t[i],close:c,signals:sg.map((x,k)=>({name:NAMES[k],dir:x[0],why:x[1]})),buy:buy.length,sell:sell.length,call,rebound,move,sl,tp,pivots:P}}
 /* track record: replay the same call on past bars. Enter at the signal close, exit at stop / target / 30 min, fee included. */
-function score(K,fee){fee=fee==null?.0021:fee;const T=[],N=K.c.length;let skip=0;const sl=(a,b)=>{const o={};for(const k in K)o[k]=Array.prototype.slice.call(K[k],a,b);return o};
+function score(K,fee,loose){const was=SIMPLE.loose;SIMPLE.loose=!!loose;try{return score_(K,fee)}finally{SIMPLE.loose=was}}
+function score_(K,fee){fee=fee==null?.0021:fee;const T=[],N=K.c.length;let skip=0;const sl=(a,b)=>{const o={};for(const k in K)o[k]=Array.prototype.slice.call(K[k],a,b);return o};
   for(let n=300;n<N-7;n++){if(skip){skip--;continue}const r=read(sl(n-300,n),null,1e15);if(!r||!r.call)continue;const d=r.call,i=n-1,en=K.c[i],risk=Math.abs(en-r.sl);if(!(risk>0))continue;
     let ret=null;for(let j=i+1;j<=i+6;j++){if(d>0?K.l[j]<=r.sl:K.h[j]>=r.sl){ret=d*(r.sl-en)/en;break}if(d>0?K.h[j]>=r.tp:K.l[j]<=r.tp){ret=d*(r.tp-en)/en;break}}
     if(ret==null)ret=d*(K.c[i+6]-en)/en;T.push({t:K.t[i],d,ret:ret-fee});skip=6}

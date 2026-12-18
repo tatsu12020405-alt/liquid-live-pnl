@@ -20,7 +20,9 @@ const st=T=>{const n=T.length,w=T.filter(t=>t.ret>0).length,s=T.reduce((a,t)=>a+
   for(const coin of ['HYPE','BTC','ETH','SOL']){let K;try{K=await hl(coin)}catch(e){lines.push(coin+' fetch failed '+e);continue}const cut=K.t[Math.floor(K.t.length*.6)];lines.push(`\n== ${coin} ${K.c.length}本 ${new Date(K.t[0]).toISOString().slice(0,10)}〜`);
     for(const [nm,V] of Object.entries(VS)){const T=calls(K,V);lines.push(`${nm.padEnd(14,'　')} 前半: ${st(T.filter(t=>t.t<cut))} ｜ 後半: ${st(T.filter(t=>t.t>=cut))}`)}
     if(coin==='HYPE'){const T=calls(K,{}),day=Date.now()-20*36e5;lines.push('-- HYPE 直近20時間の合図（今のまま）');for(const t of T.filter(t=>t.t>day))lines.push(`${new Date(t.t+9*36e5).toISOString().slice(5,16).replace('T',' ')} ${t.d>0?'LONG ':'SHORT'} ${t.en} ${t.how} ${(t.ret*100).toFixed(2)}% [${t.why}] 1h動き${t.move.toFixed(1)}ATR`)}}
-  {const K=await hl('BTC'),N=K.c.length;lines.push('\n-- BTC 今日 10:15〜 1本ごと（JST・確定足・直近15分で数える今のルール）');
+  for(const coin of ['HYPE','BTC','ETH','SOL']){const K=await hl(coin);const a=SIMPLE.score(K,.0021,false),b=SIMPLE.score(K,.0021,true);lines.push(`${coin} 3つそろい: ${a.n}回 勝率${Math.round(a.win*100)}% 合計${(a.sum*100).toFixed(1)}% ｜ 2つで多数: ${b.n}回 勝率${Math.round(b.win*100)}% 合計${(b.sum*100).toFixed(1)}%`)}
+  SIMPLE.loose=true;
+  {const K=await hl('BTC'),N=K.c.length;lines.push('\n-- BTC 今日 10:15〜（2つで多数のルール）');
    for(let n=N-400;n<=N;n++){const sub={};for(const k in K)sub[k]=K[k].slice(Math.max(0,n-300),n);const r=SIMPLE.read(sub,null,1e15);if(!r)continue;const jst=new Date(r.t+9*36e5);if(jst.getUTCDate()!==new Date(Date.now()+9*36e5).getUTCDate()||jst.getUTCHours()<10||(jst.getUTCHours()===10&&jst.getUTCMinutes()<15))continue;
      lines.push(`${jst.toISOString().slice(11,16)} ${r.close.toFixed(0)} 買${r.buy} 売${r.sell}${r.call?(r.call>0?' ★LONG':' ★SHORT'):''}${r.rebound?(r.rebound>0?' ◆反発上':' ◆反発下'):''} | ${r.signals.filter(s=>s.dir).map(s=>(s.dir>0?'買:':'売:')+s.name).join(' ')}`)}}
   fs.writeFileSync('research/hype.txt',lines.join('\n'));console.log(lines.join('\n'))})();
