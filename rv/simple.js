@@ -53,6 +53,12 @@ function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)retur
   if(call){let ext=call>0?1e18:-1e18;for(let k=i-2;k<=i;k++)ext=call>0?Math.min(ext,K.l[k]):Math.max(ext,K.h[k]);sl=ext-call*.1*A;
     const lv=P?Object.values(P).filter(v=>call>0?v>c*1.0015:v<c*.9985).sort((a,b)=>call>0?a-b:b-a):[];tp=lv.length?lv[0]:c+call*2*Math.abs(c-sl)}
   return {t:K.t[i],close:c,signals:sg.map((x,k)=>({name:NAMES[k],dir:x[0],why:x[1]})),buy:buy.length,sell:sell.length,call,rebound,move,sl,tp,pivots:P}}
-const SIMPLE={NAMES,read,signals,pivots,closed};
+/* track record: replay the same call on past bars. Enter at the signal close, exit at stop / target / 30 min, fee included. */
+function score(K,fee){fee=fee==null?.0021:fee;const T=[],N=K.c.length;let skip=0;const sl=(a,b)=>{const o={};for(const k in K)o[k]=Array.prototype.slice.call(K[k],a,b);return o};
+  for(let n=300;n<N-7;n++){if(skip){skip--;continue}const r=read(sl(n-300,n),null,1e15);if(!r||!r.call)continue;const d=r.call,i=n-1,en=K.c[i],risk=Math.abs(en-r.sl);if(!(risk>0))continue;
+    let ret=null;for(let j=i+1;j<=i+6;j++){if(d>0?K.l[j]<=r.sl:K.h[j]>=r.sl){ret=d*(r.sl-en)/en;break}if(d>0?K.h[j]>=r.tp:K.l[j]<=r.tp){ret=d*(r.tp-en)/en;break}}
+    if(ret==null)ret=d*(K.c[i+6]-en)/en;T.push({t:K.t[i],d,ret:ret-fee});skip=6}
+  const n=T.length,w=T.filter(t=>t.ret>0).length,sum=T.reduce((a,t)=>a+t.ret,0);return {n,w,win:n?w/n:0,sum,avg:n?sum/n:0,from:K.t[0],to:K.t[N-1],days:(K.t[N-1]-K.t[0])/864e5,trades:T.slice(-30)}}
+const SIMPLE={NAMES,read,signals,pivots,closed,score};
 if(typeof module!=='undefined')module.exports=SIMPLE;else root.SIMPLE=SIMPLE;
 })(typeof self!=='undefined'?self:this);

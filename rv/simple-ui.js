@@ -9,9 +9,20 @@ async function k5(coin){const X=C[coin],now=Date.now();if(X&&now-X.at<4000)retur
 async function pm(coin,K){if(!window.ENG)return null;const now=Date.now();try{if(now-PM.at>6e4){PM.at=now;PM.list=ENG.pmParse(await info({type:'outcomeMeta'}))}
   const m=ENG.pmPick(PM.list,coin,now);if(!m)return null;const b=await info({type:'l2Book',coin:m.yes}),L=b&&b.levels,bid=L&&L[0]&&L[0][0]?+L[0][0].px:null,ask=L&&L[1]&&L[1][0]?+L[1][0].px:null;
   return ENG.pmJudge(m,bid!=null&&ask!=null?(bid+ask)/2:(bid??ask),K.c[K.c.length-1],null,now)}catch(e){return null}}
+/* the signal's own record on this coin: last ~17 days of Hyperliquid 5m, computed off the main thread, refreshed every 30 min */
+const REC=window.SIMPLEREC={};let CW=null;
+function score(K){try{if(!CW){CW=new Worker('rv/calc-worker.js');CW.onmessage=e=>{const p=CWp[e.data.id];if(p){delete CWp[e.data.id];e.data.err?p.rej(e.data.err):p.res(e.data.ok)}}}}catch(e){CW=false}
+  if(!CW)return Promise.resolve(SIMPLE.score(K));const id=++CWn;return new Promise((res,rej)=>{CWp[id]={res,rej};CW.postMessage({id,op:'simpleScore',a:[K,.0021]})})}
+const CWp={};let CWn=0;
+async function rec(c){const R=REC[c];if(R&&(R.busy||Date.now()-R.at<30*6e4))return;REC[c]=Object.assign(R||{},{busy:true,at:Date.now()});
+  try{const now=Date.now(),r=await info({type:'candleSnapshot',req:{coin:c,interval:'5m',startTime:now-5000*3e5,endTime:now}}),K={t:[],o:[],h:[],l:[],c:[],v:[]};
+    for(const x of r||[]){K.t.push(+x.t);K.o.push(+x.o);K.h.push(+x.h);K.l.push(+x.l);K.c.push(+x.c);K.v.push(+x.v)}if(K.c.length>400)Object.assign(REC[c],await score(K))}catch(e){}finally{REC[c].busy=false;REC[c].at=Date.now();
+    try{store.set('lq_simple_rec',JSON.stringify(Object.fromEntries(Object.entries(REC).filter(([k,v])=>v.n!=null).map(([k,v])=>[k,{n:v.n,sum:v.sum,win:v.win}]))))}catch(e){}}}
+const recLine=c=>{const R=REC[c];if(!R||R.n==null)return '<div class="smrec">この合図の成績を計算中…</div>';
+  return `<div class="smrec ${R.sum<0?'neg':''}">このコインでの直近${Math.round(R.days)}日の成績（手数料込み）：${R.n}回 ・ 勝率${Math.round(R.win*100)}% ・ 合計 <b>${R.sum>=0?'+':''}${(R.sum*100).toFixed(1)}%</b>${R.sum<0?'<br>マイナスなので、このコインでは合図が出ても入らない方がよかった':''}</div>`};
 const NOW={};let busy=false;
 async function tick(){if(busy)return;busy=true;try{const pos=positions(),view=S.view;const coins=[...new Set([view,...pos.map(p=>p.coin),...WL()].filter(Boolean))].slice(0,8);
-  await Promise.all(coins.map(async c=>{try{const K=await k5(c),P=await pm(c,K),r=SIMPLE.read(K,P);if(!r)return;NOW[c]=Object.assign(r,{pm:P,live:K.c[K.c.length-1]});
+  await Promise.all(coins.map(async c=>{rec(c);try{const K=await k5(c),P=await pm(c,K),r=SIMPLE.read(K,P);if(!r)return;NOW[c]=Object.assign(r,{pm:P,live:K.c[K.c.length-1]});
     const L=LAST();if((r.call||r.rebound)&&(!L[c]||L[c].t!==r.t)){L[c]={t:r.t,call:r.call,rebound:r.rebound,close:r.close,sl:r.sl,tp:r.tp,why:r.signals.filter(s=>s.dir&&(s.dir===(r.call||r.rebound))).map(s=>s.why)};store.set('lq_simple_last',JSON.stringify(L))}}catch(e){}}))}
   finally{busy=false;render()}}
 const ago=t=>{const m=Math.round((Date.now()-t-3e5)/6e4);return m<=0?'今':m+'分前'};
@@ -23,11 +34,11 @@ function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC'
   if(!r){el.innerHTML=h+'<div class="dim">読み込み中…</div>';return}
   /* big call */
   const fresh=L&&Date.now()-L.t<20*6e4&&L.call;let big,cls;
-  if(r.call){big=r.call>0?'LONG':'SHORT';cls=r.call>0?'b':'s'}
+  const neg=REC[c]&&REC[c].n!=null&&REC[c].sum<0;if(r.call){big=r.call>0?'LONG':'SHORT';cls=neg?'':r.call>0?'b':'s';if(neg)big+='<small>成績がマイナスのコイン。入らないのがおすすめ</small>'}
   else if(fresh){big=(L.call>0?'LONG':'SHORT')+`<small>${ago(L.t)}の合図</small>`;cls=L.call>0?'b':'s'}
   else{big=`待つ<small>買い${r.buy}つ、売り${r.sell}つ。3つそろうと合図</small>`;cls=''}
   h+=`<div class="smk"><span>${esc(cname(c))}　${px(r.live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div><div class="smbig ${cls}">${big}</div>`;
-  const x=r.call?r:fresh?L:null;if(x&&x.sl)h+=`<div class="smtp"><span>入る ${px(x.close)}</span><span class="s">損切り ${px(x.sl)}</span><span class="b">利確 ${px(x.tp)}</span></div>`;
+  h+=recLine(c);const x=r.call?r:fresh?L:null;if(x&&x.sl)h+=`<div class="smtp"><span>入る ${px(x.close)}</span><span class="s">損切り ${px(x.sl)}</span><span class="b">利確 ${px(x.tp)}</span></div>`;
   if(r.rebound)h+=`<div class="smrb">反発（${r.rebound>0?'上':'下'}）に注意。1時間で大きく${r.rebound>0?'下げた':'上げた'}あとに${r.rebound>0?'買い':'売り'}の合図が${r.rebound>0?r.buy:r.sell}つ</div>`;
   h+=`<div class="sgs">${r.signals.map(chip).join('')}</div>`;
   /* other coins */
