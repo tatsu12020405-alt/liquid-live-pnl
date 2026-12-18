@@ -146,3 +146,40 @@ html[data-theme="light"]{--bubbleBase:#f4f6fa}
 /* the bottom bar needs more frost so the page behind doesn't read through the labels */
 html[data-theme="dark"] .tabbar{background:var(--sheen),rgba(28,28,31,.84)!important}
 html[data-theme="light"] .tabbar{background:var(--sheen),rgba(255,255,255,.86)!important}
+
+/* ===== Native iOS, nothing extra =====
+   The previous glass layer read as "generated": rainbow rims, sheen gradients and glowing edges everywhere.
+   Now: Apple's own system colours, flat filled surfaces, no outlines; glass only where iOS uses it (the floating tab bar). */
+html[data-theme="dark"]{--page:#000;--surf:#1c1c1e;--surf2:#2c2c2e;--sep:rgba(84,84,88,.55);--text:#fff;--sub:rgba(235,235,245,.62);--faint:rgba(235,235,245,.32);--tint:#0a84ff;--up:#30d158;--dn:#ff453a;--warn:#ffd60a}
+html[data-theme="light"]{--page:#f2f2f7;--surf:#fff;--surf2:#e9e9ee;--sep:rgba(60,60,67,.2);--text:#000;--sub:rgba(60,60,67,.62);--faint:rgba(60,60,67,.32);--tint:#007aff;--up:#248a3d;--dn:#d70015;--warn:#b25000}
+html,body{background:var(--page)!important}
+body::before{display:none!important}
+.card,.mainc,.panel,.sheet .panel,.nnfull{background:var(--surf)!important;border:0!important;box-shadow:none!important;border-radius:26px!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.pill,.live,.chip,.pills .a,.pills .b,#mult,.dp,.tg,.ivs,.chd button,.x,.note button,#nnx,.nnbtn,.cbadge,.rk,.ord,.wled,.rvbtn,.md,.ckbtn,
+#fcb,#tcb,.fcb,.go,.smoc,.sg,.smtp,.smpos,.smlev,.smmode,.thseg,input,select{
+  background:var(--surf2)!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;color:var(--text)!important}
+.smmode,.thseg,.ivs{padding:2px!important}
+/* selected: the iOS segmented-control thumb — a plain raised capsule, no colour fringe */
+.tabbar button.on,.smmode button.on,html[data-theme="light"] .thseg [data-th="light"],html[data-theme="dark"] .thseg [data-th="dark"],
+.ivs .on,.pill.on,.md.on,#fcb[aria-pressed="true"],#tcb[aria-pressed="true"]{
+  background:var(--thumb)!important;border:0!important;color:var(--text)!important;box-shadow:0 1px 3px rgba(0,0,0,.18)!important}
+html[data-theme="dark"]{--thumb:#636366}
+html[data-theme="light"]{--thumb:#fff}
+.go{background:var(--tint)!important;color:#fff!important;font-weight:600!important}
+/* the one piece of glass: the floating tab bar, like iOS 26 */
+.tabbar{background:var(--barGlass)!important;-webkit-backdrop-filter:blur(30px) saturate(180%)!important;backdrop-filter:blur(30px) saturate(180%)!important;
+  border:.5px solid var(--sep)!important;box-shadow:0 8px 24px rgba(0,0,0,.22)!important}
+html[data-theme="dark"]{--barGlass:rgba(30,30,32,.72)}
+html[data-theme="light"]{--barGlass:rgba(249,249,251,.78)}
+.tabbar button.on{background:var(--tabOn)!important;color:var(--tint)!important;box-shadow:none!important}
+.tabbar button.on *{color:var(--tint)!important}
+html[data-theme="dark"]{--tabOn:rgba(255,255,255,.12)}
+html[data-theme="light"]{--tabOn:rgba(0,0,0,.06)}
+.smbig.b,.sg.b b,.smtp .b,.up{color:var(--up)!important}.smbig.s,.sg.s b,.smtp .s,.dn{color:var(--dn)!important}
+.smrb,.smpos.warn{background:var(--surf2)!important;color:var(--warn)!important;border:0!important}
+.smpos.out{background:var(--surf2)!important;color:var(--dn)!important}
+.smlev{background:var(--surf2)!important;color:var(--text)!important}
+.sgs,.smo{gap:0!important;border-radius:14px;overflow:hidden}
+.sg,.smoc{border-radius:0!important;border-bottom:.5px solid var(--sep)!important}
+.sg:last-child,.smoc:last-child{border-bottom:0!important}
+.tabbar button:active,.smmode button:active,.thseg button:active,.smoc:active,.go:active,.pill:active,.ivs button:active,#fcb:active,#tcb:active{transform:none;opacity:.6}
