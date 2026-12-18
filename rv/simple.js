@@ -47,13 +47,13 @@ function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)retur
   const cur=signals(K,i,pm),sg=cur.map(x=>x.slice());for(let b=1;b<=2;b++){const old=signals(K,i-b,null);old.forEach((x,k)=>{if(!sg[k][0]&&x[0]&&k<5)sg[k]=[x[0],x[1]+`（${b*5}分前）`]})}
   const buy=sg.filter(x=>x[0]>0),sell=sg.filter(x=>x[0]<0),A=atr(K,i,14),move=(K.c[i]-K.c[i-12])/A,nb=cur.some(x=>x[0]>0),ns=cur.some(x=>x[0]<0);
   /* strict (default): 3 agree, none against. loose (はるちゃんの「多め」): 2 agree and more than the other side */
-  const loose=SIMPLE.loose||(root&&root.SIMPLE_LOOSE);let call=0;
+  const loose=SIMPLE.loose||SIMPLE.more;let call=0;
   if(loose){if(buy.length>=2&&buy.length>sell.length&&nb)call=1;else if(sell.length>=2&&sell.length>buy.length&&ns)call=-1}
   else{if(buy.length>=3&&!sell.length&&nb)call=1;else if(sell.length>=3&&!buy.length&&ns)call=-1}
   /* 反発: after a big 1-hour move, two or more signals the other way */
   let rebound=0;if(move<=-1.5&&buy.length>=2)rebound=1;else if(move>=1.5&&sell.length>=2)rebound=-1;
   /* tested on 17 days of Hyperliquid data: only taking calls with the 15-minute trend, and letting winners run, cut the losses to a fraction */
-  const e60=emaArr(K.c,60),e150=emaArr(K.c,150),trend=e60[i]>e150[i]?1:-1;let blocked=0;if(call&&call!==trend){blocked=call;call=0}
+  const e60=emaArr(K.c,60),e150=emaArr(K.c,150),trend=e60[i]>e150[i]?1:-1;let blocked=0;if(call&&call!==trend&&!SIMPLE.more){blocked=call;call=0}
   const P=pivots(K,i),c=K.c[i];let sl=null,tp=null;
   if(call){let ext=call>0?1e18:-1e18;for(let k=i-2;k<=i;k++)ext=call>0?Math.min(ext,K.l[k]):Math.max(ext,K.h[k]);sl=ext-call*.1*A;
     tp=c+call*Math.abs(c-sl)/* +1R: from here the stop moves to entry */}
@@ -66,7 +66,8 @@ function trail(K,call){const i0=K.t.indexOf(call.t);if(i0<0)return null;const d=
     if(j-i0>=HOLD)return {done:true,how:'4時間たった',exit:K.c[j],ret:d*(K.c[j]-en)/en,at:K.t[j],sl,be};
     best=d>0?Math.max(best,K.h[j]):Math.min(best,K.l[j]);if(d*(best-en)>=R){be=true;sl=d>0?Math.max(sl,en*1.0021,best-1.5*A):Math.min(sl,en*.9979,best+1.5*A)}}
   return {done:false,sl,be,best,now:K.c[K.c.length-1],ret:d*(K.c[K.c.length-1]-en)/en,bars:K.c.length-1-i0}}
-function score(K,fee,loose){const was=SIMPLE.loose;SIMPLE.loose=!!loose;try{return score_(K,fee)}finally{SIMPLE.loose=was}}
+/* mode: 'more' = 2 techniques that outnumber the other side, any direction of the 15m trend */
+function score(K,fee,mode){const a=SIMPLE.loose,b=SIMPLE.more;SIMPLE.loose=mode===true;SIMPLE.more=mode==='more';try{return score_(K,fee)}finally{SIMPLE.loose=a;SIMPLE.more=b}}
 function score_(K,fee){fee=fee==null?.0021:fee;const T=[],N=K.c.length;let skip=0;const sl=(a,b)=>{const o={};for(const k in K)o[k]=Array.prototype.slice.call(K[k],a,b);return o};
   for(let n=300;n<N-1;n++){if(skip){skip--;continue}const r=read(sl(n-300,n),null,1e15);if(!r||!r.call)continue;const d=r.call,i=n-1,en=K.c[i],risk=Math.abs(en-r.sl);if(!(risk>0))continue;
     const tr=trail(K,{t:K.t[i],d,close:en,sl:r.sl,atr:r.atr});if(!tr)continue;if(!tr.done&&tr.bars<HOLD)break;T.push({t:K.t[i],d,ret:tr.ret-fee});skip=Math.max(0,K.t.indexOf(tr.at)-i)}
