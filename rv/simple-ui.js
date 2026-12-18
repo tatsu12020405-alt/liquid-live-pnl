@@ -33,8 +33,8 @@ function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC'
   for(const p of positions()){const n=NOW[p.coin];if(!n)continue;const side=+p.szi>0?1:-1,liq=+p.liquidationPx,liqD=liq?Math.abs(n.live-liq)/n.live:null,roe=+p.marginUsed?+p.unrealizedPnl/+p.marginUsed:0,W=[];let lvl=0;
     if(liqD!=null&&liqD<.015){W.push(`清算まであと${(liqD*100).toFixed(2)}%`);lvl=3}else if(liqD!=null&&liqD<.03){W.push(`清算まであと${(liqD*100).toFixed(1)}%`);lvl=Math.max(lvl,2)}
     if(roe<=-.6){W.push(`証拠金の${Math.round(-roe*100)}%を失ってる`);lvl=3}else if(roe<=-.3){W.push(`証拠金の${Math.round(-roe*100)}%マイナス`);lvl=Math.max(lvl,2)}
-    if(n.call===-side){W.push(`${side>0?'SHORT':'LONG'}の合図`);lvl=Math.max(lvl,2)}if(n.rebound===-side){W.push(`反発（${side>0?'下':'上'}）の注意`);lvl=Math.max(lvl,2)}
-    h+=`<div class="smpos ${lvl>=3?'out':lvl?'warn':''}"><b>${esc(cname(p.coin))} ${side>0?'ロング':'ショート'}</b>（建値 ${px(+p.entryPx)}）　${W.length?(lvl>=3?'危ない：':'注意：')+W.join('、'):'今は危険なし'}</div>`}
+    const inProfit=+p.unrealizedPnl>0;if(!inProfit&&n.call===-side){W.push(`${side>0?'SHORT':'LONG'}の合図`);lvl=Math.max(lvl,2)}if(!inProfit&&n.rebound===-side){W.push(`反発（${side>0?'下':'上'}）の注意`);lvl=Math.max(lvl,2)}
+    h+=`<div class="smpos ${lvl>=3?'out':lvl?'warn':''}"><b>${esc(cname(p.coin))} ${side>0?'ロング':'ショート'}</b>（建値 ${px(+p.entryPx)}）　${W.length?(lvl>=3?'危ない：':'注意：')+W.join('、'):(+p.unrealizedPnl>0?'利益が出てる。危険なし':'今は危険なし')}</div>`}
   if(!r){el.innerHTML=h+'<div class="dim">読み込み中…</div>';return}
   /* big call */
   /* the latest call on this coin, followed with the same trailing rule the record uses */

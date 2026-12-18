@@ -75,9 +75,10 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
       const W=[];let lvl=0;
       if(liqD!=null&&liqD<.015){W.push(`清算まであと${(liqD*100).toFixed(2)}%（清算 ${fmt(p.liq)}）`);lvl=3}else if(liqD!=null&&liqD<.03){W.push(`清算まであと${(liqD*100).toFixed(1)}%`);lvl=Math.max(lvl,2)}
       if(roe<=-.6){W.push(`証拠金の${Math.round(-roe*100)}%を失ってる`);lvl=3}else if(roe<=-.3){W.push(`証拠金の${Math.round(-roe*100)}%マイナス`);lvl=Math.max(lvl,2)}
-      if(fast<=-2){W.push(`この15分で急に逆へ動いた（${(-fast).toFixed(1)}ATR）`);lvl=Math.max(lvl,2)}
-      if(r.call===-p.side){W.push(`${p.side>0?'SHORT':'LONG'}の合図：${why(-p.side)}`);lvl=Math.max(lvl,2)}
-      if(r.rebound===-p.side){W.push(`反発（${p.side>0?'下':'上'}）の注意：${why(-p.side)}`);lvl=Math.max(lvl,2)}
+      const inProfit=p.upnl>0;
+      if(fast<=-2&&!inProfit){W.push(`この15分で急に逆へ動いた（${(-fast).toFixed(1)}ATR）`);lvl=Math.max(lvl,2)}
+      if(r.call===-p.side&&!inProfit){W.push(`${p.side>0?'SHORT':'LONG'}の合図：${why(-p.side)}`);lvl=Math.max(lvl,2)}
+      if(r.rebound===-p.side&&!inProfit){W.push(`反発（${p.side>0?'下':'上'}）の注意：${why(-p.side)}`);lvl=Math.max(lvl,2)}
       if(W.length)out.push({key:`danger:${coin}:${p.side}:${lvl}:${lvl>=3?Math.floor(Date.now()/9e5):r.t}`,ttl:lvl>=3?900:1800,title:`${lvl>=3?'危ない':'注意'}：${nm(coin)}の${side}（建値${fmt(p.entry)}）`,body:`${W.join(' ・ ')} ・ 損益 ${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)} ・ 今 ${fmt(mid)}`,tag:'esc-'+coin,urgent:lvl>=3})}}
   state.engPrev=JSON.parse(JSON.stringify(state.eng));
   for(const k in state.peak){const [c,s]=k.split('|');if(!pos.some(p=>p.coin===c&&String(p.side)===s)){delete state.peak[k];state.dirty=true}}
