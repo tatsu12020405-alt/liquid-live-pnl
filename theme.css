@@ -88,8 +88,10 @@ html[data-theme="dark"] .thm i{transform:translateX(20px);background:var(--accen
 html[data-theme="light"] .thseg [data-th="light"],html[data-theme="dark"] .thseg [data-th="dark"]{background:var(--accentFill);color:var(--text);box-shadow:0 2px 6px rgba(60,78,112,.14),inset 0 1px 0 var(--edge)}
 .thseg.big{display:flex;margin:4px 0 0;width:100%}.thseg.big button{flex:1;font-size:15px;padding:10px 0}
 /* never scroll sideways: nothing may be wider than the screen */
-html,body{max-width:100%;overflow-x:hidden!important;overscroll-behavior-x:none}
-@supports (overflow:clip){html,body{overflow-x:clip!important}}
+/* clip sideways overflow without turning <body> into its own scroller (that makes iOS carry fixed bars along with the page) */
+html{overflow-x:visible!important}
+body{max-width:100%;overflow-x:clip!important;overscroll-behavior-x:none}
+@supports not (overflow:clip){.wrap{overflow-x:hidden}}
 .wrap,.card,.mainc,#smb,.smo,.sgs{max-width:100%;min-width:0}
 .smoc,.sg,.smtp,.smlev,.smpos,.smrb,.smmode,.thseg.big,.smo,.sgs,.go,input,select{box-sizing:border-box;max-width:100%}
 .sg{grid-template-columns:40px 76px minmax(0,1fr)}.sg i{overflow-wrap:anywhere}
@@ -231,3 +233,6 @@ html[data-theme="light"]{--dropFill:rgba(255,255,255,.55);--dropBright:1.04}
 .tabbar{transition:scale .2s cubic-bezier(.2,1.4,.4,1)}
 @media (prefers-reduced-motion:reduce){.tabbar.dragging .tbthumb,.tabbar.dragging{scale:1}}
 html[data-theme="light"] .tabbar,html[data-theme="dark"] .tabbar{background:var(--lgFill)!important}
+/* the bar stays pinned to the bottom of the screen on every page, above everything (also the expanded chart) */
+.tabbar{position:fixed!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;top:auto!important;z-index:2147483000!important;will-change:transform}
+body.full .tabbar{opacity:1!important}
