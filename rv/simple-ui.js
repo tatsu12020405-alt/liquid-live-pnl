@@ -2,7 +2,11 @@
 (function(){
 'use strict';
 const {S,$,info,store,positions,px,esc,cname,WL}=window.LQ;if(!window.SIMPLE)return;
-const C={},PM={at:0,list:[]},LAST=()=>{try{return JSON.parse(store.get('lq_simple_last')||'{}')}catch(e){return {}}};
+const C={},PM={at:0,list:[]};
+function lastCall(K){const N=K.c.length;let L=null;for(let n=Math.max(80,N-SIMPLE.HOLD-6);n<=N;n++){const sub={};for(const k in K)sub[k]=K[k].slice(Math.max(0,n-300),n);const r=SIMPLE.read(sub,null);if(!r||!r.call||(L&&L.t===r.t))continue;
+    if(L&&L.call===r.call){const tr=SIMPLE.trail(sub,{t:L.t,d:L.call,close:L.close,sl:L.sl,atr:L.atr});if(tr&&!tr.done)continue}
+    L={t:r.t,call:r.call,close:r.close,sl:r.sl,tp:r.tp,atr:r.atr}}return L}
+const LAST=()=>Object.fromEntries(Object.entries(NOW).map(([k,v])=>[k,v.last||null]));
 async function k5(coin){const X=C[coin],now=Date.now();if(X&&now-X.at<4000)return X.K;
   const r=await info({type:'candleSnapshot',req:{coin,interval:'5m',startTime:now-600*3e5,endTime:now}}),K={t:[],o:[],h:[],l:[],c:[],v:[]};
   for(const x of r||[]){K.t.push(+x.t);K.o.push(+x.o);K.h.push(+x.h);K.l.push(+x.l);K.c.push(+x.c);K.v.push(+x.v)}C[coin]={at:now,K};return K}
@@ -21,12 +25,11 @@ async function rec(c0){const c=c0+'|'+MODE(),R=REC[c];if(R&&(R.busy||Date.now()-
 const recLine=c=>{const R=REC[c+'|'+MODE()];if(!R||R.n==null)return '<div class="smrec">この合図の成績を計算中…</div>';
   return `<div class="smrec ${R.sum<0?'neg':''}">このコインでの直近${Math.round(R.days)}日の成績（手数料込み）：${R.n}回 ・ 勝率${Math.round(R.win*100)}% ・ 合計 <b>${R.sum>=0?'+':''}${(R.sum*100).toFixed(1)}%</b>${R.sum<0?'<br>マイナスなので、このコインでは合図が出ても入らない方がよかった':''}</div>`};
 const MODE=()=>store.get('lq_simple_mode')==='normal'?'normal':'more';SIMPLE.more=MODE()==='more';
-const NOW={};let busy=false;
+const NOW={},LC={};let busy=false;
 async function tick(){if(busy)return;busy=true;try{const pos=positions(),view=S.view;const coins=[...new Set([view,...pos.map(p=>p.coin),...WL()].filter(Boolean))].slice(0,8);
   await Promise.all(coins.map(async c=>{rec(c);try{const K=await k5(c),P=await pm(c,K),r=SIMPLE.read(K,P);if(!r)return;NOW[c]=Object.assign(r,{pm:P,live:K.c[K.c.length-1]});
-    const L=LAST();let live=false;if(r.call&&L[c]&&L[c].call===r.call){const tr=SIMPLE.trail(K,{t:L[c].t,d:L[c].call,close:L[c].close,sl:L[c].sl,atr:L[c].atr||Math.abs(L[c].close-L[c].sl)});live=!!(tr&&!tr.done)}
-    /* a new call replaces the old one unless the old one is the same direction and still running */
-    if(r.call&&(!L[c]||L[c].t!==r.t)&&!live){L[c]={t:r.t,call:r.call,close:r.close,sl:r.sl,tp:r.tp,atr:r.atr,why:r.signals.filter(s=>s.dir&&(s.dir===(r.call||r.rebound))).map(s=>s.why)};store.set('lq_simple_last',JSON.stringify(L))}}catch(e){}}))}
+    /* the latest call is rebuilt from the candles every time (last 4 hours), so every device shows the same thing */
+    const key=K.t[K.t.length-1]+'|'+MODE();if(!LC[c]||LC[c].key!==key)LC[c]={key,v:lastCall(K)};NOW[c].last=LC[c].v;}catch(e){}}))}
   finally{busy=false;render()}}
 const hm=t=>{const d=new Date(t+3e5),td=new Date();return (d.toDateString()===td.toDateString()?'':(d.getMonth()+1)+'/'+d.getDate()+' ')+d.toTimeString().slice(0,5)};
 const ago=t=>{const m=Math.round((Date.now()-t-3e5)/6e4);return m<=0?'今':m+'分前'};
