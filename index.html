@@ -1518,7 +1518,7 @@ const ro=new ResizeObserver(()=>{drawEq(S.put||S.start||S.dep||(S.eqHist[0]?S.eq
 window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall,mxState,equity};
 }
 </script>
-<link rel="stylesheet" href="theme.css?v=8">
+<link rel="stylesheet" href="theme.css?v=9">
 <nav class="tabbar hide" id="tabbar" aria-label="ページ切り替え">
   <button type="button" data-tab="home" aria-label="ホーム"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-5h6v5"/></svg><span>ホーム</span></button>
   <button type="button" data-tab="alert" aria-label="アラート"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>アラート</span><i class="tdot"></i></button>
@@ -1529,6 +1529,18 @@ window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entr
 (function(){const L=window.LQ,bar=document.getElementById('tabbar'),dash=document.getElementById('dash');
   const set=t=>{document.body.dataset.tab=t;try{localStorage.setItem('lq_tab',t)}catch(e){}bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));window.scrollTo(0,0);requestAnimationFrame(()=>{try{L.drawChart();L.dirty()}catch(e){}window.dispatchEvent(new Event('resize'))})};
   bar.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)set(b.dataset.tab)});
+  /* slide along the bar: a bubble follows the finger, the page switches when you let go (like the iOS tab bar) */
+  {const th=document.createElement('i');th.className='tbthumb';bar.appendChild(th);let drag=null;
+   const btns=()=>[...bar.querySelectorAll('button[data-tab]')];
+   const at=x=>{let best=null,d=1e9;for(const b of btns()){const r=b.getBoundingClientRect(),c=(r.left+r.right)/2;if(Math.abs(c-x)<d){d=Math.abs(c-x);best=b}}return best};
+   const place=(x,snap)=>{const br=bar.getBoundingClientRect(),b=at(x),r=b.getBoundingClientRect();const w=r.width,left=snap?r.left-br.left:Math.min(br.width-w-5,Math.max(5,x-br.left-w/2));
+     th.style.width=w+'px';th.style.transform=`translateX(${left}px)`;btns().forEach(q=>q.classList.toggle('hov',q===b));return b};
+   bar.addEventListener('pointerdown',e=>{drag={x0:e.clientX,moved:false,id:e.pointerId};bar.classList.add('dragging');place(e.clientX,false)});
+   bar.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(Math.abs(e.clientX-drag.x0)>6){drag.moved=true;try{bar.setPointerCapture(e.pointerId)}catch(x){}}place(e.clientX,false)});
+   const end=e=>{if(!drag)return;const b=at(e.clientX);const moved=drag.moved;drag=null;bar.classList.remove('dragging');btns().forEach(q=>q.classList.remove('hov'));if(moved&&b){set(b.dataset.tab);e.preventDefault()}};
+   bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',()=>{drag=null;bar.classList.remove('dragging');btns().forEach(q=>q.classList.remove('hov'))});
+   /* a slide must not also fire a click on the button it started on */
+   bar.addEventListener('click',e=>{},true)}
   /* opening a coin's chart from another page jumps to ホーム */
   document.addEventListener('click',e=>{if(e.target.closest('.wr[data-c]'))set('home')},true);window.setTab=set;
   let t='home';try{t=localStorage.getItem('lq_tab')||'home'}catch(e){}set(t);

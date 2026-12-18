@@ -183,3 +183,9 @@ html[data-theme="light"]{--tabOn:rgba(0,0,0,.06)}
 .sg,.smoc{border-radius:0!important;border-bottom:.5px solid var(--sep)!important}
 .sg:last-child,.smoc:last-child{border-bottom:0!important}
 .tabbar button:active,.smmode button:active,.thseg button:active,.smoc:active,.go:active,.pill:active,.ivs button:active,#fcb:active,#tcb:active{transform:none;opacity:.6}
+.tabbar{position:fixed;touch-action:none;user-select:none;-webkit-user-select:none}
+.tbthumb{position:absolute;top:5px;bottom:5px;left:0;width:0;border-radius:999px;background:var(--tabOn);opacity:0;pointer-events:none;transition:transform .12s ease-out,width .12s,opacity .15s;z-index:0}
+.tabbar.dragging .tbthumb{opacity:1}
+.tabbar button{position:relative;z-index:1}
+.tabbar.dragging button.on{background:none!important}
+.tabbar button.hov{color:var(--tint)!important}.tabbar button.hov *{color:var(--tint)!important}
