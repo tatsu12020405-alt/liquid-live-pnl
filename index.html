@@ -588,7 +588,7 @@ body.full .tabbar{opacity:.92}
     <h1>Liquid Bot</h1>
     <span class="pill" id="mode">hyperliquid</span>
     <button class="live" id="chg" type="button" title="口座を変更"><i></i>Live</button>
-    <button class="thm" id="thm" type="button" aria-label="ライトとダークを切り替え"><i></i></button>
+    <span class="thseg" role="group" aria-label="表示"><button type="button" data-th="light">ライト</button><button type="button" data-th="dark">ダーク</button></span>
   </div>
 
   <div class="tick"><div class="track" id="tick"></div></div>
@@ -617,6 +617,7 @@ body.full .tabbar{opacity:.92}
     <div class="hd"><h2>MACD交差</h2><span class="r"><i></i><span id="wlst">5分足</span><button type="button" class="wled" id="wled" aria-label="監視する銘柄を編集">編集</button></span></div>
     <div id="wl"></div>
   </section>
+  <section class="card thc tb-ana"><div class="hd"><h2>画面の明るさ</h2></div><span class="thseg big" role="group" aria-label="表示"><button type="button" data-th="light">ライト</button><button type="button" data-th="dark">ダーク</button></span></section>
   <section class="card pushc tb-ana"><div class="hd"><h2>スマホを閉じても通知</h2></div><div id="pushb"><div class="dim">読み込み中…</div></div></section>
   <section class="card labc tb-ana"><div class="hd"><h2>技法ラボ（どの技法が一番勝てるか）</h2></div><div id="labb"><div class="dim">読み込み中…</div></div></section>
   <section class="card expc tb-ana">
@@ -817,7 +818,7 @@ function loop(t){
   if(t-lastSlow>1000&&S.state){lastSlow=t;renderTax();syncSubs()}
   requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-{const t=document.getElementById('thm');if(t)t.addEventListener('click',()=>{const n=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=n;store.set('lq_theme',n);try{drawChart()}catch(e){}})}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-th]');if(!b)return;const n=b.dataset.th;document.documentElement.dataset.theme=n;store.set('lq_theme',n);try{drawChart()}catch(x){}});
 {const tg=()=>{S.jpy=!S.jpy;store.set('lq_bal_jpy',S.jpy?'1':'0');if(S.jpy&&!S.fx)fxTick();S.dispBal=null;renderTop()};const b=document.getElementById('bal');if(b){b.addEventListener('click',tg);b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}})}}
 
 /* ---------- render ---------- */
@@ -1517,7 +1518,7 @@ const ro=new ResizeObserver(()=>{drawEq(S.put||S.start||S.dep||(S.eqHist[0]?S.eq
 window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall,mxState,equity};
 }
 </script>
-<link rel="stylesheet" href="theme.css?v=2">
+<link rel="stylesheet" href="theme.css?v=3">
 <nav class="tabbar hide" id="tabbar" aria-label="ページ切り替え">
   <button type="button" data-tab="home" aria-label="ホーム"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-5h6v5"/></svg><span>ホーム</span></button>
   <button type="button" data-tab="alert" aria-label="アラート"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>アラート</span><i class="tdot"></i></button>
