@@ -24,7 +24,9 @@ const MODE=()=>store.get('lq_simple_mode')==='normal'?'normal':'more';SIMPLE.mor
 const NOW={};let busy=false;
 async function tick(){if(busy)return;busy=true;try{const pos=positions(),view=S.view;const coins=[...new Set([view,...pos.map(p=>p.coin),...WL()].filter(Boolean))].slice(0,8);
   await Promise.all(coins.map(async c=>{rec(c);try{const K=await k5(c),P=await pm(c,K),r=SIMPLE.read(K,P);if(!r)return;NOW[c]=Object.assign(r,{pm:P,live:K.c[K.c.length-1]});
-    const L=LAST();if(r.call&&(!L[c]||L[c].t!==r.t)&&!(L[c]&&L[c].call===r.call&&!L[c].done&&Date.now()-L[c].t<SIMPLE.HOLD*3e5)){L[c]={t:r.t,call:r.call,close:r.close,sl:r.sl,tp:r.tp,atr:r.atr,why:r.signals.filter(s=>s.dir&&(s.dir===(r.call||r.rebound))).map(s=>s.why)};store.set('lq_simple_last',JSON.stringify(L))}}catch(e){}}))}
+    const L=LAST();let live=false;if(r.call&&L[c]&&L[c].call===r.call){const tr=SIMPLE.trail(K,{t:L[c].t,d:L[c].call,close:L[c].close,sl:L[c].sl,atr:L[c].atr||Math.abs(L[c].close-L[c].sl)});live=!!(tr&&!tr.done)}
+    /* a new call replaces the old one unless the old one is the same direction and still running */
+    if(r.call&&(!L[c]||L[c].t!==r.t)&&!live){L[c]={t:r.t,call:r.call,close:r.close,sl:r.sl,tp:r.tp,atr:r.atr,why:r.signals.filter(s=>s.dir&&(s.dir===(r.call||r.rebound))).map(s=>s.why)};store.set('lq_simple_last',JSON.stringify(L))}}catch(e){}}))}
   finally{busy=false;render()}}
 const hm=t=>{const d=new Date(t+3e5),td=new Date();return (d.toDateString()===td.toDateString()?'':(d.getMonth()+1)+'/'+d.getDate()+' ')+d.toTimeString().slice(0,5)};
 const ago=t=>{const m=Math.round((Date.now()-t-3e5)/6e4);return m<=0?'今':m+'分前'};

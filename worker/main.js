@@ -64,7 +64,7 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
     /* follow the call with the same trailing rule the site shows */
     state.sc=state.sc||{};let cur=state.sc[coin];if(cur&&Date.now()-cur.t>(SIMPLE.HOLD+12)*3e5){delete state.sc[coin];state.dirty=true;cur=null}
     if(r.call&&!(cur&&cur.call===r.call)){cur=state.sc[coin]={t:r.t,call:r.call,close:r.close,sl:r.sl,tp:r.tp,atr:r.atr,be:false};state.dirty=true;
-      if(S.wantEntry!==false&&!(S.recNeg||[]).includes(coin))out.push({key:`call:${coin}:${r.t}`,title:`${r.call>0?'ロング':'ショート'}：${nm(coin)}`,body:`${why(r.call)} ・ 入る ${fmt(r.close)} ・ 損切り ${fmt(r.sl)} ・ 利確は置かず、${fmt(r.tp)}まで進んだら損切りを入った値へ`,tag:'call-'+coin})}
+      if(S.wantEntry!==false)out.push({key:`call:${coin}:${r.t}`,title:`${r.call>0?'ロング':'ショート'}：${nm(coin)}`,body:`${why(r.call)} ・ 入る ${fmt(r.close)} ・ 損切り ${fmt(r.sl)} ・ 利確は置かず、${fmt(r.tp)}まで進んだら損切りを入った値へ`,tag:'call-'+coin})}
     else if(cur){const tr=SIMPLE.trail(K,{t:cur.t,d:cur.call,close:cur.close,sl:cur.sl,atr:cur.atr});
       if(tr&&!tr.done&&tr.be&&!cur.be){cur.be=true;state.dirty=true;out.push({key:`be:${coin}:${cur.t}`,title:`損切りを上げる：${nm(coin)}の${cur.call>0?'LONG':'SHORT'}`,body:`${fmt(cur.tp)}を超えた。損切りを ${fmt(tr.sl)} へ（もう負けない位置）`,tag:'call-'+coin})}
       if(tr&&tr.done){out.push({key:`done:${coin}:${cur.t}`,title:`決済：${nm(coin)}の${cur.call>0?'LONG':'SHORT'}`,body:`${tr.how}（${fmt(tr.exit)}・手数料前 ${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%）`,tag:'call-'+coin});delete state.sc[coin];state.dirty=true}}
