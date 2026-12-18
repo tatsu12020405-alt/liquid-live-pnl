@@ -41,12 +41,12 @@ function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC'
   /* the latest call on this coin, followed with the same trailing rule the record uses */
   let tr=null;if(L&&L.call&&C[c]&&Date.now()-L.t<SIMPLE.HOLD*3e5+36e5){tr=SIMPLE.trail(C[c].K,{t:L.t,d:L.call,close:L.close,sl:L.sl,atr:L.atr||Math.abs(L.close-L.sl)})}
   const fresh=tr&&!tr.done&&L.call;let big,cls;
-  const RC=REC[c+'|'+MODE()],neg=RC&&RC.n!=null&&RC.sum<0;if(r.call){big=r.call>0?'ロング':'ショート';cls=r.call>0?'b':'s';if(neg)big+='<small>このコインは最近の成績がマイナス。入るなら少なめに</small>'}
+  const RC=REC[c+'|'+MODE()],neg=RC&&RC.n!=null&&RC.sum<0;if(r.call){big=r.call>0?'ロング':'ショート';cls=r.call>0?'b':'s';}
   else if(fresh){big=(L.call>0?'ロング':'ショート')+`<small>${ago(L.t)}に出た合図が続いてる。今 ${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%（手数料前）</small>`;cls=L.call>0?'b':'s'}
   else if(tr&&tr.done&&Date.now()-tr.at<30*6e4){big=`待機<small>前回の${L.call>0?'ロング':'ショート'}は${tr.how}で終わり（${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%・手数料前）</small>`;cls=''}
   else{big=`待機<small>買い${r.buy}つ、売り${r.sell}つ。3つそろうと合図</small>`;cls=''}
   h+=`<div class="smmode"><button type="button" data-smode="normal" class="${MODE()==='normal'?'on':''}">ふつう<small>1日5回ほど</small></button><button type="button" data-smode="more" class="${MODE()==='more'?'on':''}">多め<small>1日18回ほど</small></button></div><div class="smk"><span>${esc(cname(c))}　${px(r.live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div><div class="smbig ${cls}">${big}</div>`;
-  h+=`<div class="smlast">${L&&L.call?`前回の合図：${hm(L.t)} ${L.call>0?'ロング':'ショート'}（${ago(L.t)}・${px(L.close)}）`:'前回の合図：まだなし'}</div>`;h+=recLine(c);
+  h+=`<div class="smlast">${L&&L.call?`前回の合図：${hm(L.t)} ${L.call>0?'ロング':'ショート'}（${ago(L.t)}・${px(L.close)}）`:'前回の合図：まだなし'}</div>`;
   if(r.call)h+=`<div class="smtp"><span>入る ${px(r.close)}</span><span class="s">損切り ${px(r.sl)}</span><span>利確は置かない</span></div><div class="smhow">${px(r.tp)} まで進んだら損切りを入った値に上げる。そのあとは損切りを値動きについていかせる（最長4時間）</div>`;
   else if(fresh)h+=`<div class="smtp"><span>入った ${px(L.close)}</span><span class="s">今の損切り ${px(tr.sl)}</span><span>${tr.be?'損切りは入った値より有利な所へ移動済み':px(L.tp)+' まで進んだら損切りを上げる'}</span></div>`;
   if(r.blocked)h+=`<div class="smhow">${r.blocked>0?'LONG':'SHORT'}の合図は出たけど、15分の流れと逆なので見送り</div>`;
