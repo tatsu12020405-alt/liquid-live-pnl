@@ -52,9 +52,10 @@ function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC'
   else{big=`待機<small>買い${r.buy}つ、売り${r.sell}つ。3つそろうと合図</small>`;cls=''}
   h+=`<div class="smmode"><button type="button" data-smode="normal" class="${MODE()==='normal'?'on':''}">ふつう<small>1日5回ほど</small></button><button type="button" data-smode="more" class="${MODE()==='more'?'on':''}">多め<small>1日18回ほど</small></button></div><div class="smk"><span>${esc(cname(c))}　${px(r.live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div><div class="smbig ${cls}">${big}</div>`;
   h+=`<div class="smlast">${L&&L.call?`前回の合図：${hm(L.t)} ${L.call>0?'ロング':'ショート'}（${ago(L.t)}・${px(L.close)}）`:'前回の合図：まだなし'}</div>`;
+  if(r.call||fresh){const en=r.call?r.close:L.close,sl=r.call?r.sl:tr.sl,dist=Math.abs(en-sl)/en,lev=Math.max(1,Math.floor(.5/dist));h+=`<div class="smlev">この損切りなら<b>レバ${lev}倍まで</b>（それより上げると損切りの前に清算に近づく）。損切りで失うのは証拠金の約${Math.round(dist*lev*100)}%</div>`}
   if(r.call)h+=`<div class="smtp"><span>入る ${px(r.close)}</span><span class="s">損切り ${px(r.sl)}</span><span>利確は置かない</span></div><div class="smhow">${px(r.tp)} まで進んだら損切りを入った値に上げる。そのあとは損切りを値動きについていかせる（最長4時間）</div>`;
   else if(fresh)h+=`<div class="smtp"><span>入った ${px(L.close)}</span><span class="s">今の損切り ${px(tr.sl)}</span><span>${tr.be?'損切りは入った値より有利な所へ移動済み':px(L.tp)+' まで進んだら損切りを上げる'}</span></div>`;
-  if(r.blocked)h+=`<div class="smhow">${r.blocked>0?'LONG':'SHORT'}の合図は出たけど、15分の流れと逆なので見送り</div>`;
+  if(r.blocked)h+=`<div class="smhow">${esc(r.blockWhy||'')}</div>`;
   if(r.rebound)h+=`<div class="smrb">反発（${r.rebound>0?'上':'下'}）に注意。1時間で大きく${r.rebound>0?'下げた':'上げた'}あとに${r.rebound>0?'買い':'売り'}の合図が${r.rebound>0?r.buy:r.sell}つ</div>`;
   h+=`<div class="sgs">${r.signals.map(chip).join('')}</div>`;
   /* other coins */

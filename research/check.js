@@ -1,4 +1,4 @@
-/* Record of the live rule (rv/simple.js) on Hyperliquid 5m, ~17 days, fees in. normal = 3 techniques with the 15m trend; more = 2 that outnumber the other side, any trend. Both use the trailing exit. */
+/* Record of the live rule (v2 safety) (rv/simple.js) on Hyperliquid 5m, ~17 days, fees in. normal = 3 techniques with the 15m trend; more = 2 that outnumber the other side, any trend. Both use the trailing exit. */
 const fs=require('fs'),SIMPLE=require('../rv/simple.js');
 async function hl(coin){const now=Date.now(),r=await (await fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin,interval:'5m',startTime:now-5000*3e5,endTime:now}})})).json();
   const K={t:[],o:[],h:[],l:[],c:[],v:[]};for(const x of r){K.t.push(+x.t);K.o.push(+x.o);K.h.push(+x.h);K.l.push(+x.l);K.c.push(+x.c);K.v.push(+x.v)}return K}
