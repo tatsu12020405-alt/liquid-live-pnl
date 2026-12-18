@@ -1,6 +1,6 @@
 /* SIMPLE — はるちゃんの技法（グランビル・RSI・MACD・ピボット・ロウソク足）と予測市場だけで決める。
    ・確定した5分足で、6つの合図がそれぞれ「買い」「売り」「なし」のどれかを出す
-   ・買いが3つ以上そろって売りが0なら LONG、逆なら SHORT
+   ・直近3本（15分）で買いが3つ以上そろって売りが0なら LONG、逆なら SHORT
    ・反発アラーム：直近1時間で大きく下げた（上げた）あとに、逆向きの合図が2つ以上 → 「反発（上／下）に注意」
    ・持っているポジションと逆の LONG/SHORT か反発アラームが出たら「逃げる」
    表示と通知だけ。発注はしない。 */
@@ -42,8 +42,11 @@ function signals(K,i,pm){const c=K.c,o=K.o,h=K.h,l=K.l,out=[];
   return out}
 /* the decision on the last closed bar */
 function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)return null;
-  const sg=signals(K,i,pm),buy=sg.filter(x=>x[0]>0),sell=sg.filter(x=>x[0]<0),A=atr(K,i,14),move=(K.c[i]-K.c[i-12])/A;
-  let call=0;if(buy.length>=3&&!sell.length)call=1;else if(sell.length>=3&&!buy.length)call=-1;
+  /* the techniques rarely fire on the same candle: each one counts if it fired on any of the last 3 closed bars (the newest one wins),
+     and the newest bar itself must show at least one signal in that direction */
+  const now=signals(K,i,pm),sg=now.map(x=>x.slice());for(let b=1;b<=2;b++){const old=signals(K,i-b,null);old.forEach((x,k)=>{if(!sg[k][0]&&x[0]&&k<5)sg[k]=[x[0],x[1]+`（${b*5}分前）`]})}
+  const buy=sg.filter(x=>x[0]>0),sell=sg.filter(x=>x[0]<0),A=atr(K,i,14),move=(K.c[i]-K.c[i-12])/A,nb=now.some(x=>x[0]>0),ns=now.some(x=>x[0]<0);
+  let call=0;if(buy.length>=3&&!sell.length&&nb)call=1;else if(sell.length>=3&&!buy.length&&ns)call=-1;
   /* 反発: after a big 1-hour move, two or more signals the other way */
   let rebound=0;if(move<=-1.5&&buy.length>=2)rebound=1;else if(move>=1.5&&sell.length>=2)rebound=-1;
   const P=pivots(K,i),c=K.c[i];let sl=null,tp=null;
