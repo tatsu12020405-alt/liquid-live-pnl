@@ -76,3 +76,4 @@ body *:not(img):not(canvas):not(svg){background-image:none!important}
 .smhow{margin-top:6px;font:500 13px/1.5 'Zen Kaku Gothic New',sans-serif;color:var(--nezumi)}
 .smmode{display:flex;margin:0 0 12px;border:1px solid var(--rule);border-radius:4px}.smmode button{flex:1;padding:8px 6px;background:transparent;border:0;color:var(--nezumi);font:700 14px 'Zen Kaku Gothic New',sans-serif;cursor:pointer}
 .smmode button+button{border-left:1px solid var(--rule)}.smmode button.on{background:var(--gofun);color:var(--sumi)}.smmode small{display:block;font:500 11px 'Zen Kaku Gothic New',sans-serif;opacity:.8}
+.smpos.warn{border-left-color:var(--yamabuki);color:var(--yamabuki)!important}

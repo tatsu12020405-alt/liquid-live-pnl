@@ -20,7 +20,7 @@ async function rec(c0){const c=c0+'|'+MODE(),R=REC[c];if(R&&(R.busy||Date.now()-
     try{store.set('lq_simple_rec',JSON.stringify(Object.fromEntries(Object.entries(REC).filter(([k,v])=>v.n!=null&&k.endsWith('|'+MODE())).map(([k,v])=>[k.split('|')[0],{n:v.n,sum:v.sum,win:v.win}]))))}catch(e){}}}
 const recLine=c=>{const R=REC[c+'|'+MODE()];if(!R||R.n==null)return '<div class="smrec">この合図の成績を計算中…</div>';
   return `<div class="smrec ${R.sum<0?'neg':''}">このコインでの直近${Math.round(R.days)}日の成績（手数料込み）：${R.n}回 ・ 勝率${Math.round(R.win*100)}% ・ 合計 <b>${R.sum>=0?'+':''}${(R.sum*100).toFixed(1)}%</b>${R.sum<0?'<br>マイナスなので、このコインでは合図が出ても入らない方がよかった':''}</div>`};
-const MODE=()=>store.get('lq_simple_mode')==='more'?'more':'normal';SIMPLE.more=MODE()==='more';
+const MODE=()=>store.get('lq_simple_mode')==='normal'?'normal':'more';SIMPLE.more=MODE()==='more';
 const NOW={};let busy=false;
 async function tick(){if(busy)return;busy=true;try{const pos=positions(),view=S.view;const coins=[...new Set([view,...pos.map(p=>p.coin),...WL()].filter(Boolean))].slice(0,8);
   await Promise.all(coins.map(async c=>{rec(c);try{const K=await k5(c),P=await pm(c,K),r=SIMPLE.read(K,P);if(!r)return;NOW[c]=Object.assign(r,{pm:P,live:K.c[K.c.length-1]});
@@ -30,8 +30,11 @@ const ago=t=>{const m=Math.round((Date.now()-t-3e5)/6e4);return m<=0?'今':m+'�
 function chip(s){return `<div class="sg ${s.dir>0?'b':s.dir<0?'s':''}"><b>${s.dir>0?'買い':s.dir<0?'売り':'—'}</b><span>${esc(s.name)}</span>${s.why?`<i>${esc(s.why)}</i>`:''}</div>`}
 function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC',r=NOW[c],L=LAST()[c];let h='';
   /* positions first: should I get out? */
-  for(const p of positions()){const n=NOW[p.coin];if(!n)continue;const side=+p.szi>0?1:-1,liq=+p.liquidationPx,ln=liq&&Math.abs(n.live-liq)/n.live<.01,bad=ln?`清算まであと${(Math.abs(n.live-liq)/n.live*100).toFixed(2)}%`:n.call===-side?(side>0?'SHORT':'LONG')+'の合図':n.rebound===-side?`反発（${side>0?'下':'上'}）アラーム`:'';
-    h+=`<div class="smpos ${bad?'out':''}"><b>${esc(cname(p.coin))} ${side>0?'ロング':'ショート'}</b>（建値 ${px(+p.entryPx)}）：${bad?`逃げる（${bad}${ln?'':'が出た'}）`:'そのまま持つ'}</div>`}
+  for(const p of positions()){const n=NOW[p.coin];if(!n)continue;const side=+p.szi>0?1:-1,liq=+p.liquidationPx,liqD=liq?Math.abs(n.live-liq)/n.live:null,roe=+p.marginUsed?+p.unrealizedPnl/+p.marginUsed:0,W=[];let lvl=0;
+    if(liqD!=null&&liqD<.015){W.push(`清算まであと${(liqD*100).toFixed(2)}%`);lvl=3}else if(liqD!=null&&liqD<.03){W.push(`清算まであと${(liqD*100).toFixed(1)}%`);lvl=Math.max(lvl,2)}
+    if(roe<=-.6){W.push(`証拠金の${Math.round(-roe*100)}%を失ってる`);lvl=3}else if(roe<=-.3){W.push(`証拠金の${Math.round(-roe*100)}%マイナス`);lvl=Math.max(lvl,2)}
+    if(n.call===-side){W.push(`${side>0?'SHORT':'LONG'}の合図`);lvl=Math.max(lvl,2)}if(n.rebound===-side){W.push(`反発（${side>0?'下':'上'}）の注意`);lvl=Math.max(lvl,2)}
+    h+=`<div class="smpos ${lvl>=3?'out':lvl?'warn':''}"><b>${esc(cname(p.coin))} ${side>0?'ロング':'ショート'}</b>（建値 ${px(+p.entryPx)}）　${W.length?(lvl>=3?'危ない：':'注意：')+W.join('、'):'今は危険なし'}</div>`}
   if(!r){el.innerHTML=h+'<div class="dim">読み込み中…</div>';return}
   /* big call */
   /* the latest call on this coin, followed with the same trailing rule the record uses */
