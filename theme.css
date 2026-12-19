@@ -238,3 +238,7 @@ html[data-theme="light"] .tabbar,html[data-theme="dark"] .tabbar{background:var(
 body.full .tabbar{opacity:1!important}
 .smpos .smpa{font-size:20px;font-weight:800;margin-bottom:4px;color:var(--sub)}.smpos.hold .smpa{color:var(--up)}.smpos.out .smpa{color:var(--dn)}
 .smpos.hold{background:var(--surf2)!important;color:var(--text)!important}.smpos.out{color:var(--text)!important}.smpw{margin-top:4px;font-size:13px;color:var(--sub)}
+/* iPhone zooms the whole page when you tap a text box with text smaller than 16px; once zoomed, the page pans
+   sideways and the "fixed" bottom bar slides with it. 16px everywhere stops the zoom. */
+input,select,textarea{font-size:16px!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
