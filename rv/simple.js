@@ -58,7 +58,7 @@ function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)retur
   if(!call&&SIMPLE.more){const d=move>=2?1:move<=-2?-1:0;if(d&&trend5===d&&(d>0?buy.length>=1&&!sell.length&&nb:sell.length>=1&&!buy.length&&ns)){call=d;var rode=true}}
   /* sideways filter: when the last 2 hours went nowhere (20MA flat and the range small), signals just flip back and forth — stay out */
   let chop=false;{let hh=-1e18,ll=1e18;for(let k=i-23;k<=i;k++){hh=Math.max(hh,K.h[k]);ll=Math.min(ll,K.l[k])}chop=Math.abs(e20[i]-e20[i-6])<.35*A&&(hh-ll)<6*A}
-  if(call&&chop&&SIMPLE.chopFilter!==false){blocked=call;blockWhy='この2時間ほぼ横ばい（もみ合い）。合図が当たりにくいので見送り';call=0}
+  if(call&&chop&&(SIMPLE.chopFilter===true||(SIMPLE.chopFilter!==false&&SIMPLE.more))){blocked=call;blockWhy='この2時間ほぼ横ばい（もみ合い）。合図が当たりにくいので見送り';call=0}
   /* safety: never fight a strong move. After the last hour rose (fell) by 2 ATR or more, no SHORT (LONG) — in every mode */
   if(call&&call*move<=-2){blocked=call;blockWhy=`この1時間で強く${move>0?'上げてる':'下げてる'}最中なので、逆向きの${call>0?'LONG':'SHORT'}は出さない`;call=0}
   /* ふつう: must agree with the 15-minute trend. 多め: must at least agree with the 5-minute trend (reacts faster than the 15-minute one) */
