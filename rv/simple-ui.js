@@ -36,11 +36,15 @@ const ago=t=>{const m=Math.round((Date.now()-t-3e5)/6e4);return m<=0?'今':m+'�
 function chip(s){return `<div class="sg ${s.dir>0?'b':s.dir<0?'s':''}"><b>${s.dir>0?'買い':s.dir<0?'売り':'—'}</b><span>${esc(s.name)}</span>${s.why?`<i>${esc(s.why)}</i>`:''}</div>`}
 function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC',r=NOW[c],L=LAST()[c];let h='';
   /* positions first: should I get out? */
-  for(const p of positions()){const n=NOW[p.coin];if(!n)continue;const side=+p.szi>0?1:-1,liq=+p.liquidationPx,liqD=liq?Math.abs(n.live-liq)/n.live:null,roe=+p.marginUsed?+p.unrealizedPnl/+p.marginUsed:0,W=[];let lvl=0;
-    if(liqD!=null&&liqD<.015){W.push(`清算まであと${(liqD*100).toFixed(2)}%`);lvl=3}else if(liqD!=null&&liqD<.03){W.push(`清算まであと${(liqD*100).toFixed(1)}%`);lvl=Math.max(lvl,2)}
-    if(roe<=-.6){W.push(`証拠金の${Math.round(-roe*100)}%を失ってる`);lvl=3}else if(roe<=-.3){W.push(`証拠金の${Math.round(-roe*100)}%マイナス`);lvl=Math.max(lvl,2)}
-    const inProfit=+p.unrealizedPnl>0;if(!inProfit&&n.call===-side){W.push(`${side>0?'SHORT':'LONG'}の合図`);lvl=Math.max(lvl,2)}if(!inProfit&&n.rebound===-side){W.push(`反発（${side>0?'下':'上'}）の注意`);lvl=Math.max(lvl,2)}
-    h+=`<div class="smpos ${lvl>=3?'out':lvl?'warn':''}"><b>${esc(cname(p.coin))} ${side>0?'LONG':'SHORT'}</b>（建値 ${px(+p.entryPx)}）　${W.length?(lvl>=3?'危ない：':'注意：')+W.join('、'):(+p.unrealizedPnl>0?'利益が出てる。危険なし':'今は危険なし')}</div>`}
+  for(const p of positions()){const n=NOW[p.coin];if(!n)continue;const side=+p.szi>0?1:-1,en=+p.entryPx,liq=+p.liquidationPx,liqD=liq?Math.abs(n.live-liq)/n.live:null;
+    /* remember the best price seen since this position opened (per device; the notification server keeps its own) */
+    const key='lq_best_'+p.coin+'_'+side+'_'+en;let best=+(store.get(key)||en);best=side>0?Math.max(best,n.live):Math.min(best,n.live);store.set(key,String(best));
+    const m=SIMPLE.manage(C[p.coin]&&C[p.coin].K,{side,entry:en,best},n);if(!m)continue;
+    let act=m.act,why=m.why;if(liqD!=null&&liqD<.015){act='close';why=`清算まであと${(liqD*100).toFixed(2)}%`}
+    const pnl=+p.unrealizedPnl;
+    h+=`<div class="smpos ${act==='close'?'out':act==='hold'?'hold':''}"><div class="smpa">${act==='close'?'成行で決済':act==='hold'?'そのまま（伸ばす）':'様子見'}</div>
+      <div><b>${esc(cname(p.coin))} ${side>0?'LONG':'SHORT'}</b>　建値 ${px(en)}　損益 <b class="${pnl>=0?'up':'dn'}">${pnl>=0?'+':'-'}$${Math.abs(pnl).toFixed(2)}</b></div>
+      <div class="smpw">${esc(why)}${act!=='close'?`　決済ライン ${px(m.stop)}`:''}</div></div>`}
   if(!r){el.innerHTML=h+'<div class="dim">読み込み中…</div>';return}
   /* big call */
   /* the latest call on this coin, followed with the same trailing rule the record uses */

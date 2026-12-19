@@ -70,16 +70,15 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
       if(tr&&tr.done){out.push({key:`done:${coin}:${cur.t}`,title:`決済：${nm(coin)}の${cur.call>0?'LONG':'SHORT'}`,body:`${tr.how}（${fmt(tr.exit)}・手数料前 ${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%）`,tag:'call-'+coin});delete state.sc[coin];state.dirty=true}}
     if(r.rebound)out.push({key:`rb:${coin}:${r.t}`,title:`⚠ 反発（${r.rebound>0?'上':'下'}）アラーム：${nm(coin)}`,body:`1時間で大きく${r.rebound>0?'下げた':'上げた'}あとに：${why(r.rebound)} ・ 今 ${fmt(mid)}`,tag:'rb-'+coin});
     /* danger for each open position — the user places orders himself, so warn early and plainly */
-    for(const p of pos.filter(q=>q.coin===coin)){const side=p.side>0?'LONG':'SHORT',roe=p.margin?p.upnl/p.margin:0,liqD=p.liq?Math.abs(mid-p.liq)/mid:null,n=K.c.length;
-      let A=0;for(let k=n-14;k<n;k++)A+=Math.max(K.h[k]-K.l[k],Math.abs(K.h[k]-K.c[k-1]),Math.abs(K.l[k]-K.c[k-1]));A/=14;const fast=p.side*(mid-K.c[n-4])/A;
-      const W=[];let lvl=0;
-      if(liqD!=null&&liqD<.015){W.push(`清算まであと${(liqD*100).toFixed(2)}%（清算 ${fmt(p.liq)}）`);lvl=3}else if(liqD!=null&&liqD<.03){W.push(`清算まであと${(liqD*100).toFixed(1)}%`);lvl=Math.max(lvl,2)}
-      if(roe<=-.6){W.push(`証拠金の${Math.round(-roe*100)}%を失ってる`);lvl=3}else if(roe<=-.3){W.push(`証拠金の${Math.round(-roe*100)}%マイナス`);lvl=Math.max(lvl,2)}
-      const inProfit=p.upnl>0;
-      if(fast<=-2&&!inProfit){W.push(`この15分で急に逆へ動いた（${(-fast).toFixed(1)}ATR）`);lvl=Math.max(lvl,2)}
-      if(r.call===-p.side&&!inProfit){W.push(`${p.side>0?'SHORT':'LONG'}の合図：${why(-p.side)}`);lvl=Math.max(lvl,2)}
-      if(r.rebound===-p.side&&!inProfit){W.push(`反発（${p.side>0?'下':'上'}）の注意：${why(-p.side)}`);lvl=Math.max(lvl,2)}
-      if(W.length)out.push({key:`danger:${coin}:${p.side}:${lvl}:${lvl>=3?Math.floor(Date.now()/9e5):r.t}`,ttl:lvl>=3?900:1800,title:`${lvl>=3?'危ない':'注意'}：${nm(coin)}の${side}（建値${fmt(p.entry)}）`,body:`${W.join(' ・ ')} ・ 損益 ${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)} ・ 今 ${fmt(mid)}`,tag:'esc-'+coin,urgent:lvl>=3})}}
+    /* each open position: tell the user when to close it at market (no message while it should simply be held) */
+    for(const p of pos.filter(q=>q.coin===coin)){const side=p.side>0?'LONG':'SHORT',liqD=p.liq?Math.abs(mid-p.liq)/mid:null;
+      state.pm=state.pm||{};const pk=coin+'_'+p.side+'_'+p.entry;const prev=state.pm[pk]&&state.pm[pk].best;const best=prev==null?mid:(p.side>0?Math.max(prev,mid):Math.min(prev,mid));
+      if(best!==prev){state.pm[pk]={best,at:Date.now()};state.dirty=true}
+      const m=SIMPLE.manage(K,{side:p.side,entry:p.entry,best},r);if(!m)continue;
+      if(liqD!=null&&liqD<.015)out.push({key:`liq:${coin}:${p.side}:${Math.floor(Date.now()/9e5)}`,ttl:900,title:`成行で決済：${nm(coin)}の${side}`,body:`清算まであと${(liqD*100).toFixed(2)}%（清算 ${fmt(p.liq)}） ・ 損益 ${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)} ・ 今 ${fmt(mid)}`,tag:'esc-'+coin,urgent:true});
+      else if(m.act==='close')out.push({key:`close:${coin}:${p.side}:${p.entry}:${m.why.slice(0,6)}`,ttl:1800,title:`成行で決済：${nm(coin)}の${side}（建値${fmt(p.entry)}）`,body:`${m.why} ・ 損益 ${p.upnl>=0?'+':'-'}$${Math.abs(p.upnl).toFixed(2)} ・ 今 ${fmt(mid)}`,tag:'esc-'+coin,urgent:!m.inProfit})}
+    /* forget positions that are gone */
+    if(state.pm)for(const k of Object.keys(state.pm))if(k.startsWith(coin+'_')&&!pos.some(q=>q.coin===coin&&k===coin+'_'+q.side+'_'+q.entry)){delete state.pm[k];state.dirty=true}}
   state.engPrev=JSON.parse(JSON.stringify(state.eng));
   for(const k in state.peak){const [c,s]=k.split('|');if(!pos.some(p=>p.coin===c&&String(p.side)===s)){delete state.peak[k];state.dirty=true}}
   return out}

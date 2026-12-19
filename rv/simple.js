@@ -79,6 +79,21 @@ function score_(K,fee){fee=fee==null?.0021:fee;const T=[],N=K.c.length;let skip=
   for(let n=300;n<N-1;n++){if(skip){skip--;continue}const r=read(sl(n-300,n),null,1e15);if(!r||!r.call)continue;const d=r.call,i=n-1,en=K.c[i],risk=Math.abs(en-r.sl);if(!(risk>0))continue;
     const tr=trail(K,{t:K.t[i],d,close:en,sl:r.sl,atr:r.atr});if(!tr)continue;if(!tr.done&&tr.bars<HOLD)break;T.push({t:K.t[i],d,ret:tr.ret-fee});skip=Math.max(0,K.t.indexOf(tr.at)-i)}
   const n=T.length,w=T.filter(t=>t.ret>0).length,sum=T.reduce((a,t)=>a+t.ret,0);return {n,w,win:n?w/n:0,sum,avg:n?sum/n:0,from:K.t[0],to:K.t[N-1],days:(K.t[N-1]-K.t[0])/864e5,trades:T.slice(-30)}}
-const SIMPLE={NAMES,read,signals,pivots,closed,score,trail,HOLD};
+/* managing the user's own open position: hold while it keeps going, close (market) when the picture changes.
+   pos = {side:±1, entry, best (best price seen since opening)}, r = SIMPLE.read() of the same coin, K = 5m candles.
+   Same rule as the signal's exit: the stop starts 1.5 ATR away; once the trade is +1 ATR in profit it moves to entry,
+   then follows 1.5 ATR behind the best price. Also close when an opposite signal / rebound shows, or the 5m trend turns. */
+function manage(K,pos,r){if(!r||!K||K.c.length<60)return null;const i=K.c.length-1,c=K.c[i],d=pos.side,en=pos.entry,A=r.atr||1e-9,best=pos.best!=null?pos.best:c;
+  const gain=d*(c-en)/A,peak=d*(best-en)/A;let stop=en-d*1.5*A;if(peak>=1)stop=d>0?Math.max(en*1.0021,best-1.5*A):Math.min(en*.9979,best+1.5*A);
+  const hitStop=d>0?c<=stop:c>=stop,opp=r.call===-d,reb=r.rebound===-d,flip=r.trend5===-d,inProfit=d*(c-en)/en>.0021;
+  let act='hold',why='';
+  if(hitStop){act='close';why=peak>=1?'利益を守るラインに戻った（ここで決済すれば利益は残る）':'損切りラインに届いた'}
+  else if(opp||reb){act='close';why=opp?`逆向き（${d>0?'SHORT':'LONG'}）の合図が出た`:`反発（${d>0?'下':'上'}）の合図が出た`}
+  else if(flip&&(inProfit||gain<-.5)){act='close';why=`5分足の流れが${d>0?'下':'上'}向きに変わった`}
+  else if(inProfit&&r.trend5===d){act='hold';why='流れがまだ続いてる。伸ばす'}
+  else if(inProfit){act='hold';why='利益は出てる。まだ崩れてない'}
+  else{act='watch';why='まだ損切りラインの手前。様子見'}
+  return {act,why,stop,gain,peak,inProfit}}
+const SIMPLE={NAMES,read,signals,pivots,closed,score,trail,HOLD,manage};
 if(typeof module!=='undefined')module.exports=SIMPLE;else root.SIMPLE=SIMPLE;
 })(typeof self!=='undefined'?self:this);

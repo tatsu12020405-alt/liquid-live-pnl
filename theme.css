@@ -236,3 +236,5 @@ html[data-theme="light"] .tabbar,html[data-theme="dark"] .tabbar{background:var(
 /* the bar stays pinned to the bottom of the screen on every page, above everything (also the expanded chart) */
 .tabbar{position:fixed!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;top:auto!important;z-index:2147483000!important;will-change:transform}
 body.full .tabbar{opacity:1!important}
+.smpos .smpa{font-size:20px;font-weight:800;margin-bottom:4px;color:var(--sub)}.smpos.hold .smpa{color:var(--up)}.smpos.out .smpa{color:var(--dn)}
+.smpos.hold{background:var(--surf2)!important;color:var(--text)!important}.smpos.out{color:var(--text)!important}.smpw{margin-top:4px;font-size:13px;color:var(--sub)}
