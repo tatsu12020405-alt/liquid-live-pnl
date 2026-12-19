@@ -56,6 +56,9 @@ function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)retur
   const e60=emaArr(K.c,60),e150=emaArr(K.c,150),trend=e60[i]>e150[i]?1:-1,e20=emaArr(K.c,20),e50=emaArr(K.c,50),trend5=e20[i]>e50[i]?1:-1;let blocked=0,blockWhy='';
   /* 多め: ride a strong move. When the last hour moved 2 ATR or more and the 5m trend agrees, one fresh signal the same way is enough */
   if(!call&&SIMPLE.more){const d=move>=2?1:move<=-2?-1:0;if(d&&trend5===d&&(d>0?buy.length>=1&&!sell.length&&nb:sell.length>=1&&!buy.length&&ns)){call=d;var rode=true}}
+  /* sideways filter: when the last 2 hours went nowhere (20MA flat and the range small), signals just flip back and forth — stay out */
+  let chop=false;{let hh=-1e18,ll=1e18;for(let k=i-23;k<=i;k++){hh=Math.max(hh,K.h[k]);ll=Math.min(ll,K.l[k])}chop=Math.abs(e20[i]-e20[i-6])<.35*A&&(hh-ll)<6*A}
+  if(call&&chop&&SIMPLE.chopFilter!==false){blocked=call;blockWhy='この2時間ほぼ横ばい（もみ合い）。合図が当たりにくいので見送り';call=0}
   /* safety: never fight a strong move. After the last hour rose (fell) by 2 ATR or more, no SHORT (LONG) — in every mode */
   if(call&&call*move<=-2){blocked=call;blockWhy=`この1時間で強く${move>0?'上げてる':'下げてる'}最中なので、逆向きの${call>0?'LONG':'SHORT'}は出さない`;call=0}
   /* ふつう: must agree with the 15-minute trend. 多め: must at least agree with the 5-minute trend (reacts faster than the 15-minute one) */
@@ -64,7 +67,7 @@ function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)retur
   const P=pivots(K,i),c=K.c[i];let sl=null,tp=null;
   if(call){let ext=call>0?1e18:-1e18;for(let k=i-2;k<=i;k++)ext=call>0?Math.min(ext,K.l[k]):Math.max(ext,K.h[k]);sl=ext-call*.1*A;
     tp=c+call*Math.abs(c-sl)/* +1R: from here the stop moves to entry */}
-  return {rode:typeof rode!=='undefined'&&rode,trend,trend5,blockWhy,blocked,atr:A,t:K.t[i],close:c,signals:sg.map((x,k)=>({name:NAMES[k],dir:x[0],why:x[1]})),buy:buy.length,sell:sell.length,call,rebound,move,sl,tp,pivots:P}}
+  return {chop,rode:typeof rode!=='undefined'&&rode,trend,trend5,blockWhy,blocked,atr:A,t:K.t[i],close:c,signals:sg.map((x,k)=>({name:NAMES[k],dir:x[0],why:x[1]})),buy:buy.length,sell:sell.length,call,rebound,move,sl,tp,pivots:P}}
 /* track record: replay the same call on past bars. Enter at the signal close, exit at stop / target / 30 min, fee included. */
 /* follow a call after entry: stop starts at sl; after +1R it moves to entry(+fee) and then trails 1.5 ATR behind the best price; at most 4 hours */
 const HOLD=48;
@@ -74,7 +77,7 @@ function trail(K,call){const i0=K.t.indexOf(call.t);if(i0<0)return null;const d=
     best=d>0?Math.max(best,K.h[j]):Math.min(best,K.l[j]);if(d*(best-en)>=R){be=true;sl=d>0?Math.max(sl,en*1.0021,best-1.5*A):Math.min(sl,en*.9979,best+1.5*A)}}
   return {done:false,sl,be,best,now:K.c[K.c.length-1],ret:d*(K.c[K.c.length-1]-en)/en,bars:K.c.length-1-i0}}
 /* mode: 'more' = 2 techniques that outnumber the other side, any direction of the 15m trend */
-function score(K,fee,mode){const a=SIMPLE.loose,b=SIMPLE.more;SIMPLE.loose=mode===true;SIMPLE.more=mode==='more';try{return score_(K,fee)}finally{SIMPLE.loose=a;SIMPLE.more=b}}
+function score(K,fee,mode,opt){const cf=SIMPLE.chopFilter;if(opt&&'chop' in opt)SIMPLE.chopFilter=opt.chop;const a=SIMPLE.loose,b=SIMPLE.more;SIMPLE.loose=mode===true;SIMPLE.more=mode==='more';try{return score_(K,fee)}finally{SIMPLE.loose=a;SIMPLE.more=b;SIMPLE.chopFilter=cf}}
 function score_(K,fee){fee=fee==null?.0021:fee;const T=[],N=K.c.length;let skip=0;const sl=(a,b)=>{const o={};for(const k in K)o[k]=Array.prototype.slice.call(K[k],a,b);return o};
   for(let n=300;n<N-1;n++){if(skip){skip--;continue}const r=read(sl(n-300,n),null,1e15);if(!r||!r.call)continue;const d=r.call,i=n-1,en=K.c[i],risk=Math.abs(en-r.sl);if(!(risk>0))continue;
     const tr=trail(K,{t:K.t[i],d,close:en,sl:r.sl,atr:r.atr});if(!tr)continue;if(!tr.done&&tr.bars<HOLD)break;T.push({t:K.t[i],d,ret:tr.ret-fee});skip=Math.max(0,K.t.indexOf(tr.at)-i)}
