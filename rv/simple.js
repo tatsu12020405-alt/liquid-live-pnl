@@ -49,7 +49,10 @@ function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)retur
   /* strict (default): 3 agree, none against. loose (はるちゃんの「多め」): 2 agree and more than the other side */
   const loose=SIMPLE.loose||SIMPLE.more;let call=0;
   if(loose){if(buy.length>=2&&buy.length>sell.length&&nb)call=1;else if(sell.length>=2&&sell.length>buy.length&&ns)call=-1}
-  else{if(buy.length>=3&&!sell.length&&nb)call=1;else if(sell.length>=3&&!buy.length&&ns)call=-1}
+  else{const R=SIMPLE.normalRule||'strict';
+    if(R==='strict'){if(buy.length>=3&&!sell.length&&nb)call=1;else if(sell.length>=3&&!buy.length&&ns)call=-1}
+    else if(R==='lead2'){if(buy.length>=3&&buy.length-sell.length>=2&&nb)call=1;else if(sell.length>=3&&sell.length-buy.length>=2&&ns)call=-1}
+    else if(R==='two'){if(buy.length>=2&&!sell.length&&nb)call=1;else if(sell.length>=2&&!buy.length&&ns)call=-1}}
   /* 反発: after a big 1-hour move, two or more signals the other way */
   let rebound=0;if(move<=-1.5&&buy.length>=2)rebound=1;else if(move>=1.5&&sell.length>=2)rebound=-1;
   /* tested on 17 days of Hyperliquid data: only taking calls with the 15-minute trend, and letting winners run, cut the losses to a fraction */
@@ -77,7 +80,7 @@ function trail(K,call){const i0=K.t.indexOf(call.t);if(i0<0)return null;const d=
     best=d>0?Math.max(best,K.h[j]):Math.min(best,K.l[j]);if(d*(best-en)>=R){be=true;sl=d>0?Math.max(sl,en*1.0021,best-1.5*A):Math.min(sl,en*.9979,best+1.5*A)}}
   return {done:false,sl,be,best,now:K.c[K.c.length-1],ret:d*(K.c[K.c.length-1]-en)/en,bars:K.c.length-1-i0}}
 /* mode: 'more' = 2 techniques that outnumber the other side, any direction of the 15m trend */
-function score(K,fee,mode,opt){const cf=SIMPLE.chopFilter;if(opt&&'chop' in opt)SIMPLE.chopFilter=opt.chop;const a=SIMPLE.loose,b=SIMPLE.more;SIMPLE.loose=mode===true;SIMPLE.more=mode==='more';try{return score_(K,fee)}finally{SIMPLE.loose=a;SIMPLE.more=b;SIMPLE.chopFilter=cf}}
+function score(K,fee,mode,opt){const cf=SIMPLE.chopFilter,nr=SIMPLE.normalRule;if(opt&&'chop' in opt)SIMPLE.chopFilter=opt.chop;if(opt&&opt.rule)SIMPLE.normalRule=opt.rule;const a=SIMPLE.loose,b=SIMPLE.more;SIMPLE.loose=mode===true;SIMPLE.more=mode==='more';try{return score_(K,fee)}finally{SIMPLE.loose=a;SIMPLE.more=b;SIMPLE.chopFilter=cf;SIMPLE.normalRule=nr}}
 function score_(K,fee){fee=fee==null?.0021:fee;const T=[],N=K.c.length;let skip=0;const sl=(a,b)=>{const o={};for(const k in K)o[k]=Array.prototype.slice.call(K[k],a,b);return o};
   for(let n=300;n<N-1;n++){if(skip){skip--;continue}const r=read(sl(n-300,n),null,1e15);if(!r||!r.call)continue;const d=r.call,i=n-1,en=K.c[i],risk=Math.abs(en-r.sl);if(!(risk>0))continue;
     const tr=trail(K,{t:K.t[i],d,close:en,sl:r.sl,atr:r.atr});if(!tr)continue;if(!tr.done&&tr.bars<HOLD)break;T.push({t:K.t[i],d,ret:tr.ret-fee});skip=Math.max(0,K.t.indexOf(tr.at)-i)}
