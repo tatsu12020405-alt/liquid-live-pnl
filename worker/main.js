@@ -60,7 +60,7 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
     /* はるちゃんの技法＋予測市場だけ（rv/simple.js — the site uses the same file) */
     let pm=null;try{if(!PML)PML=ENG.pmParse(await info({type:'outcomeMeta'}));const m=ENG.pmPick(PML,coin,Date.now());if(m){const b=await info({type:'l2Book',coin:m.yes}),L=b&&b.levels,bid=L&&L[0]&&L[0][0]?+L[0][0].px:null,ask=L&&L[1]&&L[1][0]?+L[1][0].px:null;
       pm=ENG.pmJudge(m,bid!=null&&ask!=null?(bid+ask)/2:(bid??ask),mid,null,Date.now())}}catch(e){}
-    SIMPLE.more=S.simpleMode==='more';const r=SIMPLE.read(K,pm);if(!r)continue;const why=d=>r.signals.filter(x=>x.dir===d).map(x=>x.why).join('・');
+    SIMPLE.more=false;/* はるちゃんの指定: ふつうモードだけ */const r=SIMPLE.read(K,pm);if(!r)continue;const why=d=>r.signals.filter(x=>x.dir===d).map(x=>x.why).join('・');
     /* follow the call with the same trailing rule the site shows */
     state.sc=state.sc||{};let cur=state.sc[coin];if(cur&&Date.now()-cur.t>(SIMPLE.HOLD+12)*3e5){delete state.sc[coin];state.dirty=true;cur=null}
     if(r.call&&!(cur&&cur.call===r.call)){cur=state.sc[coin]={t:r.t,call:r.call,close:r.close,sl:r.sl,tp:r.tp,atr:r.atr,be:false};state.dirty=true;
@@ -81,7 +81,8 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
     if(state.pm)for(const k of Object.keys(state.pm))if(k.startsWith(coin+'_')&&!pos.some(q=>q.coin===coin&&k===coin+'_'+q.side+'_'+q.entry)){delete state.pm[k];state.dirty=true}}
   state.engPrev=JSON.parse(JSON.stringify(state.eng));
   for(const k in state.peak){const [c,s]=k.split('|');if(!pos.some(p=>p.coin===c&&String(p.side)===s)){delete state.peak[k];state.dirty=true}}
-  return out}
+  /* はるちゃんの指定: 通知は BTC の「入る」合図（LONG / SHORT）だけ */
+  return out.filter(o=>o.key.startsWith('call:BTC:'))}
 
 async function tick(env){const ids=(await env.KV.get('subs','json'))||[];
   for(const id of ids){const S=await env.KV.get('sub:'+id,'json');if(!S)continue;const state=(await env.KV.get('st:'+id,'json'))||{sent:{},call:{},peak:{},eng:{}};state.dirty=false;

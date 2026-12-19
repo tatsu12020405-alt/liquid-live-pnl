@@ -24,7 +24,8 @@ async function rec(c0){const c=c0+'|'+MODE(),R=REC[c];if(R&&(R.busy||Date.now()-
     try{store.set('lq_simple_rec',JSON.stringify(Object.fromEntries(Object.entries(REC).filter(([k,v])=>v.n!=null&&k.endsWith('|'+MODE())).map(([k,v])=>[k.split('|')[0],{n:v.n,sum:v.sum,win:v.win}]))))}catch(e){}}}
 const recLine=c=>{const R=REC[c+'|'+MODE()];if(!R||R.n==null)return '<div class="smrec">この合図の成績を計算中…</div>';
   return `<div class="smrec ${R.sum<0?'neg':''}">このコインでの直近${Math.round(R.days)}日の成績（手数料込み）：${R.n}回 ・ 勝率${Math.round(R.win*100)}% ・ 合計 <b>${R.sum>=0?'+':''}${(R.sum*100).toFixed(1)}%</b>${R.sum<0?'<br>マイナスなので、このコインでは合図が出ても入らない方がよかった':''}</div>`};
-const MODE=()=>store.get('lq_simple_mode')==='normal'?'normal':'more';SIMPLE.more=MODE()==='more';
+if(!store.get('lq_mode_v2')){store.set('lq_simple_mode','normal');store.set('lq_mode_v2','1')}
+const MODE=()=>store.get('lq_simple_mode')==='more'?'more':'normal';SIMPLE.more=MODE()==='more';
 const NOW={},LC={};let busy=false;
 async function tick(){if(busy)return;busy=true;try{const pos=positions(),view=S.view;const coins=[...new Set([view,...pos.map(p=>p.coin),...WL()].filter(Boolean))].slice(0,8);
   await Promise.all(coins.map(async c=>{rec(c);try{const K=await k5(c),P=await pm(c,K),r=SIMPLE.read(K,P);if(!r)return;NOW[c]=Object.assign(r,{pm:P,live:K.c[K.c.length-1]});
