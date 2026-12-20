@@ -34,3 +34,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git diff --quiet -- push.json; then git add push.json; git commit -m "Set alert worker URL"; git push; fi
+      - name: Save the notifier status
+        if: steps.chk.outputs.ok == '1'
+        run: |
+          sleep 20
+          URL=$(node -e "console.log(require('./push.json').url||require('./push.json').worker||'')" 2>/dev/null)
+          [ -z "$URL" ] && URL=https://liquid-alert.tatsu12020405.workers.dev
+          curl -s -m 20 "$URL/status" > research/status.json || true
+          git add research/status.json; git commit -m "notifier status [skip ci]" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done

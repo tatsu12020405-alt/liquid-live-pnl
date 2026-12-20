@@ -86,10 +86,12 @@ async function check(env,id,S,state){const out=[],iv=S.iv||'5m',cfg=S.cfg||{};le
 
 async function tick(env){const ids=(await env.KV.get('subs','json'))||[];
   for(const id of ids){const S=await env.KV.get('sub:'+id,'json');if(!S)continue;const state=(await env.KV.get('st:'+id,'json'))||{sent:{},call:{},peak:{},eng:{}};state.dirty=false;
-    let msgs=[];try{msgs=await check(env,id,S,state)}catch(e){continue}
+    let msgs=[];try{msgs=await check(env,id,S,state);state.lastOk=Date.now()}catch(e){state.lastErr=String(e&&e.message||e).slice(0,120);state.lastErrAt=Date.now();await env.KV.put('st:'+id,JSON.stringify(state));continue}
     const now=Date.now();for(const k in state.sent)if(state.sent[k]<now){delete state.sent[k];state.dirty=true}
-    for(const m of msgs){if(state.sent[m.key])continue;const code=await push(env,S.sub,{title:m.title,body:m.body,tag:m.tag,url:SITE+'/liquid-live-pnl/'});
-      state.sent[m.key]=now+(m.ttl||3600)*1e3;state.dirty=true;
+    for(const m of msgs){if(state.sent[m.key])continue;let code=0;try{code=await push(env,S.sub,{title:m.title,body:m.body,tag:m.tag,url:SITE+'/liquid-live-pnl/'})}catch(e){code=-1}
+      state.log=[...(state.log||[]),{k:m.key,c:code,at:now}].slice(-12);state.dirty=true;
+      /* only mark as sent when the push service took it; otherwise try again next minute (up to 10 tries) */
+      if(code>=200&&code<300)state.sent[m.key]=now+(m.ttl||3600)*1e3;else{state.fail=state.fail||{};state.fail[m.key]=(state.fail[m.key]||0)+1;if(state.fail[m.key]>=10)state.sent[m.key]=now+(m.ttl||3600)*1e3}
       if(code===404||code===410){await env.KV.delete('sub:'+id);await env.KV.put('subs',JSON.stringify(ids.filter(x=>x!==id)));break}}
     if(state.dirty){delete state.dirty;await env.KV.put('st:'+id,JSON.stringify(state))}}}
 
@@ -104,6 +106,10 @@ export default{
     if(u.pathname==='/test'&&req.method==='POST'){const b=await req.json(),S=await env.KV.get('sub:'+(await sha(b.endpoint||'')),'json');if(!S)return J({error:'not subscribed'},404);
       const code=await push(env,S.sub,{title:'✅ 通知テスト',body:'スマホを閉じていても、この形で届きます。',tag:'test',url:SITE+'/liquid-live-pnl/'});return J({ok:code<300,code})}
     if(u.pathname==='/run'){await tick(env);return J({ok:true})}
+    /* health check: no endpoints or addresses, only what's needed to see why a notification didn't arrive */
+    if(u.pathname==='/status'){const ids=(await env.KV.get('subs','json'))||[],o=[];for(const id of ids){const S=await env.KV.get('sub:'+id,'json'),st=await env.KV.get('st:'+id,'json')||{};
+      o.push({id:id.slice(0,4),host:S&&S.sub?new URL(S.sub.endpoint).host:null,mode:S&&S.simpleMode,coins:S&&S.coins,wantEntry:S&&S.wantEntry,lastOk:st.lastOk,lastErr:st.lastErr,lastErrAt:st.lastErrAt,log:st.log,sent:Object.keys(st.sent||{}).filter(k=>k.startsWith('call:'))})}
+      return J({now:Date.now(),subs:o})}
     return J({ok:true,service:'liquid-alert'})},
   async scheduled(ev,env,ctx){ctx.waitUntil(tick(env))}
 };
