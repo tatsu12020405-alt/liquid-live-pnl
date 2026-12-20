@@ -1,9 +1,12 @@
-/* BTC, last ~4 hours, ふつう mode: every bar with a call, a blocked call, or 2+ techniques one way. Hyperliquid 5m. */
-const fs=require('fs'),SIMPLE=require('../rv/simple.js');SIMPLE.more=false;
-(async()=>{const now=Date.now(),r0=await (await fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:'BTC',interval:'5m',startTime:now-700*3e5,endTime:now}})})).json();
+/* BTC last ~10h: every call in ふつう and 多め, and what the notifier would do (it skips a call in the same direction while the previous one is still being followed). */
+const fs=require('fs'),SIMPLE=require('../rv/simple.js');
+(async()=>{const now=Date.now(),r0=await (await fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:'BTC',interval:'5m',startTime:now-900*3e5,endTime:now}})})).json();
   const K={t:[],o:[],h:[],l:[],c:[],v:[]};for(const x of r0){K.t.push(+x.t);K.o.push(+x.o);K.h.push(+x.h);K.l.push(+x.l);K.c.push(+x.c);K.v.push(+x.v)}const N=K.c.length,L=[];
-  const jst=t=>new Date(t+9*36e5).toISOString().slice(11,16);let lo=1e18,hi=-1e18;for(let j=N-48;j<N;j++){lo=Math.min(lo,K.l[j]);hi=Math.max(hi,K.h[j])}
-  L.push(`BTC 今 ${K.c[N-1]} ・ 4時間の安値 ${lo} 高値 ${hi} ・ 4時間前 ${K.c[N-49]}`);
-  for(let n=N-48;n<=N;n++){const sub={};for(const k in K)sub[k]=K[k].slice(Math.max(0,n-300),n);const r=SIMPLE.read(sub,null);if(!r)continue;
-    if(r.call||r.blocked||r.buy>=2||r.sell>=2)L.push(`${jst(r.t+3e5)} ${r.close} 買${r.buy} 売${r.sell}${r.call?(r.call>0?' ★LONG':' ★SHORT'):''}${r.blocked?' 見送り:'+r.blockWhy.slice(0,26):''} 15m${r.trend>0?'上':'下'} 5m${r.trend5>0?'上':'下'} 1h${r.move.toFixed(1)}ATR | ${r.signals.filter(s=>s.dir).map(s=>(s.dir>0?'買:':'売:')+s.name).join(' ')}`)}
+  const jst=t=>new Date(t+9*36e5).toISOString().slice(5,16).replace('T',' ');
+  for(const mode of ['normal','more']){SIMPLE.more=mode==='more';let cur=null;L.push(`--- ${mode==='more'?'多め':'ふつう'} ---`);
+    for(let n=N-120;n<=N;n++){const sub={};for(const k in K)sub[k]=K[k].slice(Math.max(0,n-600),n);const r=SIMPLE.read(sub,null);if(!r)continue;
+      if(cur&&r.t-cur.t>(SIMPLE.HOLD+12)*3e5)cur=null;
+      if(cur&&!(r.call&&r.call===cur.call)){const tr=SIMPLE.trail(sub,{t:cur.t,d:cur.call,close:cur.close,sl:cur.sl,atr:cur.atr});if(tr&&tr.done){L.push(`   ${jst(r.t+3e5)} 追跡終了 ${tr.how}`);cur=null}}
+      if(r.call){const skip=cur&&cur.call===r.call;L.push(`${jst(r.t+3e5)} ${r.call>0?'LONG':'SHORT'} ${r.close}  通知:${skip?'送らない（同じ向きを追跡中 '+jst(cur.t+3e5)+'〜）':'送る'}`);if(!skip)cur={t:r.t,call:r.call,close:r.close,sl:r.sl,atr:r.atr}}
+      else if(r.blocked&&r.t+3e5>=now-6*36e5)L.push(`${jst(r.t+3e5)}   見送り ${r.blockWhy}`)}}
   fs.writeFileSync('research/now.txt',L.join('\n'));console.log(L.join('\n'))})();
