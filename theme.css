@@ -258,3 +258,7 @@ body.duo .tabbar{left:calc(var(--lw)/2)!important;width:min(calc(var(--lw) - 32p
 #sidec .schead small{color:var(--sub);font-size:12px}
 #sidec .sccv{flex:1;min-height:0;border-radius:20px;background:var(--surf);padding:10px 6px 6px 10px}
 #sidec canvas{width:100%;height:100%;display:block;touch-action:none}
+/* home: the order-book fight takes the place of the balance graph (the coin chart still opens over it) */
+#eq{display:none!important}
+.eq #fight{position:relative!important;inset:auto!important;display:block;width:100%!important;height:250px!important;flex:none}
+#eq.hide+#fight{display:none!important}
