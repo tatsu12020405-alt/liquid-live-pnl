@@ -10,6 +10,9 @@
 const POSES=['cheer','heart','run','punch','sleep'];
 const IMG={red:{},koala:{}};let loaded=0;
 for(const who of ['red','koala'])for(const p of POSES){const im=new Image();im.onload=()=>loaded++;im.src=`v/fight/${who}_${p}.webp`;IMG[who][p]=im}
+/* generated in-between frames (v/fight/gen-frames.py bends each drawing into 12–24 frames) */
+const STRIP={red:{},koala:{}};let MAN=null;
+fetch('v/fight/anim/frames.json').then(r=>r.json()).then(m=>{MAN=m;for(const who of ['red','koala'])for(const p of POSES){const im=new Image();im.src=`v/fight/anim/${who}_${p}.webp`;STRIP[who][p]=im}}).catch(()=>{});
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const get=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const LQ=()=>window.LQ||{};
@@ -57,11 +60,19 @@ const css=(v,d)=>getComputedStyle(document.documentElement).getPropertyValue(v).
 const RED='#f0705f',BLUE='#5b9bd5';
 function visible(){return cv&&cv.offsetParent!==null&&!document.hidden}
 
-function sprite(who,pose,x,base,h,o){const im=IMG[who][pose];if(!im||!im.complete||!im.naturalWidth)return;
-  const w=h*im.naturalWidth/im.naturalHeight;ctx.save();ctx.translate(x,base);if(o.rot)ctx.rotate(o.rot);ctx.scale((o.flip?-1:1)*(o.sx||1),o.sy||1);
-  ctx.drawImage(im,-w/2,-h,w,h);
-  if(o.flash>0){ctx.globalCompositeOperation='source-atop';ctx.globalAlpha=Math.min(.7,o.flash);ctx.fillStyle='#fff';ctx.fillRect(-w/2,-h,w,h)}
+function sprite(who,pose,x,base,h,o){const st=STRIP[who][pose],m=MAN&&MAN[who+'_'+pose];
+  ctx.save();ctx.translate(x,base);if(o.rot)ctx.rotate(o.rot);ctx.scale((o.flip?-1:1)*(o.sx||1),o.sy||1);if(o.alpha!=null)ctx.globalAlpha=o.alpha;
+  let w,dh,dy0;
+  if(st&&m&&st.complete&&st.naturalWidth){const k=h/m.h,fi=((Math.floor(o.frame||0)%m.n)+m.n)%m.n;w=m.fw*k;dh=m.fh*k;dy0=-dh+m.padb*k;
+    ctx.drawImage(st,fi*m.fw,0,m.fw,m.fh,-w/2,dy0,w,dh)}
+  else{const im=IMG[who][pose];if(!im||!im.complete||!im.naturalWidth){ctx.restore();return}w=h*im.naturalWidth/im.naturalHeight;dh=h;dy0=-h;ctx.drawImage(im,-w/2,-h,w,h)}
+  if(o.flash>0){ctx.globalCompositeOperation='source-atop';ctx.globalAlpha=Math.min(.7,o.flash);ctx.fillStyle='#fff';ctx.fillRect(-w/2,dy0,w,dh)}
   ctx.restore()}
+/* each character's own frame clock; a pose change cross-fades over 0.15 s */
+const CLK={red:{pose:null,f:0,prev:null,pf:0,fade:0},koala:{pose:null,f:0,prev:null,pf:0,fade:0}};
+function clock(who,pose,dt,mul){const c=CLK[who],fps=(MAN&&MAN[who+'_'+pose]&&MAN[who+'_'+pose].fps)||20;
+  if(c.pose!==pose){c.prev=c.pose;c.pf=c.f;c.fade=c.prev?1:0;c.pose=pose;c.f=0}
+  c.f+=dt*fps*(mul||1);if(c.fade>0){c.fade=Math.max(0,c.fade-dt/.15);c.pf+=dt*fps}return c}
 
 function frame(now){raf=requestAnimationFrame(frame);if(!visible())return;
   if(now-lastDraw<1000/30-2)return;const dt=Math.min(.1,(now-(lastDraw||now))/1e3);lastDraw=now;A.t+=dt;
@@ -110,7 +121,11 @@ function frame(now){raf=requestAnimationFrame(frame);if(!visible())return;
     if(mode==='sleep')x=W/2+s*W*.22;
     x=Math.max(ch*.55,Math.min(W-ch*.55,x));/* stay inside the frame */
     const flip=pose==='run'&&who===lose?true:false;
-    sprite(who,pose,x,ground-bob,ch*(pose==='sleep'?.72:1),{flip,sx:1+sq,sy:1-sq,rot:rm?0:s*Hh*.18,flash:Hh>.6?(Hh-.6)*2:0});
+    const anim=!!MAN,c=clock(who,pose,dt,rm?.4:pose==='run'&&who===win?1.25:1);if(L>.95&&pose==='punch')c.f=4;/* a big hit restarts the swing at the strike */
+    const sc=ch*(pose==='sleep'?.72:1),o={flip,sx:1+(anim?sq*.3:sq),sy:1-(anim?sq*.3:sq),rot:rm?0:s*Hh*.18,flash:Hh>.6?(Hh-.6)*2:0};
+    const by=ground-(anim&&pose!=='cheer'?bob*.35:bob);
+    if(c.fade>0&&c.prev)sprite(who,c.prev,x,by,ch*(c.prev==='sleep'?.72:1),{...o,frame:c.pf,alpha:c.fade});
+    sprite(who,pose,x,by,sc,{...o,frame:c.f,alpha:c.fade>0?1-c.fade:1});
     const dir=(who==='red'?1:-1)*(flip?-1:1);/* the way it faces */
     if(pose==='run'&&!rm&&Math.random()<.5)A.parts.push({x:x-dir*ch*.3,y:ground-6,vx:-dir*(20+Math.random()*30),vy:-10-Math.random()*20,r:4+Math.random()*5,life:.6,c:sub,kind:'dust'})}
 
