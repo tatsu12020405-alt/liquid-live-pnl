@@ -81,7 +81,7 @@ function draw(){if(!on||!cv)return;const W=cv.clientWidth,H=cv.clientHeight,dpr=
   g.font='700 11px -apple-system,system-ui,sans-serif';g.textAlign='center';
   for(const m of marks){const i=S.findIndex(k=>k.t===m.t);if(i<0)continue;const k=S[i],L2=m.d>0,yy=L2?y(k.l)+14:y(k.h)-14;g.fillStyle=L2?up:dn;
     g.beginPath();if(L2){g.moveTo(x(i),yy-8);g.lineTo(x(i)-5,yy);g.lineTo(x(i)+5,yy)}else{g.moveTo(x(i),yy+8);g.lineTo(x(i)-5,yy);g.lineTo(x(i)+5,yy)}g.fill();
-    g.fillText(L2?'LONG':'SHORT',x(i),L2?yy+12:yy-4)}
+    const tw=L2?38:44,ty=L2?yy+3:yy-21;rr(g,x(i)-tw/2,ty,tw,18,9);g.fill();g.fillStyle='#fff';g.textBaseline='middle';g.fillText(L2?'LONG':'SHORT',x(i),ty+9.5);g.textBaseline='alphabetic'}
   g.textAlign='left';
   /* last price line */
   const yl=Math.round(y(L.c))+.5,lc=L.c>=L.o?up:dn;g.setLineDash([3,3]);g.strokeStyle=lc;g.beginPath();g.moveTo(0,yl);g.lineTo(PW,yl);g.stroke();g.setLineDash([]);
