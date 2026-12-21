@@ -242,3 +242,19 @@ body.full .tabbar{opacity:1!important}
    sideways and the "fixed" bottom bar slides with it. 16px everywhere stops the zoom. */
 input,select,textarea{font-size:16px!important}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+/* wide screen (iPhone Duo unfolded and wider): the app on the left, the chart you pick on the right */
+body.duo{--lw:clamp(380px,46vw,560px)}
+body.duo .wrap{width:var(--lw)!important;max-width:var(--lw)!important;margin:0!important;box-sizing:border-box}
+body.duo .tabbar{left:calc(var(--lw)/2)!important;width:min(calc(var(--lw) - 32px),420px)!important}
+#sidec{position:fixed;z-index:5;top:0;bottom:0;left:var(--lw);right:0;display:flex;flex-direction:column;gap:8px;
+  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) 8px;box-sizing:border-box;color:var(--text)}
+#sidec[hidden],body.full #sidec{display:none}
+#sidec .scbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+#sidec .sccoins,#sidec .scivs{display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--surf2);overflow-x:auto;max-width:100%}
+#sidec button{border:0;background:none;color:var(--sub);font:600 14px -apple-system,system-ui,sans-serif;padding:7px 12px;border-radius:999px;white-space:nowrap;cursor:pointer}
+#sidec button.on{background:var(--surf);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+#sidec .schead{display:flex;align-items:baseline;gap:10px;padding:2px 6px;font-size:15px}
+#sidec .schead b{font-size:17px}#sidec .scp{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+#sidec .schead small{color:var(--sub);font-size:12px}
+#sidec .sccv{flex:1;min-height:0;border-radius:20px;background:var(--surf);padding:10px 6px 6px 10px}
+#sidec canvas{width:100%;height:100%;display:block;touch-action:none}
