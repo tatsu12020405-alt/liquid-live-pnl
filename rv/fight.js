@@ -63,13 +63,16 @@ function visible(){return cv&&cv.offsetParent!==null&&!document.hidden}
 function sprite(who,pose,x,base,h,o){const st=STRIP[who][pose],m=MAN&&MAN[who+'_'+pose];
   ctx.save();ctx.translate(x,base);if(o.rot)ctx.rotate(o.rot);ctx.scale((o.flip?-1:1)*(o.sx||1),o.sy||1);if(o.alpha!=null)ctx.globalAlpha=o.alpha;
   let w,dh,dy0;
-  if(st&&m&&st.complete&&st.naturalWidth){const k=h/m.h,fi=((Math.floor(o.frame||0)%m.n)+m.n)%m.n;w=m.fw*k;dh=m.fh*k;dy0=-dh+m.padb*k;
-    ctx.drawImage(st,fi*m.fw,0,m.fw,m.fh,-w/2,dy0,w,dh)}
+  if(st&&m&&st.complete&&st.naturalWidth){const k=h/m.h,fi=((Math.floor(o.frame||0)%m.n)+m.n)%m.n,row=o.blink&&(m.rows||1)>1?1:0;w=m.fw*k;dh=m.fh*k;dy0=-dh+m.padb*k;
+    ctx.drawImage(st,fi*m.fw,row*m.fh,m.fw,m.fh,-w/2,dy0,w,dh)}
   else{const im=IMG[who][pose];if(!im||!im.complete||!im.naturalWidth){ctx.restore();return}w=h*im.naturalWidth/im.naturalHeight;dh=h;dy0=-h;ctx.drawImage(im,-w/2,-h,w,h)}
   if(o.flash>0){ctx.globalCompositeOperation='source-atop';ctx.globalAlpha=Math.min(.7,o.flash);ctx.fillStyle='#fff';ctx.fillRect(-w/2,dy0,w,dh)}
   ctx.restore()}
 /* each character's own frame clock; a pose change cross-fades over 0.15 s */
 const CLK={red:{pose:null,f:0,prev:null,pf:0,fade:0},koala:{pose:null,f:0,prev:null,pf:0,fade:0}};
+/* blinking: every 2–5 s for 0.13 s, sometimes twice; squint while being hit */
+const BL={red:{next:1.5,until:0},koala:{next:2.6,until:0}};
+function blinking(who,t,hit){const b=BL[who];if(t>b.next){b.until=t+.13;b.next=t+2+Math.random()*3;if(Math.random()<.25)b.next=t+.3}return hit>.35||t<b.until}
 function clock(who,pose,dt,mul){const c=CLK[who],fps=(MAN&&MAN[who+'_'+pose]&&MAN[who+'_'+pose].fps)||20;
   if(c.pose!==pose){c.prev=c.pose;c.pf=c.f;c.fade=c.prev?1:0;c.pose=pose;c.f=0}
   c.f+=dt*fps*(mul||1);if(c.fade>0){c.fade=Math.max(0,c.fade-dt/.15);c.pf+=dt*fps}return c}
@@ -106,9 +109,14 @@ function frame(now){raf=requestAnimationFrame(frame);if(!visible())return;
   ctx.save();ctx.translate(shx,shy);
 
   /* ground and the line they're fighting over */
-  ctx.fillStyle=surf;ctx.fillRect(0,ground,W,2);
-  const grd=ctx.createLinearGradient(0,0,W,0);grd.addColorStop(0,RED+'22');grd.addColorStop(clash/W,'rgba(0,0,0,0)');grd.addColorStop(1,BLUE+'22');ctx.fillStyle=grd;ctx.fillRect(0,top,W,ground-top);
-  ctx.setLineDash([3,4]);ctx.strokeStyle=sub;ctx.globalAlpha=.5;ctx.beginPath();ctx.moveTo(W/2,top+6);ctx.lineTo(W/2,ground);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+  /* the stage: each side lit in its colour, meeting where they clash; a floor they stand on */
+  const light=document.documentElement.dataset.theme==='light';
+  const grd=ctx.createLinearGradient(0,0,W,0);grd.addColorStop(0,RED+(light?'2e':'26'));grd.addColorStop(Math.max(.05,Math.min(.95,clash/W)),'rgba(0,0,0,0)');grd.addColorStop(1,BLUE+(light?'2e':'26'));
+  ctx.fillStyle=grd;ctx.fillRect(-10,top,W+20,ground-top+20);
+  const flr=ctx.createLinearGradient(0,ground-ch*.18,0,H);flr.addColorStop(0,'rgba(0,0,0,0)');flr.addColorStop(1,light?'rgba(0,0,0,.07)':'rgba(255,255,255,.13)');ctx.fillStyle=flr;ctx.fillRect(-10,ground-ch*.18,W+20,H);
+  const spot=ctx.createRadialGradient(clash,ground,4,clash,ground,ch*1.4);spot.addColorStop(0,light?'rgba(255,255,255,.55)':'rgba(255,255,255,.07)');spot.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=spot;ctx.fillRect(clash-ch*1.5,ground-ch*1.5,ch*3,ch*1.5+20);
+  ctx.strokeStyle=light?'rgba(0,0,0,.12)':'rgba(255,255,255,.12)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,ground+.5);ctx.lineTo(W,ground+.5);ctx.stroke();
 
   for(const who of ['red','koala']){const s=who==='red'?-1:1,pose=A.pose[who];
     const L=A.lunge[who],Hh=A.hit[who];A.lunge[who]=Math.max(0,L-dt*3.2);A.hit[who]=Math.max(0,Hh-dt*2.6);
@@ -124,6 +132,10 @@ function frame(now){raf=requestAnimationFrame(frame);if(!visible())return;
     const anim=!!MAN,c=clock(who,pose,dt,rm?.4:pose==='run'&&who===win?1.25:1);if(L>.95&&pose==='punch')c.f=4;/* a big hit restarts the swing at the strike */
     const sc=ch*(pose==='sleep'?.72:1),o={flip,sx:1+(anim?sq*.3:sq),sy:1-(anim?sq*.3:sq),rot:rm?0:s*Hh*.18,flash:Hh>.6?(Hh-.6)*2:0};
     const by=ground-(anim&&pose!=='cheer'?bob*.35:bob);
+    o.blink=blinking(who,A.t,Hh);
+    /* soft shadow on the floor: smaller and lighter when it hops */
+    const lift=Math.max(0,ground-by),sw=ch*(pose==='sleep'?.5:.42)*(1-Math.min(.35,lift/ch*2));ctx.save();ctx.globalAlpha=.28*(1-Math.min(.5,lift/ch*3));ctx.fillStyle='#000';
+    ctx.beginPath();ctx.ellipse(x,ground+1,sw,Math.max(3,ch*.045),0,0,7);ctx.fill();ctx.restore();
     if(c.fade>0&&c.prev)sprite(who,c.prev,x,by,ch*(c.prev==='sleep'?.72:1),{...o,frame:c.pf,alpha:c.fade});
     sprite(who,pose,x,by,sc,{...o,frame:c.f,alpha:c.fade>0?1-c.fade:1});
     const dir=(who==='red'?1:-1)*(flip?-1:1);/* the way it faces */

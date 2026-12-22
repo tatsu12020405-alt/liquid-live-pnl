@@ -7,16 +7,54 @@ H_IN = 200                                  # sprite height inside a frame (px)
 PADX, PADT, PADB = .14, .12, .03            # room so the bending never clips
 FRONT = {('red', 'run'): 1, ('red', 'punch'): 1, ('koala', 'run'): -1, ('koala', 'punch'): -1}
 N = {'run': 12, 'punch': 14, 'cheer': 16, 'heart': 16, 'sleep': 24}
+EYES = {  # (u, v) of each open eye, as a share of the drawing's width/height
+    ('red', 'run'): [(.77, .47)], ('red', 'punch'): [(.42, .52), (.58, .53)],
+    ('koala', 'run'): [(.155, .435), (.365, .435)], ('koala', 'punch'): [(.61, .51)]}
+TAIL = {  # red panda tail: pivot (u, v) and the side it's on (-1 = left)
+    'run': (.33, .45, -1), 'punch': (.22, .7, -1), 'cheer': (.3, .8, -1), 'heart': (.28, .75, -1)}
+
+def clean(im):
+    a = im[:, :, 3]
+    n, lab, st, _ = cv2.connectedComponentsWithStats((a > 30).astype(np.uint8))
+    big = st[1:, 4].max()
+    for k in range(1, n):
+        if st[k, 4] < .04 * big: im[lab == k, 3] = 0          # loose speed lines / dust bits
+    im[im[:, :, 3] < 40, 3] = 0                                  # faint smudges left from the old background
+    edge = (im[:, :, 3] > 0) & (im[:, :, 3] < 250)              # soft rim: make it outline-coloured, not whitish
+    im[edge, :3] = np.minimum(im[edge, :3], 45)
+    return im
+
+def blink(im, pts):
+    out = im.copy(); h, w = im.shape[:2]; g = im[:, :, :3].min(axis=2)
+    for (eu, ev) in pts:
+        cx, cy, r = int(eu * w), int(ev * h), int(.07 * w)
+        roi = np.zeros((h, w), np.uint8); cv2.circle(roi, (cx, cy), r, 1, -1)
+        dark = ((g < 60) & (roi > 0)).astype(np.uint8)
+        n, lab, st, cen = cv2.connectedComponentsWithStats(dark)
+        if n < 2: continue
+        k = 1 + int(np.argmin([np.hypot(*(cen[i] - (cx, cy))) for i in range(1, n)]))
+        x, y, ww, hh, _ = st[k]
+        m = np.zeros((h, w), np.uint8); pts_ = np.column_stack(np.where(lab == k)[::-1]).astype(np.int32)
+        cv2.fillConvexPoly(m, cv2.convexHull(pts_), 255); m = cv2.dilate(m, np.ones((3, 3), np.uint8))   # just the eye, not the nose
+        ring = np.zeros((h, w), np.uint8); cv2.circle(ring, (x + ww // 2, y + hh // 2), int(max(ww, hh) * .9) + 4, 1, -1)
+        px_ = out[:, :, :3][(ring > 0) & (m == 0) & (g > 170)]          # fur right around the eye
+        fur = np.median(px_, axis=0) if len(px_) else np.array([245, 245, 245])
+        out[m > 0, :3] = fur.astype(np.uint8)
+        t = max(2, int(h * .018))
+        cv2.ellipse(out, (x + ww // 2, y + int(hh * .55)), (int(ww * .62), max(2, int(hh * .22))), 0, 0, 180, (35, 28, 28, 255), t, cv2.LINE_AA)
+    return out
+
 FPS = {'run': 24, 'punch': 30, 'cheer': 20, 'heart': 18, 'sleep': 12}
 
 def ss(x, a, b):
     t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 def frames(who, pose):
-    im = cv2.imread(f'{SRC}/{who}_{pose}.png', cv2.IMREAD_UNCHANGED)
+    im = clean(cv2.imread(f'{SRC}/{who}_{pose}.png', cv2.IMREAD_UNCHANGED))
     s = H_IN / im.shape[0]; im = cv2.resize(im, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    bases = [im] + ([blink(im, EYES[(who, pose)])] if (who, pose) in EYES else [])
     h, w = im.shape[:2]; px, pt, pb = int(w * PADX), int(h * PADT), int(h * PADB)
-    base = cv2.copyMakeBorder(im, pt, pb, px, px, cv2.BORDER_CONSTANT, value=(0, 0, 0, 0))
+    bases = [cv2.copyMakeBorder(b, pt, pb, px, px, cv2.BORDER_CONSTANT, value=(0, 0, 0, 0)) for b in bases]; base = bases[0]
     FH, FW = base.shape[:2]
     Y, X = np.mgrid[0:FH, 0:FW].astype(np.float32)
     u = (X - px) / w; v = (Y - pt) / h                         # 0..1 over the drawing; v=1 is the feet
@@ -66,6 +104,18 @@ def frames(who, pose):
             dx += (X - cx) * (1 - 1 / (1 - .012 * br))
             z = ss(u, .55, .7) * (1 - ss(v, .25, .45))                       # the Zz float
             dy += .05 * h * math.sin(th) * z; dx += -.02 * w * math.cos(th) * z
+        if who == 'red' and pose in TAIL:
+            tu, tv, side = TAIL[pose]; pxv, pyv = px + tu * w, pt + tv * h
+            m = ss((pxv - X) * -side / w * -1, 0, .25) if side < 0 else ss((X - pxv) / w, 0, .25)
+            ang = math.radians(9 * math.sin(th * (2 if pose != 'run' else 1) + .6)) * m
+            rx, ry = X - pxv, Y - pyv
+            dx += rx - (rx * np.cos(ang) - ry * np.sin(ang)); dy += ry - (rx * np.sin(ang) + ry * np.cos(ang))
+        if who == 'koala' and pose in ('cheer', 'heart', 'run'):
+            ear = (1 - ss(v, .15, .4)) * np.maximum(ss(u, .65, .95), 1 - ss(u, .05, .35))
+            dy += -.02 * h * math.sin(th * 2 + 1) * ear
+            dx += .015 * w * math.sin(th * 2 + 1) * ear * np.where(u > .5, 1, -1)
+        frs = [cv2.remap(b, X - dx, Y - dy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0)) for b in bases]
+        out.append(frs); continue
         fr = cv2.remap(base, X - dx, Y - dy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
         out.append(fr)
     return out, FW, FH, h
@@ -74,8 +124,8 @@ os.makedirs(OUT, exist_ok=True); man = {}
 for who in ['red', 'koala']:
     for pose in ['cheer', 'heart', 'run', 'punch', 'sleep']:
         fr, FW, FH, h = frames(who, pose)
-        strip = np.hstack(fr)
-        cv2.imwrite(f'{OUT}/{who}_{pose}.webp', strip, [cv2.IMWRITE_WEBP_QUALITY, 80])
-        man[f'{who}_{pose}'] = {'n': len(fr), 'fw': FW, 'fh': FH, 'fps': FPS[pose], 'h': h, 'padb': round(PADB * h)}
+        strip = np.vstack([np.hstack([f[r] for f in fr]) for r in range(len(fr[0]))])   # row 0 = eyes open, row 1 = blink
+        cv2.imwrite(f'{OUT}/{who}_{pose}.webp', strip, [cv2.IMWRITE_WEBP_QUALITY, 76])
+        man[f'{who}_{pose}'] = {'n': len(fr), 'fw': FW, 'fh': FH, 'fps': FPS[pose], 'h': h, 'padb': round(PADB * h), 'rows': len(fr[0])}
 json.dump(man, open(f'{OUT}/frames.json', 'w'))
 print(sum(v['n'] for v in man.values()), 'frames')
