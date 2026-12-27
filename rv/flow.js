@@ -14,11 +14,15 @@ function replay(K,p,from){const c=K.c,n=c.length,kf=2/(p.F+1),ks=2/(p.S+1);let f
       if(d>0?K.l[i]<=pos.sl:K.h[i]>=pos.sl){out=d>0?Math.min(K.o[i],pos.sl):Math.max(K.o[i],pos.sl);how='SLに届いた';again={d,px:pos.best}}
       else if(dir!==d){out=c[i];how='大きな流れが逆になった'}
       if(out!=null){T.push({t:pos.t,d,en:pos.en,sl0:pos.sl0,out,at:K.t[i],how,ret:d*(out-pos.en)/pos.en,bars:i-pos.i});pos=null}
-      else{pos.best=d>0?Math.max(pos.best,K.h[i]):Math.min(pos.best,K.l[i]);const x=pos.best*(1-d*p.tr);if(d>0?x>pos.sl:x<pos.sl){pos.sl=x;pos.slAt=K.t[i]}}}
+      else{pos.best=d>0?Math.max(pos.best,K.h[i]):Math.min(pos.best,K.l[i]);const x=pos.best*(1-d*p.tr);if(d>0?x>pos.sl:x<pos.sl){pos.prev=pos.sl;pos.sl=x;pos.slAt=K.t[i]}pos.path.push([K.t[i],pos.sl])}}
     const cross=dir!==pd;if(cross&&again&&again.d!==dir)again=null;
-    if(!pos&&(dir>0||p.side!==1)&&(cross||(again&&again.d===dir&&(dir>0?c[i]>again.px:c[i]<again.px)))){const sl=c[i]*(1-dir*p.tr);pos={t:K.t[i],i,d:dir,en:c[i],sl,sl0:sl,best:c[i],slAt:K.t[i],re:!cross};again=null}
+    if(!pos&&(dir>0||p.side!==1)&&(cross||(again&&again.d===dir&&(dir>0?c[i]>again.px:c[i]<again.px)))){const sl=c[i]*(1-dir*p.tr);pos={t:K.t[i],i,d:dir,en:c[i],sl,sl0:sl,best:c[i],slAt:K.t[i],re:!cross,path:[[K.t[i],sl]]};again=null}
     pd=dir}
   return {trades:T,pos,dir:f>s?1:-1,fast:f,slow:s,again,t:K.t[n-1],close:c[n-1]}}
-const FLOW={replay,H,P:{F:200,S:800,tr:.15,side:0}};
+/* has the bar that is still forming already touched the stop? */
+function hit(pos,bar){return !!(pos&&bar&&(pos.d>0?bar.l<=pos.sl:bar.h>=pos.sl))}
+/* how many whole 1% steps the stop has moved since entry (one notification per step) */
+function step(pos){return Math.max(0,Math.floor(pos.d*Math.log(pos.sl/pos.sl0)/.01+1e-9))}
+const FLOW={replay,H,P:{F:200,S:800,tr:.1,side:0},hit,step};
 if(typeof module!=='undefined')module.exports=FLOW;else root.FLOW=FLOW;
 })(typeof self!=='undefined'?self:this);

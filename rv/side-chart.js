@@ -44,7 +44,8 @@ function onBar(d){if(d.s!==coin||d.i!==iv)return;const k={t:d.t,o:+d.o,h:+d.h,l:
 async function tickPoll(){if(!on||document.hidden)return;if(ws&&ws.readyState===1)return;const n=Date.now();try{const k=await snap(n-5*ms(iv),n);k.forEach(x=>onBar({s:coin,i:iv,...x}))}catch(e){}sub()}
 
 /* LONG / SHORT marks: the alert card's rule, replayed on closed 5m bars */
-function calcMarks(){if(iv!=='5m'||!window.SIMPLE||K.length<120){marks=[];return}
+const flowOn=()=>get('lq_simple_mode','')==='flow';
+function calcMarks(){if(flowOn()||iv!=='5m'||!window.SIMPLE||K.length<120){marks=[];return}
   const key=coin+'|'+K[K.length-1].t+'|'+(SIMPLE.more?1:0);if(key===markKey)return;markKey=key;
   const A={t:[],o:[],h:[],l:[],c:[],v:[]};for(const k of K){A.t.push(k.t);A.o.push(k.o);A.h.push(k.h);A.l.push(k.l);A.c.push(k.c);A.v.push(k.v)}
   const N=A.c.length,out=[];let last=0;
@@ -83,6 +84,9 @@ function draw(){if(!on||!cv)return;const W=cv.clientWidth,H=cv.clientHeight,dpr=
     g.beginPath();if(L2){g.moveTo(x(i),yy-8);g.lineTo(x(i)-5,yy);g.lineTo(x(i)+5,yy)}else{g.moveTo(x(i),yy+8);g.lineTo(x(i)-5,yy);g.lineTo(x(i)+5,yy)}g.fill();
     const tw=L2?38:44,ty=L2?yy+3:yy-21;rr(g,x(i)-tw/2,ty,tw,18,9);g.fill();g.fillStyle='#fff';g.textBaseline='middle';g.fillText(L2?'LONG':'SHORT',x(i),ty+9.5);g.textBaseline='alphabetic'}
   g.textAlign='left';
+  /* 流れ: the current SL line on BTC */
+  const fp=flowOn()&&coin==='BTC'&&window.SIMPLEUI&&SIMPLEUI.flowPos&&SIMPLEUI.flowPos();
+  if(fp&&fp.sl>lo&&fp.sl<hi){const ys=Math.round(y(fp.sl))+.5;g.strokeStyle='#ff9f0a';g.lineWidth=2;g.beginPath();g.moveTo(0,ys);g.lineTo(PW,ys);g.stroke();g.lineWidth=1;g.fillStyle='#ff9f0a';g.textBaseline='alphabetic';g.fillText('SL '+fmt(fp.sl),8,ys-5)}
   /* last price line */
   const yl=Math.round(y(L.c))+.5,lc=L.c>=L.o?up:dn;g.setLineDash([3,3]);g.strokeStyle=lc;g.beginPath();g.moveTo(0,yl);g.lineTo(PW,yl);g.stroke();g.setLineDash([]);
   g.fillStyle=lc;rr(g,PW+2,yl-10,RW-4,20,6);g.fill();g.fillStyle='#fff';g.font='700 11px -apple-system,system-ui,sans-serif';g.textBaseline='middle';g.fillText(fmt(L.c),PW+6,yl);

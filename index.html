@@ -607,7 +607,7 @@ body.full .tabbar{opacity:.92}
   <div id="note" class="card note hide"></div>
  </div>
  <div class="side">
-  <section class="card smc tb-alert" id="smc" aria-live="polite"><div class="hd"><h2>売買の合図</h2></div><div id="smb"><div class="dim">読み込み中…</div></div><div class="n" style="margin-top:8px">グランビル、RSI、MACD、ピボット、ロウソク足、予測市場の6つで判断。直近15分の確定足で3つそろい、逆向きがなければ合図を出す</div></section>
+  <section class="card smc tb-alert" id="smc" aria-live="polite"><div class="hd"><h2>売買の合図</h2></div><div id="smb"><div class="dim">読み込み中…</div></div><div class="n" style="margin-top:10px">「流れ」はBTCの1時間足、「ふつう」「多め」は5分足の技法で判断する。通知は選んでいるものに合わせて届く。注文は自分で出す。</div></section>
   <section class="card rvc tb-alert" id="rvc" aria-live="polite"><div class="hd"><h2>反転アラート</h2><span class="r"><button type="button" class="wled" data-act="bt">検証</button><button type="button" class="wled" data-act="settings">⚙ 設定</button></span></div><div id="rvb"><div class="dim">読み込み中…</div></div></section>
   <div class="card csig out hide tb-alert" id="csig" aria-live="polite"></div>
 
@@ -1518,7 +1518,7 @@ const ro=new ResizeObserver(()=>{drawEq(S.put||S.start||S.dep||(S.eqHist[0]?S.eq
 window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entryCall,mxState,equity};
 }
 </script>
-<link rel="stylesheet" href="theme.css?v=16">
+<link rel="stylesheet" href="theme.css?v=17">
 <nav class="tabbar hide" id="tabbar" aria-label="ページ切り替え">
   <button type="button" data-tab="home" aria-label="ホーム"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-5h6v5"/></svg><span>ホーム</span></button>
   <button type="button" data-tab="alert" aria-label="アラート"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>アラート</span><i class="tdot"></i></button>
@@ -1550,7 +1550,7 @@ window.LQ={S,$,info,store,positions,livePnl,px,esc,cname,drawChart,dirty,WL,entr
 <script>window.SIMPLE_MODE=1</script><script src="rv/reversal.js"></script>
 <script src="rv/lab.js"></script>
 <script src="rv/discover.js"></script><script src="rv/outlook.js"></script><script src="rv/engine.js"></script>
-<script src="rv/ui.js"></script><script src="rv/simple.js"></script><script src="rv/simple-ui.js"></script><script src="rv/side-chart.js"></script><script src="rv/fight.js"></script>
+<script src="rv/ui.js"></script><script src="rv/simple.js"></script><script src="rv/flow.js"></script><script src="rv/simple-ui.js"></script><script src="rv/side-chart.js"></script><script src="rv/fight.js"></script>
 <script src="push.js"></script>
 </body>
 </html>

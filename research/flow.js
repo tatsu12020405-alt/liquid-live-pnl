@@ -16,14 +16,15 @@ const show=s=>`${s.n}回（月${s.perMonth.toFixed(1)}回） 勝率${Math.round(
   L.push(`${R.length}通り。前半2019-07〜2023-12で「年の増え方÷最大下落」が良い順。後半2024-01〜${new Date(t1).toISOString().slice(0,10)}は選ぶのに使ってない`);
   for(const r of R)L.push(JSON.stringify(r.p),'  前半 '+show(r.tr),'  後半 '+show(r.te));
   const pos=R.filter(r=>r.te.cagr>0).length;L.push(`後半でプラスだった設定: ${pos}/${R.length}　後半の年平均の中央値 ${pc(R.map(r=>r.te.cagr).sort((a,b)=>a-b)[R.length>>1])}`);
-  const B=R[0];L.push('','■ 選んだ設定 '+JSON.stringify(B.p));
+  const B=R.find(r=>r.p.tr===FLOW.P.tr&&r.p.side===FLOW.P.side);L.push('','■ 選んだ設定 '+JSON.stringify(B.p));
   for(const[nm,a,b]of[['前半',t0,SPLIT],['後半',SPLIT,t1]])for(const d of[1,-1])L.push(`  ${nm} ${d>0?'LONG':'SHORT'} `+show(st(B.T.filter(x=>x.d===d),a,b)));
   /* leverage: exposure = lev x equity at each entry; a stop further away than 1/lev is a liquidation */
   L.push('','■ 10万円で始めたら（後半、月ごとに新しく10万円で始めた場合も）');
   const X=B.T.filter(x=>x.t>=SPLIT);const dist=X.map(x=>Math.abs(x.en-x.sl0)/x.en).sort((a,b)=>a-b);L.push(`SLまでの距離 中央値${pc(dist[dist.length>>1])} 最大${pc(dist[dist.length-1])}`);
-  for(const lev of[1,2,3,5,10,20,40]){let eq=1e5,pk=eq,dd=0,dead=null;const mo={};for(const x of X){const m=new Date(x.t).toISOString().slice(0,7);const liq=Math.abs(x.en-x.sl0)/x.en>=.9/lev,r=liq&&net(x)<=0?-1:lev*net(x);mo[m]=(mo[m]==null?1:mo[m])*Math.max(0,1+r);if(!dead){eq*=Math.max(0,1+r);pk=Math.max(pk,eq);dd=Math.max(dd,1-eq/pk);if(eq<5000)dead=m}}
+  for(const lev of[1,2,3,5,8]){let eq=1e5,pk=eq,dd=0,dead=null;const mo={};for(const x of X){const m=new Date(x.t).toISOString().slice(0,7);const liq=Math.abs(x.en-x.sl0)/x.en>=.9/lev,r=liq&&net(x)<=0?-1:lev*net(x);mo[m]=(mo[m]==null?1:mo[m])*Math.max(0,1+r);if(!dead){eq*=Math.max(0,1+r);pk=Math.max(pk,eq);dd=Math.max(dd,1-eq/pk);if(eq<5000)dead=m}}
     const v=Object.values(mo);L.push(`レバ${lev}倍: 最後 ${Math.round(eq).toLocaleString()}円 最大下落${pc(-dd)}${dead?` （${dead}にほぼ0）`:''} ｜ 10万円→40万円以上の月 ${v.filter(q=>q>=4).length}/${v.length} 、半分以下になった月 ${v.filter(q=>q<=.5).length}/${v.length}`)}
+  const la=FLOW.replay(K,FLOW.P);L.push('今の状態 '+JSON.stringify({...la,trades:la.trades.slice(-4),pos:la.pos&&{...la.pos,path:la.pos.path.length}}));
   /* plain EMA200/800 always-in, now with funding, whole-period drawdown */
   const c=K.c,e=(n)=>{const k=2/(n+1);let v=c[0];return c.map((x,i)=>v=i?x*k+v*(1-k):x)},f=e(200),s=e(800);
   for(const lo of[false,true])for(const[nm,a,b]of[['前半',t0,SPLIT],['後半',SPLIT,t1]]){let eq=1,pk=1,dd=0,cur=0;for(let i=1;i<c.length-1;i++){if(K.t[i]<a||K.t[i]>=b)continue;const p=f[i]>s[i]?1:lo?0:-1;if(p!==cur){eq*=1-FEE/2*Math.abs(p-cur);cur=p}eq*=1+cur*(c[i+1]/c[i]-1)-(cur>0?FUND:0);pk=Math.max(pk,eq);dd=Math.max(dd,1-eq/pk)}L.push(`参考 EMA200/800${lo?' LONGだけ':''} ${nm}: 年${pc(Math.pow(eq,365.25*864e5/(b-a))-1)} 最大下落${pc(-dd)}`)}
-  fs.writeFileSync('research/flow2.txt',L.join('\n'));console.log(L.join('\n'))})();
+  fs.writeFileSync('research/flow3.txt',L.join('\n'));console.log(L.join('\n'))})();

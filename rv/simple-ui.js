@@ -24,10 +24,33 @@ async function rec(c0){const c=c0+'|'+MODE(),R=REC[c];if(R&&(R.busy||Date.now()-
     try{store.set('lq_simple_rec',JSON.stringify(Object.fromEntries(Object.entries(REC).filter(([k,v])=>v.n!=null&&k.endsWith('|'+MODE())).map(([k,v])=>[k.split('|')[0],{n:v.n,sum:v.sum,win:v.win}]))))}catch(e){}}}
 const recLine=c=>{const R=REC[c+'|'+MODE()];if(!R||R.n==null)return '<div class="smrec">この合図の成績を計算中…</div>';
   return `<div class="smrec ${R.sum<0?'neg':''}">このコインでの直近${Math.round(R.days)}日の成績（手数料込み）：${R.n}回 ・ 勝率${Math.round(R.win*100)}% ・ 合計 <b>${R.sum>=0?'+':''}${(R.sum*100).toFixed(1)}%</b>${R.sum<0?'<br>マイナスなので、このコインでは合図が出ても入らない方がよかった':''}</div>`};
-if(!store.get('lq_mode_v2')){store.set('lq_simple_mode','normal');store.set('lq_mode_v2','1')}
-const MODE=()=>store.get('lq_simple_mode')==='more'?'more':'normal';SIMPLE.more=MODE()==='more';
+if(!store.get('lq_mode_v3')){store.set('lq_simple_mode','flow');store.set('lq_mode_v3','1')}
+const MODE=()=>{const m=store.get('lq_simple_mode');return m==='more'||m==='flow'?m:'normal'};
+/* 流れ: BTC 1h (rv/flow.js, same file as the notification server) */
+const FL={at:0,t:0,r:null,K:null};
+async function flow(){const now=Date.now(),hour=Math.floor(now/36e5)*36e5-36e5;if(FL.t>=hour||now-FL.at<2e4)return;FL.at=now;
+  const r=await info({type:'candleSnapshot',req:{coin:'BTC',interval:'1h',startTime:now-5000*36e5,endTime:now}}),K={t:[],o:[],h:[],l:[],c:[]};
+  for(const x of r||[]){if(+x.t+36e5>now)continue;K.t.push(+x.t);K.o.push(+x.o);K.h.push(+x.h);K.l.push(+x.l);K.c.push(+x.c)}
+  if(K.c.length<1500)return;FL.K=K;FL.r=FLOW.replay(K,FLOW.P);FL.t=FL.r.t}
+const p1=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%',LS=d=>d>0?'LONG':'SHORT',when=t=>{const d=new Date(t+36e5);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:00`};
+/* price since a little before the entry, with the SL line stepping behind it */
+function flowChart(p,live){const K=FL.K,n=K.c.length,back=Math.min(n-1,Math.max(72,Math.min(1000,n-K.t.indexOf(p.t)+24))),st=n-back,c=K.c.slice(st).concat(live),W=340,H=120,x=i=>i/(c.length-1)*(W-4)+2;
+  const S=p.path.map(q=>[K.t.indexOf(q[0])-st,q[1]]).filter(q=>q[0]>=0),v=c.concat(S.map(q=>q[1]),p.en),lo=Math.min(...v),hi=Math.max(...v),y=a=>8+(hi-a)/(hi-lo||1)*(H-16);
+  let d='';S.forEach((q,i)=>{d+=i?`H${x(q[0]).toFixed(1)}V${y(q[1]).toFixed(1)}`:`M${x(q[0]).toFixed(1)} ${y(q[1]).toFixed(1)}`});d+=`H${W}`;
+  return `<svg class="flc" viewBox="0 0 ${W} ${H}" role="img" aria-label="BTCの値動きとSLライン"><path d="M2 ${y(p.en).toFixed(1)}H${W}" class="en"/><path d="${c.map((a,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(a).toFixed(1)).join('')}" class="pr"/><path d="${d}" class="sl"/></svg><div class="flk"><span class="pr">値段</span><span class="sl">SLライン</span><span class="en">入った値</span></div>`}
+function flowCard(){const r=FL.r,live=NOW.BTC&&NOW.BTC.live;if(!r||!live)return '<div class="dim">読み込み中…</div>';const p=r.pos,x=r.trades[r.trades.length-1];let h=`<div class="smk"><span>BTC　${px(live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div>`;
+  const out=p&&(p.d>0?live<=p.sl:live>=p.sl);
+  if(!p||out){h+=`<div class="smbig">待機<small>${out?`SL ${px(p.sl)} に届いた。${LS(p.d)}を持っていたら成行で決済`:`次の合図を待ってる。今の流れは${LS(r.dir)}向き`}</small></div>`}
+  else{const age=(Date.now()-p.t)/36e5-1,gain=p.d*(live-p.en)/p.en,dist=p.d*(live-p.sl)/live;
+    h+=`<div class="smbig ${p.d>0?'b':'s'}">${LS(p.d)}<small>${age<4?'今出た合図。成行で入る':`${when(p.t)}に出た合図が続いてる`}　${p1(gain)}（手数料前）</small></div>
+    <div class="flsl"><span>今のSLライン</span><b>${px(p.sl)}</b><i>${p.prev?`${when(p.slAt)}に ${px(p.prev)} から更新`:'まだ動いてない'}　今の値段から${(dist*100).toFixed(1)}%</i></div>
+    <div class="smtp"><span>入った ${px(p.en)}</span><span>${p.d*(p.sl-p.en)>0?'SLで切れても '+p1(p.d*(p.sl-p.en)/p.en):'SLで切れたら '+p1(p.d*(p.sl-p.en)/p.en)}</span><span>利確は置かない</span></div>${flowChart(p,live)}
+    <div class="smlev">今から10万円で入ってSLに届いたら：レバ1倍で約−${(10*(dist+.0021)).toFixed(1)}万円、3倍で約−${Math.min(10,30*(dist+.0021)).toFixed(1)}万円。${1/dist-1>=1?`レバ${Math.max(1,Math.floor(1/(dist+.02)))}倍を超えると、SLより先に清算される`:''}</div>`}
+  if(x)h+=`<div class="smlast">前回：${when(x.t)} ${LS(x.d)} → ${when(x.at)} 決済（${p1(x.ret)}・${esc(x.how)}）</div>`;
+  return h+'<div class="smhow">SLは1時間ごとに見直して、有利な向きにだけ動く。SLに届くか、大きな流れが逆になったら成行で決済</div>'}
+SIMPLE.more=MODE()==='more';
 const NOW={},LC={};let busy=false;
-async function tick(){if(busy)return;busy=true;try{const pos=positions(),view=S.view;const coins=[...new Set([view,...pos.map(p=>p.coin),...WL()].filter(Boolean))].slice(0,8);
+async function tick(){if(busy)return;busy=true;try{const pos=positions(),view=S.view;if(MODE()==='flow')await flow().catch(()=>{});const coins=[...new Set([MODE()==='flow'?'BTC':view,...pos.map(p=>p.coin),...WL()].filter(Boolean))].slice(0,8);
   await Promise.all(coins.map(async c=>{rec(c);try{const K=await k5(c),P=await pm(c,K),r=SIMPLE.read(K,P);if(!r)return;NOW[c]=Object.assign(r,{pm:P,live:K.c[K.c.length-1]});
     /* the latest call is rebuilt from the candles every time (last 4 hours), so every device shows the same thing */
     const key=K.t[K.t.length-1]+'|'+MODE();if(!LC[c]||LC[c].key!==key)LC[c]={key,v:lastCall(K)};NOW[c].last=LC[c].v;}catch(e){}}))}
@@ -37,15 +60,20 @@ const ago=t=>{const m=Math.round((Date.now()-t-3e5)/6e4);return m<=0?'今':m+'�
 function chip(s){return `<div class="sg ${s.dir>0?'b':s.dir<0?'s':''}"><b>${s.dir>0?'買い':s.dir<0?'売り':'—'}</b><span>${esc(s.name)}</span>${s.why?`<i>${esc(s.why)}</i>`:''}</div>`}
 function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC',r=NOW[c],L=LAST()[c];let h='';
   /* positions first: should I get out? */
-  for(const p of positions()){const n=NOW[p.coin];if(!n)continue;const side=+p.szi>0?1:-1,en=+p.entryPx,liq=+p.liquidationPx,liqD=liq?Math.abs(n.live-liq)/n.live:null;
+  const fm=MODE()==='flow';for(const p of positions()){const n=NOW[p.coin];if(!n)continue;const side=+p.szi>0?1:-1,en=+p.entryPx,liq=+p.liquidationPx,liqD=liq?Math.abs(n.live-liq)/n.live:null;
     /* remember the best price seen since this position opened (per device; the notification server keeps its own) */
     const key='lq_best_'+p.coin+'_'+side+'_'+en;let best=+(store.get(key)||en);best=side>0?Math.max(best,n.live):Math.min(best,n.live);store.set(key,String(best));
     const m=SIMPLE.manage(C[p.coin]&&C[p.coin].K,{side,entry:en,best},n);if(!m)continue;
-    let act=m.act,why=m.why;if(liqD!=null&&liqD<.015){act='close';why=`清算まであと${(liqD*100).toFixed(2)}%`}
+    let act=m.act,why=m.why;
+    /* in 流れ mode a BTC position is judged by the flow's own SL, not the 5-minute rule */
+    if(fm&&p.coin==='BTC'&&FL.r){const q=FL.r.pos;if(q&&q.d===side){const o=side>0?n.live<=q.sl:n.live>=q.sl;act=o?'close':'hold';why=o?'SLラインに届いた':'大きな流れが続いてる';m.stop=q.sl}
+      else{act='close';why=q?`今の合図は${LS(q.d)}。逆向きに持ってる`:'この向きの合図はもう終わってる'}}if(liqD!=null&&liqD<.015){act='close';why=`清算まであと${(liqD*100).toFixed(2)}%`}
     const pnl=+p.unrealizedPnl;
     h+=`<div class="smpos ${act==='close'?'out':act==='hold'?'hold':''}"><div class="smpa">${act==='close'?'成行で決済':act==='hold'?'そのまま（伸ばす）':'様子見'}</div>
       <div><b>${esc(cname(p.coin))} ${side>0?'LONG':'SHORT'}</b>　建値 ${px(en)}　損益 <b class="${pnl>=0?'up':'dn'}">${pnl>=0?'+':'-'}$${Math.abs(pnl).toFixed(2)}</b></div>
       <div class="smpw">${esc(why)}${act!=='close'?`　決済ライン ${px(m.stop)}`:''}</div></div>`}
+  const modes=`<div class="smmode">${[['flow','流れ','月1〜2回'],['normal','ふつう','1日5回ほど'],['more','多め','1日18回ほど']].map(q=>`<button type="button" data-smode="${q[0]}" class="${MODE()===q[0]?'on':''}">${q[1]}<small>${q[2]}</small></button>`).join('')}</div>`;
+  if(fm){el.innerHTML=h+modes+flowCard();return}
   if(!r){el.innerHTML=h+'<div class="dim">読み込み中…</div>';return}
   /* big call */
   /* the latest call on this coin, followed with the same trailing rule the record uses */
@@ -55,7 +83,7 @@ function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC'
   else if(fresh){big=(L.call>0?'LONG':'SHORT')+`<small>${ago(L.t)}に出た合図が続いてる。今 ${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%（手数料前）</small>`;cls=L.call>0?'b':'s'}
   else if(tr&&tr.done&&Date.now()-tr.at<30*6e4){big=`待機<small>前回の${L.call>0?'LONG':'SHORT'}は${tr.how}で終わり（${tr.ret>=0?'+':''}${(tr.ret*100).toFixed(2)}%・手数料前）</small>`;cls=''}
   else{big=`待機<small>買い${r.buy}つ、売り${r.sell}つ。3つそろうと合図</small>`;cls=''}
-  h+=`<div class="smmode"><button type="button" data-smode="normal" class="${MODE()==='normal'?'on':''}">ふつう<small>1日5回ほど</small></button><button type="button" data-smode="more" class="${MODE()==='more'?'on':''}">多め<small>1日18回ほど</small></button></div><div class="smk"><span>${esc(cname(c))}　${px(r.live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div><div class="smbig ${cls}">${big}</div>`;
+  h+=modes+`<div class="smk"><span>${esc(cname(c))}　${px(r.live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div><div class="smbig ${cls}">${big}</div>`;
   h+=`<div class="smlast">${L&&L.call?`前回の合図：${hm(L.t)} ${L.call>0?'LONG':'SHORT'}（${ago(L.t)}・${px(L.close)}）`:'前回の合図：まだなし'}</div>`;
   if(r.call||fresh){const en=r.call?r.close:L.close,sl=r.call?r.sl:tr.sl,dist=Math.abs(en-sl)/en,lev=Math.max(1,Math.floor(.5/dist));h+=`<div class="smlev">この損切りなら<b>レバ${lev}倍まで</b>（それより上げると損切りの前に清算に近づく）。損切りで失うのは証拠金の約${Math.round(dist*lev*100)}%</div>`}
   if(r.call)h+=`<div class="smtp"><span>入る ${px(r.close)}</span><span class="s">損切り ${px(r.sl)}</span><span>利確は置かない</span></div><div class="smhow">${px(r.tp)} まで進んだら損切りを入った値に上げる。そのあとは損切りを値動きについていかせる（最長4時間）</div>`;
@@ -71,5 +99,5 @@ document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest
   try{window.pushResync&&pushResync()}catch(x){}render();tick()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.smoc');if(!b)return;S.view=b.dataset.coin;try{window.LQ.dirty()}catch(x){}render();tick()});
 setTimeout(tick,500);setInterval(tick,5000);setInterval(render,1000);
-window.SIMPLEUI={tick,render,NOW};
+window.SIMPLEUI={tick,render,NOW,flowPos:()=>FL.r&&FL.r.pos};
 })();
