@@ -11,10 +11,10 @@ function st(T,a,b){const X=T.filter(x=>x.t>=a&&x.t<b),yrs=(b-a)/(365.25*864e5);l
 const pc=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%';
 const show=s=>`${s.n}回（月${s.perMonth.toFixed(1)}回） 勝率${Math.round(s.win*100)}% 年${pc(s.cagr)} 最大下落${pc(-s.dd)} 最長連敗${s.streak} | ${Object.entries(s.y).map(([k,v])=>k+':'+pc(v-1)).join(' ')}`;
 (async()=>{const K=await get(),t0=Date.parse('2019-07-01'),t1=K.t[K.t.length-1],L=[],R=[];
-  for(const[F,S]of[[24,96],[50,200],[100,400],[200,800]])for(const N of[12,24,48,96,168])for(const k of[2,3,4,6,8])for(const side of[0,1]){const p={F,S,N,k,side},T=FLOW.replay(K,p,1000).trades;R.push({p,T,tr:st(T,t0,SPLIT),te:st(T,SPLIT,t1)})}
+  for(const tr of[.05,.08,.1,.12,.15,.2,.25,.9])for(const side of[0,1]){const p={F:200,S:800,tr,side},T=FLOW.replay(K,p,1000).trades;R.push({p,T,tr:st(T,t0,SPLIT),te:st(T,SPLIT,t1)})}
   R.sort((a,b)=>b.tr.cagr/Math.max(.1,b.tr.dd)-a.tr.cagr/Math.max(.1,a.tr.dd));
   L.push(`${R.length}通り。前半2019-07〜2023-12で「年の増え方÷最大下落」が良い順。後半2024-01〜${new Date(t1).toISOString().slice(0,10)}は選ぶのに使ってない`);
-  for(const r of R.slice(0,12))L.push(JSON.stringify(r.p),'  前半 '+show(r.tr),'  後半 '+show(r.te));
+  for(const r of R)L.push(JSON.stringify(r.p),'  前半 '+show(r.tr),'  後半 '+show(r.te));
   const pos=R.filter(r=>r.te.cagr>0).length;L.push(`後半でプラスだった設定: ${pos}/${R.length}　後半の年平均の中央値 ${pc(R.map(r=>r.te.cagr).sort((a,b)=>a-b)[R.length>>1])}`);
   const B=R[0];L.push('','■ 選んだ設定 '+JSON.stringify(B.p));
   for(const[nm,a,b]of[['前半',t0,SPLIT],['後半',SPLIT,t1]])for(const d of[1,-1])L.push(`  ${nm} ${d>0?'LONG':'SHORT'} `+show(st(B.T.filter(x=>x.d===d),a,b)));
@@ -26,4 +26,4 @@ const show=s=>`${s.n}回（月${s.perMonth.toFixed(1)}回） 勝率${Math.round(
   /* plain EMA200/800 always-in, now with funding, whole-period drawdown */
   const c=K.c,e=(n)=>{const k=2/(n+1);let v=c[0];return c.map((x,i)=>v=i?x*k+v*(1-k):x)},f=e(200),s=e(800);
   for(const lo of[false,true])for(const[nm,a,b]of[['前半',t0,SPLIT],['後半',SPLIT,t1]]){let eq=1,pk=1,dd=0,cur=0;for(let i=1;i<c.length-1;i++){if(K.t[i]<a||K.t[i]>=b)continue;const p=f[i]>s[i]?1:lo?0:-1;if(p!==cur){eq*=1-FEE/2*Math.abs(p-cur);cur=p}eq*=1+cur*(c[i+1]/c[i]-1)-(cur>0?FUND:0);pk=Math.max(pk,eq);dd=Math.max(dd,1-eq/pk)}L.push(`参考 EMA200/800${lo?' LONGだけ':''} ${nm}: 年${pc(Math.pow(eq,365.25*864e5/(b-a))-1)} 最大下落${pc(-dd)}`)}
-  fs.writeFileSync('research/flow.txt',L.join('\n'));console.log(L.join('\n'))})();
+  fs.writeFileSync('research/flow2.txt',L.join('\n'));console.log(L.join('\n'))})();

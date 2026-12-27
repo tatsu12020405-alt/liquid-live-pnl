@@ -17,5 +17,5 @@ jobs:
       - run: node research/flow.js
       - run: |
           git config user.name "research-bot"; git config user.email "research-bot@users.noreply.github.com"
-          git add research/flow.txt; git commit -m "learn from the record [skip ci]" || exit 0
+          git add research/flow2.txt; git commit -m "learn from the record [skip ci]" || exit 0
           for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
