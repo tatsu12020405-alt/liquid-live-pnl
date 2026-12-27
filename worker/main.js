@@ -126,9 +126,9 @@ export default{
       const code=await push(env,S.sub,{title:'✅ 通知テスト',body:'スマホを閉じていても、この形で届きます。',tag:'test',url:SITE+'/liquid-live-pnl/'});return J({ok:code<300,code})}
     if(u.pathname==='/run'){await tick(env);return J({ok:true})}
     /* health check: no endpoints or addresses, only what's needed to see why a notification didn't arrive */
-    if(u.pathname==='/status'){const ids=(await env.KV.get('subs','json'))||[],o=[];for(const id of ids){const S=await env.KV.get('sub:'+id,'json'),st=await env.KV.get('st:'+id,'json')||{};
+    if(u.pathname==='/status'){let flowErr=null;try{await flowNow(env)}catch(e){flowErr=String(e&&e.message||e).slice(0,120)}const ids=(await env.KV.get('subs','json'))||[],o=[];for(const id of ids){const S=await env.KV.get('sub:'+id,'json'),st=await env.KV.get('st:'+id,'json')||{};
       o.push({id:id.slice(0,4),host:S&&S.sub?new URL(S.sub.endpoint).host:null,mode:S&&S.simpleMode,coins:S&&S.coins,wantEntry:S&&S.wantEntry,lastOk:st.lastOk,lastErr:st.lastErr,lastErrAt:st.lastErrAt,log:st.log,sent:Object.keys(st.sent||{}).filter(k=>/^(call|flow)/.test(k))})}
-      return J({now:Date.now(),flow:await env.KV.get('flow','json'),subs:o})}
+      return J({now:Date.now(),flowErr,flow:await env.KV.get('flow','json'),subs:o})}
     return J({ok:true,service:'liquid-alert'})},
   async scheduled(ev,env,ctx){ctx.waitUntil(tick(env))}
 };

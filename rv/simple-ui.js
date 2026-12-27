@@ -40,7 +40,7 @@ function flowChart(p,live){const K=FL.K,n=K.c.length,back=Math.min(n-1,Math.max(
   return `<svg class="flc" viewBox="0 0 ${W} ${H}" role="img" aria-label="BTCの値動きとSLライン"><path d="M2 ${y(p.en).toFixed(1)}H${W}" class="en"/><path d="${c.map((a,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(a).toFixed(1)).join('')}" class="pr"/><path d="${d}" class="sl"/></svg><div class="flk"><span class="pr">値段</span><span class="sl">SLライン</span><span class="en">入った値</span></div>`}
 function flowCard(){const r=FL.r,live=NOW.BTC&&NOW.BTC.live;if(!r||!live)return '<div class="dim">読み込み中…</div>';const p=r.pos,x=r.trades[r.trades.length-1];let h=`<div class="smk"><span>BTC　${px(live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div>`;
   const out=p&&(p.d>0?live<=p.sl:live>=p.sl);
-  if(!p||out){h+=`<div class="smbig">待機<small>${out?`SL ${px(p.sl)} に届いた。${LS(p.d)}を持っていたら成行で決済`:`次の合図を待ってる。今の流れは${LS(r.dir)}向き`}</small></div>`}
+  if(!p||out){h+=`<div class="smbig">待機<small>${out?`SL ${px(p.sl)} に届いた。${LS(p.d)}を持っていたら成行で決済`:`今の流れは${LS(r.dir)}向き。${r.again?`1時間足の終値が ${px(r.again.px)} を${r.again.d>0?'上':'下'}に抜けたら${LS(r.again.d)}、`:''}流れが逆になったら${LS(-r.dir)}の合図`}</small></div>`}
   else{const age=(Date.now()-p.t)/36e5-1,gain=p.d*(live-p.en)/p.en,dist=p.d*(live-p.sl)/live;
     h+=`<div class="smbig ${p.d>0?'b':'s'}">${LS(p.d)}<small>${age<4?'今出た合図。成行で入る':`${when(p.t)}に出た合図が続いてる`}　${p1(gain)}（手数料前）</small></div>
     <div class="flsl"><span>今のSLライン</span><b>${px(p.sl)}</b><i>${p.prev?`${when(p.slAt)}に ${px(p.prev)} から更新`:'まだ動いてない'}　今の値段から${(dist*100).toFixed(1)}%</i></div>
@@ -67,11 +67,11 @@ function render(){const el=$('smb');if(!el)return;const c=S.view||WL()[0]||'BTC'
     let act=m.act,why=m.why;
     /* in 流れ mode a BTC position is judged by the flow's own SL, not the 5-minute rule */
     if(fm&&p.coin==='BTC'&&FL.r){const q=FL.r.pos;if(q&&q.d===side){const o=side>0?n.live<=q.sl:n.live>=q.sl;act=o?'close':'hold';why=o?'SLラインに届いた':'大きな流れが続いてる';m.stop=q.sl}
-      else{act='close';why=q?`今の合図は${LS(q.d)}。逆向きに持ってる`:'この向きの合図はもう終わってる'}}if(liqD!=null&&liqD<.015){act='close';why=`清算まであと${(liqD*100).toFixed(2)}%`}
+      else{act='watch';why=`流れの合図とは別の建玉。大きな流れは${LS(FL.r.dir)}向き`;m.stop=null}}if(liqD!=null&&liqD<.015){act='close';why=`清算まであと${(liqD*100).toFixed(2)}%`}
     const pnl=+p.unrealizedPnl;
     h+=`<div class="smpos ${act==='close'?'out':act==='hold'?'hold':''}"><div class="smpa">${act==='close'?'成行で決済':act==='hold'?'そのまま（伸ばす）':'様子見'}</div>
       <div><b>${esc(cname(p.coin))} ${side>0?'LONG':'SHORT'}</b>　建値 ${px(en)}　損益 <b class="${pnl>=0?'up':'dn'}">${pnl>=0?'+':'-'}$${Math.abs(pnl).toFixed(2)}</b></div>
-      <div class="smpw">${esc(why)}${act!=='close'?`　決済ライン ${px(m.stop)}`:''}</div></div>`}
+      <div class="smpw">${esc(why)}${act!=='close'&&m.stop!=null?`　決済ライン ${px(m.stop)}`:''}</div></div>`}
   const modes=`<div class="smmode">${[['flow','流れ','月1〜2回'],['normal','ふつう','1日5回ほど'],['more','多め','1日18回ほど']].map(q=>`<button type="button" data-smode="${q[0]}" class="${MODE()===q[0]?'on':''}">${q[1]}<small>${q[2]}</small></button>`).join('')}</div>`;
   if(fm){el.innerHTML=h+modes+flowCard();return}
   if(!r){el.innerHTML=h+'<div class="dim">読み込み中…</div>';return}
