@@ -38,16 +38,19 @@ function flowChart(p,live){const K=FL.K,n=K.c.length,back=Math.min(n-1,Math.max(
   const S=p.path.map(q=>[K.t.indexOf(q[0])-st,q[1]]).filter(q=>q[0]>=0),v=c.concat(S.map(q=>q[1]),p.en),lo=Math.min(...v),hi=Math.max(...v),y=a=>8+(hi-a)/(hi-lo||1)*(H-16);
   let d='';S.forEach((q,i)=>{d+=i?`H${x(q[0]).toFixed(1)}V${y(q[1]).toFixed(1)}`:`M${x(q[0]).toFixed(1)} ${y(q[1]).toFixed(1)}`});d+=`H${W}`;
   return `<svg class="flc" viewBox="0 0 ${W} ${H}" role="img" aria-label="BTCの値動きとSLライン"><path d="M2 ${y(p.en).toFixed(1)}H${W}" class="en"/><path d="${c.map((a,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(a).toFixed(1)).join('')}" class="pr"/><path d="${d}" class="sl"/></svg><div class="flk"><span class="pr">値段</span><span class="sl">SLライン</span><span class="en">入った値</span></div>`}
+/* bet size from the current balance: grows and shrinks with it (compounding) */
+function flowSize(k,sl){let e=0;try{e=+window.LQ.equity()||0}catch(x){}const live=NOW.BTC.live,yen=S.fx?v=>`約${Math.round(v*S.fx).toLocaleString()}円`:v=>'$'+v.toFixed(2);const ex=!(e>=1);if(ex)e=S.fx?5e4/S.fx:320;const n=e*k,loss=n*(sl+.0021);
+  return `<div class="flsl"><span>${ex?'元手5万円なら、賭ける大きさ':'今の残高で賭ける大きさ'}</span><b>$${n.toFixed(0)}</b><i>元手の${k.toFixed(2)}倍（${(n/live).toFixed(5)} BTC）　SLで切れたら ${yen(loss)}の損（元手の${(loss/e*100).toFixed(1)}%）</i></div>`}
 function flowCard(){const r=FL.r,live=NOW.BTC&&NOW.BTC.live;if(!r||!live)return '<div class="dim">読み込み中…</div>';const p=r.pos,x=r.trades[r.trades.length-1];let h=`<div class="smk"><span>BTC　${px(live)}</span><span class="oll">${new Date().toLocaleTimeString('ja-JP')} 更新</span></div>`;
   const out=p&&(p.d>0?live<=p.sl:live>=p.sl);
   if(!p||out){h+=`<div class="smbig">待機<small>${out?`SL ${px(p.sl)} に届いた。${LS(p.d)}を持っていたら成行で決済`:`今の流れは${LS(r.dir)}向き。${r.again?`1時間足の終値が ${px(r.again.px)} を${r.again.d>0?'上':'下'}に抜けたら${LS(r.again.d)}、`:''}流れが逆になったら${LS(-r.dir)}の合図`}</small></div>`}
   else{const age=(Date.now()-p.t)/36e5-1,gain=p.d*(live-p.en)/p.en,dist=p.d*(live-p.sl)/live;
     h+=`<div class="smbig ${p.d>0?'b':'s'}">${LS(p.d)}<small>${age<4?'今出た合図。成行で入る':`${when(p.t)}に出た合図が続いてる`}　${p1(gain)}（手数料前）</small></div>
     <div class="flsl"><span>今のSLライン</span><b>${px(p.sl)}</b><i>${p.prev?`${when(p.slAt)}に ${px(p.prev)} から更新`:'まだ動いてない'}　今の値段から${(dist*100).toFixed(1)}%</i></div>
-    <div class="smtp"><span>入った ${px(p.en)}</span><span>${p.d*(p.sl-p.en)>0?'SLで切れても '+p1(p.d*(p.sl-p.en)/p.en):'SLで切れたら '+p1(p.d*(p.sl-p.en)/p.en)}</span><span>利確は置かない</span></div>${flowChart(p,live)}
-    <div class="smlev">今から10万円で入ってSLに届いたら：レバ1倍で約−${(10*(dist+.0021)).toFixed(1)}万円、3倍で約−${Math.min(10,30*(dist+.0021)).toFixed(1)}万円。${1/dist-1>=1?`レバ${Math.max(1,Math.floor(1/(dist+.02)))}倍を超えると、SLより先に清算される`:''}</div>`}
+    <div class="smtp"><span>入った ${px(p.en)}</span><span>${p.d*(p.sl-p.en)>0?'SLで切れても '+p1(p.d*(p.sl-p.en)/p.en):'SLで切れたら '+p1(p.d*(p.sl-p.en)/p.en)}</span><span>利確は置かない</span></div>${flowChart(p,live)}`}
+  h+=flowSize(p&&!out?p.size:r.size,p&&!out?Math.max(0,p.d*(live-p.sl)/live):FLOW.P.tr);
   if(x)h+=`<div class="smlast">前回：${when(x.t)} ${LS(x.d)} → ${when(x.at)} 決済（${p1(x.ret)}・${esc(x.how)}）</div>`;
-  return h+'<div class="smhow">SLは1時間ごとに見直して、有利な向きにだけ動く。SLに届くか、大きな流れが逆になったら成行で決済</div>'}
+  return h+'<div class="smhow">SLは1時間ごとに見直して、有利な向きにだけ動く。SLに届くか、大きな流れが逆になったら成行で決済。賭ける大きさは残高と値動きの荒さで決まる</div>'}
 SIMPLE.more=MODE()==='more';
 const NOW={},LC={};let busy=false;
 async function tick(){if(busy)return;busy=true;try{const pos=positions(),view=S.view;if(MODE()==='flow')await flow().catch(()=>{});const coins=[...new Set([MODE()==='flow'?'BTC':view,...pos.map(p=>p.coin),...WL()].filter(Boolean))].slice(0,8);

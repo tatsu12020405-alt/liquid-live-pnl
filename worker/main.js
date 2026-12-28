@@ -58,7 +58,7 @@ async function flowNow(env){const hour=Math.floor(Date.now()/36e5)*36e5-36e5;let
 function flowMsgs(F){const out=[],p=F.pos,now=Date.now(),day=86400,sd=d=>d>0?'LONG':'SHORT',pc=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%';
   const x=F.last;if(x&&now-x.at<4*36e5)out.push({key:`flow:x:${x.t}`,ttl:day,title:`成行で決済：BTCの${sd(x.d)}`,body:`${x.how} ・ 入った ${fmt(x.en)} → ${fmt(x.out)}（${pc(x.ret)}・手数料前）`,tag:'flow-x'});
   if(p&&FLOW.hit(p,F.bar))out.push({key:`flow:x:${p.t}`,ttl:day,title:`成行で決済：BTCの${sd(p.d)}`,body:`SL ${fmt(p.sl)} に届いた ・ 入った ${fmt(p.en)} ・ 今 ${fmt(F.bar.c)}`,tag:'flow-x'});
-  else if(p){if(now-p.t<4*36e5)out.push({key:`flow:e:${p.t}`,ttl:day,title:`${sd(p.d)}：BTC`,body:`成行で入る ${fmt(p.en)} ・ SL ${fmt(p.sl)} ・ 利確は置かない。SLが動いたら知らせる`,tag:'flow-e'});
+  else if(p){if(now-p.t<4*36e5)out.push({key:`flow:e:${p.t}`,ttl:day,title:`${sd(p.d)}：BTC`,body:`成行で入る ${fmt(p.en)} ・ SL ${fmt(p.sl)} ・ ${p.size?`大きさは元手の${p.size.toFixed(2)}倍 ・ `:''}利確は置かない`,tag:'flow-e'});
     const n=FLOW.step(p);if(n>0&&now-p.slAt<4*36e5)out.push({key:`flow:sl:${p.t}:${n}`,ttl:60*day,title:`SLを ${fmt(p.sl)} へ：BTCの${sd(p.d)}`,body:`${p.d*(p.sl-p.en)>0?`ここで切れても ${pc(p.d*(p.sl-p.en)/p.en)}（手数料前）`:`入った ${fmt(p.en)}`} ・ 今 ${fmt(F.bar?F.bar.c:p.best)}`,tag:'flow-sl'})}
   return out}
 
