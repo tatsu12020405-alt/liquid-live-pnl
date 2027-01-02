@@ -69,15 +69,16 @@ function read(K0,pm,now){const K=closed(K0,now),N=K.c.length,i=N-1;if(N<60)retur
   else if(call&&SIMPLE.more&&call!==trend5){blocked=call;blockWhy=`5分足の流れ（20MAと50MA）と逆なので${call>0?'LONG':'SHORT'}は見送り`;call=0}
   const P=pivots(K,i),c=K.c[i];let sl=null,tp=null;
   if(call){let ext=call>0?1e18:-1e18;for(let k=i-2;k<=i;k++)ext=call>0?Math.min(ext,K.l[k]):Math.max(ext,K.h[k]);sl=ext-call*.1*A;
-    tp=c+call*Math.abs(c-sl)/* +1R: from here the stop moves to entry */}
+    tp=c+call*BE_R*Math.abs(c-sl)/* +3R: from here the stop moves to entry */}
   return {chop,rode:typeof rode!=='undefined'&&rode,trend,trend5,blockWhy,blocked,atr:A,t:K.t[i],close:c,signals:sg.map((x,k)=>({name:NAMES[k],dir:x[0],why:x[1]})),buy:buy.length,sell:sell.length,call,rebound,move,sl,tp,pivots:P}}
 /* track record: replay the same call on past bars. Enter at the signal close, exit at stop / target / 30 min, fee included. */
-/* follow a call after entry: stop starts at sl; after +1R it moves to entry(+fee) and then trails 1.5 ATR behind the best price; at most 4 hours */
-const HOLD=48;
+/* follow a call after entry: stop starts at sl; after +3R it moves to entry(+fee) and then trails 5 ATR behind the best price; at most 4 hours.
+   (was +1R / 1.5 ATR: closed winners too early. research/exit2.js: average win about doubled, win rate the same) */
+const HOLD=48,BE_R=3,TR_A=5;
 function trail(K,call){const i0=K.t.indexOf(call.t);if(i0<0)return null;const d=call.d,en=call.close,R=Math.abs(en-call.sl),A=call.atr;let sl=call.sl,be=false,best=en;
   for(let j=i0+1;j<K.c.length;j++){if(d>0?K.l[j]<=sl:K.h[j]>=sl)return {done:true,how:be?'利益を守る損切り':'損切り',exit:sl,ret:d*(sl-en)/en,at:K.t[j],sl,be};
     if(j-i0>=HOLD)return {done:true,how:'4時間たった',exit:K.c[j],ret:d*(K.c[j]-en)/en,at:K.t[j],sl,be};
-    best=d>0?Math.max(best,K.h[j]):Math.min(best,K.l[j]);if(d*(best-en)>=R){be=true;sl=d>0?Math.max(sl,en*1.0021,best-1.5*A):Math.min(sl,en*.9979,best+1.5*A)}}
+    best=d>0?Math.max(best,K.h[j]):Math.min(best,K.l[j]);if(d*(best-en)>=BE_R*R){be=true;sl=d>0?Math.max(sl,en*1.0021,best-TR_A*A):Math.min(sl,en*.9979,best+TR_A*A)}}
   return {done:false,sl,be,best,now:K.c[K.c.length-1],ret:d*(K.c[K.c.length-1]-en)/en,bars:K.c.length-1-i0}}
 /* mode: 'more' = 2 techniques that outnumber the other side, any direction of the 15m trend */
 function score(K,fee,mode,opt){const cf=SIMPLE.chopFilter,nr=SIMPLE.normalRule;if(opt&&'chop' in opt)SIMPLE.chopFilter=opt.chop;if(opt&&opt.rule)SIMPLE.normalRule=opt.rule;const a=SIMPLE.loose,b=SIMPLE.more;SIMPLE.loose=mode===true;SIMPLE.more=mode==='more';try{return score_(K,fee)}finally{SIMPLE.loose=a;SIMPLE.more=b;SIMPLE.chopFilter=cf;SIMPLE.normalRule=nr}}
@@ -87,15 +88,14 @@ function score_(K,fee){fee=fee==null?.0021:fee;const T=[],N=K.c.length;let skip=
   const n=T.length,w=T.filter(t=>t.ret>0).length,sum=T.reduce((a,t)=>a+t.ret,0);return {n,w,win:n?w/n:0,sum,avg:n?sum/n:0,from:K.t[0],to:K.t[N-1],days:(K.t[N-1]-K.t[0])/864e5,trades:T.slice(-30)}}
 /* managing the user's own open position: hold while it keeps going, close (market) when the picture changes.
    pos = {side:±1, entry, best (best price seen since opening)}, r = SIMPLE.read() of the same coin, K = 5m candles.
-   Same rule as the signal's exit: the stop starts 1.5 ATR away; once the trade is +1 ATR in profit it moves to entry,
-   then follows 1.5 ATR behind the best price. Also close when an opposite signal / rebound shows, or the 5m trend turns. */
+   Same rule as the signal's exit: the stop starts 1.5 ATR away; once the trade is +4.5 ATR in profit it moves to entry,
+   then follows 5 ATR behind the best price. Also close when an opposite signal shows. */
 function manage(K,pos,r){if(!r||!K||K.c.length<60)return null;const i=K.c.length-1,c=K.c[i],d=pos.side,en=pos.entry,A=r.atr||1e-9,best=pos.best!=null?pos.best:c;
-  const gain=d*(c-en)/A,peak=d*(best-en)/A;let stop=en-d*1.5*A;if(peak>=1)stop=d>0?Math.max(en*1.0021,best-1.5*A):Math.min(en*.9979,best+1.5*A);
-  const hitStop=d>0?c<=stop:c>=stop,opp=r.call===-d,reb=r.rebound===-d,flip=r.trend5===-d,inProfit=d*(c-en)/en>.0021;
+  const gain=d*(c-en)/A,peak=d*(best-en)/A;let stop=en-d*1.5*A;if(peak>=1.5*BE_R)stop=d>0?Math.max(en*1.0021,best-TR_A*A):Math.min(en*.9979,best+TR_A*A);
+  const hitStop=d>0?c<=stop:c>=stop,opp=r.call===-d,inProfit=d*(c-en)/en>.0021;
   let act='hold',why='';
-  if(hitStop){act='close';why=peak>=1?'利益を守るラインに戻った（ここで決済すれば利益は残る）':'損切りラインに届いた'}
-  else if(opp||reb){act='close';why=opp?`逆向き（${d>0?'SHORT':'LONG'}）の合図が出た`:`反発（${d>0?'下':'上'}）の合図が出た`}
-  else if(flip&&(inProfit||gain<-.5)){act='close';why=`5分足の流れが${d>0?'下':'上'}向きに変わった`}
+  if(hitStop){act='close';why=peak>=1.5*BE_R?'利益を守るラインに戻った（ここで決済すれば利益は残る）':'損切りラインに届いた'}
+  else if(opp){act='close';why=`逆向き（${d>0?'SHORT':'LONG'}）の合図が出た`}
   else if(inProfit&&r.trend5===d){act='hold';why='流れがまだ続いてる。伸ばす'}
   else if(inProfit){act='hold';why='利益は出てる。まだ崩れてない'}
   else{act='watch';why='まだ損切りラインの手前。様子見'}

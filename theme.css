@@ -268,3 +268,4 @@ body.duo .tabbar{left:calc(var(--lw)/2)!important;width:min(calc(var(--lw) - 32p
 .flc{display:block;width:100%;height:auto;margin-top:10px}.flc path{fill:none;stroke-width:1.8;stroke-linejoin:round}
 .flc .pr{stroke:var(--text)}.flc .sl{stroke:#ff9f0a;stroke-width:2.4}.flc .en{stroke:var(--sub);stroke-dasharray:3 4;stroke-width:1.2}
 .flk{display:flex;gap:14px;font-size:12px;color:var(--sub);margin:2px 0 8px}.flk span::before{content:'';display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle;background:var(--text)}.flk .sl::before{background:#ff9f0a}.flk .en::before{background:var(--sub)}
+.pexit{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:15px}.pexit input{width:20px;height:20px}
